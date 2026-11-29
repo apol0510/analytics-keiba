@@ -286,6 +286,7 @@ Light 月払いのリマインド（下の節）と**同じ考え方・同じ送
 
 - 判定の正本: `src/lib/marketing/premiumAnnualRenewal/`（policy / email / runner）。料金・権利・販売条件は変えない。顧客レコードへは書かない。
 - テスト: `premiumAnnualRenewal.test.mjs`（`test:premium-annual-renewal` → `check:safety`）。
+- 成果（更新率・復帰率）: `premiumAnnualRenewalReport.js`（判定は月払いの `premiumRenewalReport.js` と共通・会員×周期・率の分母は結論が出た周期）。管理 API `admin-premium-renewal` の `{action:'annualReport'}`（読み取り専用）と、定期確認 `premium-annual-renewal-outcomes-2027`（kind `airtable-premium-annual-renewal-outcomes`・2027-07-01〜12-31）で記録する。
 - ⚠️ 銀行振込の承認は有効期限を**入金確認日 + 1 年**にする（`bankPaymentFlow.computeExpiration`・残り日数は足さない）。期限前に振り込むと残りの日数は引き継がれない（既存の仕様・本リマインドでは変えない）。
 
 ## Light 月払い 期限前・失効後リマインド（2026-09-29 MK 確定 / 1-B）

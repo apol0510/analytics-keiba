@@ -287,6 +287,7 @@
 | test | `premiumAnnualRenewal.test.mjs` 17 件（`test:premium-annual-renewal` → `check:safety`）・check:safety pass |
 | 本番 dry-run（read-only・件数だけ・2026-10-21）| 今日の窓（期限 1〜7 日前）: **0 名**。Premium 年払い 12 件（全件 PaymentMethod=Bank Transfer）のうち対象 9・PaidAt なし 2・振込報告が入金確認待ち 1。対象 9 名の期限はすべて 91〜365 日先で、**最初の案内は 2027-07-07 ごろ** |
 | 残り | ① merge（人）② 本番 env `PREMIUM_ANNUAL_RENEWAL_REMINDER_MODE` を設定（未設定 = off。dry-run → live）。2027-07 まで送信対象は 0 のため急がない |
+| 成果の集計（2026-11-30）| 年払いの更新率・復帰率を月払いと同じ判定で集計（`premiumAnnualRenewalReport.js`）・管理 API `annualReport`・定期確認 `premium-annual-renewal-outcomes-2027`（2027-07-01 から毎日・結論が出た日に Issue へ記録）。KAO gap 3426e5b0 |
 | rollback | env を off（未設定）に戻す、または revert（顧客レコードには書かない）|
 
 # 🛠 無料会員・初めての方が PayPal 月額・年額を買えない P0 の修正（2026-10-21 / **PR 作成・merge 待ち**）
