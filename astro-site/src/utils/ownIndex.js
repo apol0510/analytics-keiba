@@ -102,6 +102,44 @@ export function ownIndexRace(horses, jockeyStats = new Map()) {
   }]));
 }
 
+/**
+ * 評価対象外の馬（基礎点 45 未満など）の独自指数（表示専用・印・役割・買い目には使わない）。
+ * 4 項目それぞれ、評価する馬（ownIndexRace と同じ集団）で +1 になった最下位の値以上なら +1、−1 になった最上位の値以下なら −1。
+ * 評価する馬の点・順位は変えない（集団に加えない）。
+ * @param {Array} ratedHorses ownIndexRace に渡したのと同じ配列
+ * @param {Array} extraHorses 点を付けたい馬（同じ形・ratedHorses の評価対象は除く）
+ * @returns {Map<number, { ownIndex: number, base: number, points: number, factors: object }>}
+ */
+export function ownIndexOutside(ratedHorses, extraHorses, jockeyStats = new Map()) {
+  const valid = (h) => Number.isInteger(h?.number) && typeof h.base === 'number' && Number.isFinite(h.base);
+  const rated = (Array.isArray(ratedHorses) ? ratedHorses : []).filter((h) => valid(h) && h.base >= OWN_INDEX_MIN_BASE);
+  const ratedNo = new Set(rated.map((h) => h.number));
+  const extra = (Array.isArray(extraHorses) ? extraHorses : []).filter((h) => valid(h) && !ratedNo.has(h.number));
+  const n = rated.length;
+  if (!n || !extra.length) return new Map();
+  const fxOf = (h) => ownFactors(h.recent, h.jockeyRecord ?? jockeyStats.get(jockeyKey(h.jockey)));
+  const fx = new Map(rated.map((h) => [h.number, fxOf(h)]));
+  const efx = new Map(extra.map((h) => [h.number, fxOf(h)]));
+  const points = new Map(extra.map((h) => [h.number, 0]));
+  for (const k of OWN_INDEX_FACTORS) {
+    const vals = rated.map((h) => fx.get(h.number)[k]);
+    if (Math.max(...vals) - Math.min(...vals) < 1e-9) continue;
+    const order = [...rated].sort((a, b) => fx.get(b.number)[k] - fx.get(a.number)[k] || a.number - b.number);
+    const plus = order.filter((_, r) => r < n / 3);
+    const minus = order.filter((_, r) => r >= n - n / 3);
+    const topCut = plus.length ? fx.get(plus[plus.length - 1].number)[k] : Infinity;
+    const botCut = minus.length ? fx.get(minus[0].number)[k] : -Infinity;
+    for (const h of extra) {
+      const v = efx.get(h.number)[k];
+      if (v >= topCut) points.set(h.number, points.get(h.number) + 1);
+      else if (v <= botCut) points.set(h.number, points.get(h.number) - 1);
+    }
+  }
+  return new Map(extra.map((h) => [h.number, {
+    ownIndex: h.base + points.get(h.number), base: h.base, points: points.get(h.number), factors: efx.get(h.number),
+  }]));
+}
+
 /** 印の順（独自指数 → 基礎点 → 馬番）。@returns {number[]} 馬番 */
 export function ownOrder(indexMap) {
   return [...indexMap.entries()]

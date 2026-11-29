@@ -5,12 +5,13 @@
  *   - 対象: 開催日 OWN_INDEX_START 以降。それより前の開催は従来の adjustPrediction の結果のまま
  *   - 独自指数 = 指数（computer JSON の computerIndex・45 以上）＋ 先行力・前走着順・騎手・上がりの 4 項目（各 ±1）
  *   - 役割 = 独自指数の順（本命・対抗・単穴・連下最上位・連下 3・補欠）
- *   - 表示する AI総合指数（ownIndex）= round(1.15 × 独自指数 − 20)（独自の目盛り・順位は変わらない・27〜98）。pt（累積スコア）= AI総合指数 + 70
+ *   - 表示する AI総合指数（ownIndex）= round(1.15 × 独自指数 − 20)（独自の目盛り・順位は変わらない）。pt（累積スコア）= AI総合指数 + 70
+ *   - 評価対象外（指数 45 未満など）の馬も AI総合指数を出す（ownIndexOutside・同じ 4 項目の基準で点を付ける・表示だけで役割・pt・買い目は不変・2026-11-29）
  *   - 買い目の相手を選ぶときの同じ役割内の順は従来どおり指数の高い順（partnerPt = 指数 + 70・JSON には出さない）
  *   - 🛑 新聞の印（marks）・本紙順位は使わない。騎手成績は開催日より前の確定結果だけ（当日の結果を使わない）
  *   - 騎手成績を読めなければ fail-closed で従来の結果のまま（ログにコードだけ出す）
  */
-import { ownIndexRace, ownOrder, addJockeyResults, jockeyKey, OWN_INDEX_VERSION } from '../../src/utils/ownIndex.js';
+import { ownIndexRace, ownIndexOutside, ownOrder, addJockeyResults, jockeyKey, OWN_INDEX_VERSION } from '../../src/utils/ownIndex.js';
 
 export const OWN_INDEX_START = '2026-11-28';
 /** 騎手成績を数え始める月（keiba-data-shared の computer 予想の最初の月） */
@@ -102,11 +103,13 @@ export function applyOwnIndex(adjusted, computerIndexByVenue, jockeyStats) {
     const src = venueRaces?.get(Number(race.raceNumber));
     if (!src || !Array.isArray(race.horses) || !race.horses.length) { skipped++; continue; }
     const input = [];
+    const others = [];
     for (const h of race.horses) {
       const c = src.get(Number(h.number));
       const ci = Number(h.sourceComputerIndex ?? c?.ci);
-      if (!c || !Number.isFinite(ci) || (h.rawScore || 0) <= 0) continue;
-      input.push({ number: Number(h.number), base: ci, recent: c.recent, jockeyRecord: jockeyStats.get(jockeyKey(c.jockey)) ?? { rides: 0, wins: 0 } });
+      if (!c || !Number.isFinite(ci) || ci < 10 || ci > 99) continue;
+      const row = { number: Number(h.number), base: ci, recent: c.recent, jockeyRecord: jockeyStats.get(jockeyKey(c.jockey)) ?? { rides: 0, wins: 0 } };
+      ((h.rawScore || 0) <= 0 ? others : input).push(row);
     }
     const index = ownIndexRace(input);
     if (index.size < 3) { skipped++; continue; }
@@ -125,6 +128,13 @@ export function applyOwnIndex(adjusted, computerIndexByVenue, jockeyStats) {
         h.partnerPt = v.base + 70;
       }
     });
+    // AI総合指数は全頭に出す（2026-11-29 KI のお問い合わせ「指数の無い馬がいる」と同じ型）。評価対象外の馬は同じ 4 項目の基準で点を付けた独自指数。
+    // 🛑 表示だけ: 役割・pt（displayScore）・買い目は変えない
+    const outside = ownIndexOutside(input, [...input, ...others], jockeyStats);
+    for (const h of race.horses) {
+      const v = outside.get(Number(h.number));
+      if (v && h.ownIndex == null) h.ownIndex = ownIndexDisplay(v.ownIndex);
+    }
     for (const h of race.horses) h.mark = ROLE_MARK[h.role] ?? '-';
     race._analyticsRule = OWN_INDEX_VERSION;
     applied++;

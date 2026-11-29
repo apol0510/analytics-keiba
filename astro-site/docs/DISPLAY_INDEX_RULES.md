@@ -14,7 +14,8 @@ analytics-keiba では、外部由来の元指数（racebook 系 `computerIndex`
 
 ### 独自指数（OWN_INDEX_V1・正本 [PREDICTION_LOGIC.md](./PREDICTION_LOGIC.md)「独自指数」）
 - 独自指数 = 指数 ＋ 先行力・前走着順・騎手・上がりの 4 項目（各項目でレース内上位 3 分の 1 が +1・下位 3 分の 1 が −1）
-- 表示値 `ownIndex` = round(1.15 × 独自指数 − 20)（独自の目盛り・27〜98・順位は独自指数と同じ）。取込（`scripts/lib/ownIndexApply.mjs`）が開催日 2026-11-28 以降の予想に書く
+- 表示値 `ownIndex` = round(1.15 × 独自指数 − 20)（独自の目盛り・順位は独自指数と同じ）。取込（`scripts/lib/ownIndexApply.mjs`）が開催日 2026-11-28 以降の予想に書く
+- 評価対象外（指数 45 未満など）の馬も全頭に出す（`ownIndexOutside`: 同じ 4 項目で、評価馬の上位 3 分の 1 の境以上 +1・下位 3 分の 1 の境以下 −1）。表示だけで、役割・pt・買い目は変えない（2026-11-29・KI のお問い合わせ「指数の無い馬がいる」と同じ型）
 - `ownIndex` の無い予想（それより前の開催）は指数を表示しない（`getHorseAiIndex` が null）
 
 ### 必須ルール
