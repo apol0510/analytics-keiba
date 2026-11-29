@@ -14,6 +14,7 @@ import PremiumCampaignCard from '../../components/PremiumCampaignCard.astro';
 import NextRaceStrip from '../../components/NextRaceStrip.astro';
 import RaceViewpointsBoard from '../../components/RaceViewpointsBoard.astro';
 import ResultsShowcaseBanner from '../../components/ResultsShowcaseBanner.astro';
+import KeibaOwnerCard from '../../components/KeibaOwnerCard.astro';
 import { buildViewpoints } from '../../lib/freeViewpoints/loadRaceViewpoints.js';
 
 export const prerender = false;
@@ -50,6 +51,8 @@ setPublicCdnCache(Astro);
     )}
   {/* 特別価格の案内（1 日 1 回・2026-11-11 MK）。判定は dailyCampaignCard.js */}
   <PremiumCampaignCard venue="nankan" />
+  {/* 姉妹事業 KEIBA OWNER のチャンス（2026-11-30 MK・YS-018） */}
+  <KeibaOwnerCard placement="free-nankan" />
 </BaseLayout>
 
 <style>
