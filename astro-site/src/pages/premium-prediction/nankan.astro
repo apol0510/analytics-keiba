@@ -9,6 +9,7 @@ import { canAcquire } from '../../lib/acquisition/acquisitionPolicy.js';
 //    prerender=true のままだと静的 HTML に有料本文が入り、localStorage の書き換えだけで読めてしまう。
 export const prerender = false;
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import KeibaOwnerCard from '../../components/KeibaOwnerCard.astro';
 import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
 import { gatePaidPage, PAID_PAGE_HEADERS } from '../../lib/auth/paidPageGate.js';
 import AccessControl from '../../components/AccessControl.astro';
@@ -428,6 +429,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         {/* 予想は 1 件ずつ取得（2026-10-03 MK 確定・docs/PREDICTION_ACQUISITION.md）。
              取得前は本文を出さない。旧「全レース一括表示」・会場タブ・傾向分析はここから外した。 */}
         <PremiumRaceBoard mode="premium" venue="nankan" model={acqModel} value={acqValue} basePath="/premium-prediction/nankan/" canAcquire={acqCan} acquiredUnknown={acqList === null} headingTag="h2" />
+        <KeibaOwnerCard variant="member" placement="premium-nankan" />
 
         </div>
 
