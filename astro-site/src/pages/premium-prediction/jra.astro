@@ -6,6 +6,7 @@ import { buildListModel } from '../../lib/acquisition/listModel.js';
 import { loadMemberAcquisitions } from '../../lib/acquisition/acquisitionServer.js';
 import { canAcquire } from '../../lib/acquisition/acquisitionPolicy.js';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import KeibaOwnerCard from '../../components/KeibaOwnerCard.astro';
 import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
 import { gatePaidPage, PAID_PAGE_HEADERS } from '../../lib/auth/paidPageGate.js';
 import AccessControl from '../../components/AccessControl.astro';
@@ -502,6 +503,7 @@ const totalAnalyzedRaces = (venues || []).reduce((sum, v) => sum + (v.prediction
             {/* 予想は 1 件ずつ取得（2026-10-03 MK 確定・docs/PREDICTION_ACQUISITION.md）。
                  取得前は本文を出さない。旧「全レース一括表示」と会場別の傾向分析はここから外した。 */}
             <PremiumRaceBoard mode="premium" venue="jra" model={acqModel} value={acqValue} basePath="/premium-prediction/jra/" canAcquire={acqCan} acquiredUnknown={acqList === null} headingTag="h2" />
+            <KeibaOwnerCard variant="member" placement="premium-jra" />
 
             <!-- 中央（JRA）三連複 予告カード（段階表示: 2〜3日目は予告のみ。JRA は的中結果セクションを新設しない） -->
             <div class="sanrenpuku-teaser-section" id="sanrenpuku-teaser-section-jra" style="display: none;">

@@ -37,6 +37,7 @@ import { memberRank } from '../lib/membership/memberRank.js';
 import { loadMemberAcquisitions, loadAcquiredResults } from '../lib/acquisition/acquisitionServer.js';
 import { summarizeUsage } from '../lib/acquisition/usageStats.js';
 import { MYPAGE_KEIBA_LIVE_URL } from '../lib/ailab/aiLabRedirect.js';
+import KeibaOwnerCard from '../components/KeibaOwnerCard.astro';
 
 // 判定が落ちても画面は出す（従来の localStorage 経路へフォールバックする）。
 let viewer = { state: VIEWER_STATE.UNKNOWN, reason: 'not_resolved', entitlements: null, profile: null, isMember: false };
@@ -212,6 +213,9 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                     </div>
                 </section>
             )}
+
+            {/* KEIBA OWNER のお誘い（MK 2026-11-30「予想を購入された方の方がオーナーになる」・KEIBA OWNER DECISIONS YS-018） */}
+            <KeibaOwnerCard variant="member" placement="dashboard" />
 
             <!-- 今回のログイン情報 -->
             <div id="login-info-section" class="login-info-section" style="display: none;">
