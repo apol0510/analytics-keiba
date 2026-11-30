@@ -29,10 +29,10 @@
 | 値引きが付かなかった理由 | **不具合ではなく正本どおり。** 特別価格の対象は「カードの定期課金を一度も持ったことがない会員」（decisions 2026-11-11・`subscriptionCampaign.js`）。購入者は 2026-08 登録で、過去に Stripe のカード定期課金の記録がある既存会員（`hadCardSubscriptionInFields` → `previous_subscription`・test 固定済み）。料金ページはこの場合、決済画面へ移る前に「通常価格 ¥2,980/月」と案内し「通常価格で決済へ進む」を押してもらう（見せた額＝請求額）。申込の入口は料金ページだけ。Apple Pay は Paddle の支払い方法で、値引きの判定には関係しない |
 | 重複 | 取引 1・購読 1・付与 1（二重決済・二重付与なし）|
 | 通知・メール | Paddle 定期課金は AK から顧客へ利用開始メールを送らない仕様（戻り先で反映を表示・自動遷移・領収は Paddle）。管理者への新規通知（`subscription_attached`）の受信は未確認 |
-| 売上集計 | `revenue-monthly` の 11 月の速報（dry_run・11/15）: Paddle **2,980 円 / 1 件**（`grand_total`＝税込の請求額。手取り 2,480 は売上にしない）・PayPal 2,980 円 / 1 件は 11/02 の既存 PayPal 購読の更新（別の取引・二重計上なし）・合計 5,960 円。返金は adjustments（approved の refund）で差し引く。確定値は 12/1 の定期実行で `revenue-2026-11-01.json` |
+| 売上集計 | **11 月の売上に Paddle が入ったことを確認（2026-11-30）。** 週次の定期実行（11-30 09:50 JST・run 46331299839）が commit した `docs/measurements/revenue-2026-11-01.json`（partial・11-30 まで）: Paddle **6,960 円 / 2 件**（11/15 の 2,980 円を含む・`grand_total`＝税込の請求額）・PayPal 7,960 円 / 2 件・合計 **14,920 円**。二重計上なし: Paddle は Paddle の取引一覧、PayPal は PayPal の取引検索から別々に数え、同じ取引が両方に入る経路は無い。KL・HIBI の取引を除く #919 の branch で同じ日に dry-run（11-30 13:21 JST）しても Paddle 6,960 円 / 2 件で一致＝2 件とも AK の取引。返金は adjustments（approved の refund）で差し引く（11 月は 0）。確定値は 12/1 09:30 JST の定期実行が同じ file を上書きする |
 | 無料予想（#892）との関係 | 未確認。GA4 の集計後（11/16〜）に `/free/` 経由か・中央／南関・`free_premium_row_click` / `detail_click`・見本・特別価格カード・`/pricing/`・`begin_checkout` の `value`（2,980 なら対象外の案内を経た）を記録する。**既存会員の再購入**で特別価格の対象外のため、特別価格（H2）の効果としては数えない。1 件では因果を断定しない |
 | 診断の記録 | 照合は一回限りの read-only workflow（branch・main に入れず削除済み）で行った。public repo の Actions log に購入者の Stripe 顧客 ID・メール送信 ID・登録日時が約 2 分出たため、log と run を削除（メール・氏名・鍵は出ていない）。今後の照合は出力項目を金額・状態・有無に限定する |
-| KAO | RESOLVED `8d76435b`・`8a06afc7`（読み取り鍵）／ PARKED `2d05de6d`（GA4 経路・11/16 12:00 JST）・`77f1ba98`（11 月の売上ファイル）・`c3014a37`（11/26）・`0b1b95ec`（12/10）|
+| KAO | RESOLVED `8d76435b`・`8a06afc7`（読み取り鍵）・`77f1ba98`（11 月の売上ファイル・11-30 確認）／ PARKED `2d05de6d`（GA4 経路・11/16 12:00 JST）・`c3014a37`（11/26）・`0b1b95ec`（12/10）|
 | 次の監視 | 初回更新 `paddle-subscription-first-renewal-2026`（12/1 から毎日・12/15 の更新で期限が延びるか）|
 
 # 💳 無料予想 → Premium 導線・特別価格（2026-11-11 MK 指示 / **PR 作成・merge 待ち**）
