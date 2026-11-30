@@ -32,32 +32,31 @@ const consultHref = `https://keiba.ai-membership-cloud.com/soudan/chat?${utm}`; 
 </aside>
 )}
 <style>
-  .ko-card { max-width: 760px; margin: 28px auto 8px; padding: 18px 20px; border-radius: 16px; background: linear-gradient(160deg, #fffaf0, #fff); border: 1px solid #f1deb0; }
-  .ko-eyebrow { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #8a6a2f; }
-  .ko-title { margin: 6px 0 6px; font-size: 17px; font-weight: 800; color: #3b2a10; line-height: 1.5; }
-  .ko-body { margin: 0 0 10px; font-size: 14px; color: #5c4e35; line-height: 1.8; }
-  .ko-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; color: #7a4b00; text-decoration: none; }
+  .ko-card { max-width: 760px; margin: 28px auto 8px; padding: 18px 20px; border-radius: 16px; background: radial-gradient(120% 140% at 100% 0%, rgba(63,208,255,.18), transparent 55%), linear-gradient(160deg, rgba(18,18,40,.96), rgba(10,10,26,.96)) padding-box, linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff) border-box; border: 1px solid transparent; box-shadow: 0 18px 44px -22px rgba(166,107,255,.5); }
+  .ko-eyebrow { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); -webkit-background-clip: text; background-clip: text; color: transparent; display: inline-block; }
+  .ko-title { margin: 6px 0 6px; font-size: 17px; font-weight: 800; color: #fff; line-height: 1.5; }
+  .ko-body { margin: 0 0 10px; font-size: 14px; color: #c9cfe3; line-height: 1.8; }
+  .ko-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; color: #c9b8ff; text-decoration: none; }
   .ko-link:hover { text-decoration: underline; }
-  .ko-member { border-color: #e0b84f; }
   .ko-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 4px 0 0; }
-  .ko-btn { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 11px 18px; border-radius: 10px; background: linear-gradient(135deg, #b8860b, #e0b84f); color: #1a1205; font-weight: 800; text-decoration: none; }
-  .kom { position: relative; max-width: 880px; margin: 28px auto 12px; padding: 26px 26px 22px; border-radius: 20px; overflow: hidden; color: #e9eef7;
-    background: radial-gradient(120% 140% at 100% 0%, rgba(224,184,79,.20), transparent 55%), linear-gradient(160deg, #0d1626 0%, #16223a 60%, #101a2c 100%);
-    border: 1px solid rgba(224,184,79,.55); box-shadow: 0 20px 50px -24px rgba(224,184,79,.45), inset 0 1px 0 rgba(255,255,255,.06); text-align: left; }
+  .ko-btn { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 11px 18px; border-radius: 10px; background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); color: #fff; font-weight: 800; text-decoration: none; }
+  .kom { position: relative; max-width: 880px; margin: 28px auto 12px; padding: 26px 26px 22px; border-radius: 22px; overflow: hidden; color: #e8ebf7;
+    background: radial-gradient(120% 120% at 100% 0%, rgba(63,208,255,.22), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(255,95,158,.22), transparent 55%), linear-gradient(160deg, rgba(18,18,40,.96), rgba(10,10,26,.96)) padding-box, linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff) border-box;
+    border: 1.5px solid transparent; box-shadow: 0 24px 60px -24px rgba(166,107,255,.55), inset 0 1px 0 rgba(255,255,255,.12); text-align: left; }
   .kom p { margin: 0; }
   .kom-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .kom-badge { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: linear-gradient(135deg, #b8860b, #f1d27a); color: #1a1205; font-size: 12px; font-weight: 900; letter-spacing: .06em; }
-  .kom-brand { font-size: 12px; letter-spacing: .16em; color: #e0b84f; font-weight: 800; }
+  .kom-badge { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); color: #fff; font-size: 12px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 8px 20px -8px rgba(166,107,255,.8); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .kom-brand { font-size: 12px; letter-spacing: .18em; font-weight: 900; background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .kom .kom-title { margin: 14px 0 8px; font-size: clamp(20px, 3.2vw, 26px); font-weight: 900; line-height: 1.4; color: #fff; }
-  .kom-title em { font-style: normal; background: linear-gradient(135deg, #e0b84f, #fff1c1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .kom-title em { font-style: normal; background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .kom .kom-lead { margin: 0 0 14px; font-size: 14.5px; line-height: 1.85; color: #c9d3e3; }
   .kom-points { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
   .kom-points li { position: relative; padding-left: 30px; font-size: 14.5px; color: #eef2f8; line-height: 1.6; }
-  .kom-points li::before { content: "✓"; position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; background: rgba(224,184,79,.2); color: #f1d27a; font-size: 12px; font-weight: 900; display: grid; place-items: center; }
+  .kom-points li::before { content: "✓"; position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); color: #fff; font-size: 12px; font-weight: 900; display: grid; place-items: center; }
   .kom-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
   .kom-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 12px; font-weight: 900; font-size: 15px; text-decoration: none; box-sizing: border-box; }
-  .kom-primary { background: linear-gradient(135deg, #b8860b, #f1d27a); color: #1a1205; box-shadow: 0 10px 24px -10px rgba(224,184,79,.8); }
-  .kom-ghost { border: 1.5px solid rgba(241,210,122,.75); color: #f1d27a; background: rgba(224,184,79,.06); }
+  .kom-primary { background: linear-gradient(120deg, #ff5f9e, #a66bff 52%, #3fd0ff); color: #fff; box-shadow: 0 12px 30px -10px rgba(166,107,255,.85), inset 0 1px 0 rgba(255,255,255,.35); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .kom-ghost { border: 1px solid rgba(255,255,255,.4); color: #fff; background: rgba(255,255,255,.07); }
   .kom-btn:hover { filter: brightness(1.06); }
   .kom-link { display: inline-flex; align-items: center; min-height: 44px; color: #c9d3e3; font-weight: 700; font-size: 14px; text-decoration: none; }
   .kom-link:hover { text-decoration: underline; }
