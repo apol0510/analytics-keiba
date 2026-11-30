@@ -1,5 +1,5 @@
 ---
-// KeibaOwnerCard.astro — 姉妹事業 KEIBA OWNER（競馬情報ビジネスのサイト構築・自動運営）のチャンスを伝える小さな枠。
+// KeibaOwnerCard.astro —（会員向けは MK 11-30「特別感・CTA のデザイン」: 濃紺×金の限定のご案内） 姉妹事業 KEIBA OWNER（競馬情報ビジネスのサイト構築・自動運営）のチャンスを伝える小さな枠。
 // 2026-11-30 MK「AK や KI のユーザーにサイト上でもチャンスを伝えて」（KEIBA OWNER DECISIONS YS-018）。
 // 押し売りをしない: 1 枚だけ・無料予想の下・読み物（紹介サイト）へ渡す。AK の料金・会員権利・実績の表示は変えない。
 // props: placement（計測の utm_content）・variant（member = 会員ページ・ダッシュボード用。予想を購入された方へ「オーナーになる」お誘い・MK 2026-11-30）
@@ -11,11 +11,17 @@ const storyHref = `https://start.keiba.ai-membership-cloud.com/a/owner?${utm}`;
 const consultHref = `https://keiba.ai-membership-cloud.com/soudan/chat?${utm}`; // 購入前の相談チャット（KEIBA OWNER YS-020・運営責任者と AI アシスタント）
 ---
 {variant === 'member' ? (
-<aside class="ko-card ko-member" data-owner-link={placement}>
-  <p class="ko-eyebrow">会員の皆さまへ ― KEIBA OWNER</p>
-  <p class="ko-title">予想を買う側から、届ける側へ。</p>
-  <p class="ko-body">予想にお金を払う価値を知っている方ほど、届ける側に回ったときにその経験が強みになります。KEIBA Analytics と同じ運営元（TIROL DATA LABO）の「KEIBA OWNER」なら、自分のブランドの予想サイトを持ち、会員を集め、会費をあなたの売上にできます（販売手数料 0%）。予想・実績・会員登録・メールまでそろったサイトを、無料で作って試せます。</p>
-  <p class="ko-actions"><a class="ko-btn" href={createHref} target="_blank" rel="noopener">無料で予想サイトを作ってみる</a><a class="ko-link" href={storyHref} target="_blank" rel="noopener">オーナーという道を読む →</a><a class="ko-link" href={consultHref} target="_blank" rel="noopener" data-owner-consult>始める前に相談する（無料）→</a></p>
+<aside class="kom" data-owner-link={placement}>
+  <p class="kom-top"><span class="kom-badge">◆ 会員さま限定のご案内</span><span class="kom-brand">KEIBA OWNER</span></p>
+  <p class="kom-title">予想を<em>買う側</em>から、<em>届ける側</em>へ。</p>
+  <p class="kom-lead">予想にお金を払う価値を知っている方にだけ、お届けしているご案内です。その目利きを、今度はあなた自身の予想サイトで。</p>
+  <ul class="kom-points">
+    <li>自分のブランドの予想サイトを持てる（ペンネームで OK）</li>
+    <li>会員さんの会費は、あなたの売上に（販売手数料 0%）</li>
+    <li>予想データの提供もあるので、予想に自信がなくても始められる</li>
+  </ul>
+  <p class="kom-actions"><a class="kom-btn kom-primary" href={createHref} target="_blank" rel="noopener">無料で自分の予想サイトを作る</a><a class="kom-btn kom-ghost" href={consultHref} target="_blank" rel="noopener" data-owner-consult>運営責任者に相談する（無料）</a><a class="kom-link" href={storyHref} target="_blank" rel="noopener">オーナーという道を読む →</a></p>
+  <p class="kom-foot">KEIBA Analytics と同じ運営元（TIROL DATA LABO）の新サービスです。</p>
 </aside>
 ) : (
 <aside class="ko-card" data-owner-link={placement}>
@@ -35,4 +41,26 @@ const consultHref = `https://keiba.ai-membership-cloud.com/soudan/chat?${utm}`; 
   .ko-member { border-color: #e0b84f; }
   .ko-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 4px 0 0; }
   .ko-btn { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 11px 18px; border-radius: 10px; background: linear-gradient(135deg, #b8860b, #e0b84f); color: #1a1205; font-weight: 800; text-decoration: none; }
+  .kom { position: relative; max-width: 880px; margin: 28px auto 12px; padding: 26px 26px 22px; border-radius: 20px; overflow: hidden; color: #e9eef7;
+    background: radial-gradient(120% 140% at 100% 0%, rgba(224,184,79,.20), transparent 55%), linear-gradient(160deg, #0d1626 0%, #16223a 60%, #101a2c 100%);
+    border: 1px solid rgba(224,184,79,.55); box-shadow: 0 20px 50px -24px rgba(224,184,79,.45), inset 0 1px 0 rgba(255,255,255,.06); text-align: left; }
+  .kom p { margin: 0; }
+  .kom-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .kom-badge { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: linear-gradient(135deg, #b8860b, #f1d27a); color: #1a1205; font-size: 12px; font-weight: 900; letter-spacing: .06em; }
+  .kom-brand { font-size: 12px; letter-spacing: .16em; color: #e0b84f; font-weight: 800; }
+  .kom .kom-title { margin: 14px 0 8px; font-size: clamp(20px, 3.2vw, 26px); font-weight: 900; line-height: 1.4; color: #fff; }
+  .kom-title em { font-style: normal; background: linear-gradient(135deg, #e0b84f, #fff1c1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .kom .kom-lead { margin: 0 0 14px; font-size: 14.5px; line-height: 1.85; color: #c9d3e3; }
+  .kom-points { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
+  .kom-points li { position: relative; padding-left: 30px; font-size: 14.5px; color: #eef2f8; line-height: 1.6; }
+  .kom-points li::before { content: "✓"; position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; background: rgba(224,184,79,.2); color: #f1d27a; font-size: 12px; font-weight: 900; display: grid; place-items: center; }
+  .kom-actions { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+  .kom-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 12px; font-weight: 900; font-size: 15px; text-decoration: none; box-sizing: border-box; }
+  .kom-primary { background: linear-gradient(135deg, #b8860b, #f1d27a); color: #1a1205; box-shadow: 0 10px 24px -10px rgba(224,184,79,.8); }
+  .kom-ghost { border: 1.5px solid rgba(241,210,122,.75); color: #f1d27a; background: rgba(224,184,79,.06); }
+  .kom-btn:hover { filter: brightness(1.06); }
+  .kom-link { display: inline-flex; align-items: center; min-height: 44px; color: #c9d3e3; font-weight: 700; font-size: 14px; text-decoration: none; }
+  .kom-link:hover { text-decoration: underline; }
+  .kom .kom-foot { margin-top: 12px; font-size: 12px; color: #8b98ad; }
+  @media (max-width: 560px) { .kom { padding: 22px 18px 18px; } .kom-btn { width: 100%; } }
 </style>
