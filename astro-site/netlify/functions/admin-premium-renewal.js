@@ -3,6 +3,7 @@
  *
  *   POST {action:'dryRun'}   … 今日の対象と段の件数（送信・書き込み 0。env のモードに関係なく dry-run）
  *   POST {action:'report'}   … 送った周期ごとの 更新率・復帰率
+ *   POST {action:'annualReport'} … 銀行振込の Premium 年払い 期限前リマインドの 更新率・復帰率（同じ判定）
  * 認可: x-admin-secret（admin-marketing と同じ secret）。アドレスは返さない。
  */
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
@@ -10,6 +11,9 @@ import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js
 installAirtableCallMeter({ source: 'admin-premium-renewal' });
 import { runPremiumRenewal, MODE, resolveMode } from '../../src/lib/marketing/premiumRenewal/premiumRenewalRunner.js';
 import { loadPremiumRenewalReportData, summarizePremiumRenewalOutcomes } from '../../src/lib/marketing/premiumRenewal/premiumRenewalReport.js';
+import {
+  loadPremiumAnnualRenewalReportData, summarizePremiumAnnualRenewalOutcomes,
+} from '../../src/lib/marketing/premiumAnnualRenewal/premiumAnnualRenewalReport.js';
 
 function json(statusCode, body) {
   return {
@@ -38,7 +42,13 @@ export const handler = async (event) => {
       });
       return json(200, { ...summarizePremiumRenewalOutcomes({ ...data, nowMs: Date.now() }), sideEffects: 'none' });
     }
-    return json(400, { error: 'action は dryRun / report' });
+    if (req.action === 'annualReport') {
+      const data = await loadPremiumAnnualRenewalReportData({
+        token: process.env.AIRTABLE_API_KEY, baseId: process.env.AIRTABLE_BASE_ID,
+      });
+      return json(200, { ...summarizePremiumAnnualRenewalOutcomes({ ...data, nowMs: Date.now() }), sideEffects: 'none' });
+    }
+    return json(400, { error: 'action は dryRun / report / annualReport' });
   } catch (e) {
     return json(500, { error: e && e.code ? e.code : 'error', sideEffects: 'none' });
   }

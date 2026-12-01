@@ -286,6 +286,7 @@ Light 月払いのリマインド（下の節）と**同じ考え方・同じ送
 
 - 判定の正本: `src/lib/marketing/premiumAnnualRenewal/`（policy / email / runner）。料金・権利・販売条件は変えない。顧客レコードへは書かない。
 - テスト: `premiumAnnualRenewal.test.mjs`（`test:premium-annual-renewal` → `check:safety`）。
+- 成果（更新率・復帰率）: `premiumAnnualRenewalReport.js`（判定は月払いの `premiumRenewalReport.js` と共通・会員×周期・率の分母は結論が出た周期）。管理 API `admin-premium-renewal` の `{action:'annualReport'}`（読み取り専用）と、定期確認 `premium-annual-renewal-outcomes-2027`（kind `airtable-premium-annual-renewal-outcomes`・2027-07-01〜12-31）で記録する。
 - ⚠️ 銀行振込の承認は有効期限を**入金確認日 + 1 年**にする（`bankPaymentFlow.computeExpiration`・残り日数は足さない）。期限前に振り込むと残りの日数は引き継がれない（既存の仕様・本リマインドでは変えない）。
 
 ## Light 月払い 期限前・失効後リマインド（2026-09-29 MK 確定 / 1-B）
@@ -4161,6 +4162,7 @@ benefit guard が主たる削減手段になる。
 
 | 項目 | 仕様 |
 |---|---|
+| 結果の表示（2026-11-25 MK・共通 A-2） | 的中したレースだけ「✅ 的中」。外れたレースは ✗ を付けず発走予定時刻だけ。当日の累計は「有料版の的中 N レース」（分母なし・0 件の間は行ごと出さない）。全件は `/results-showcase/`・`/archive/` |
 | 結果が無いレース | 発走予定時刻だけを出す。レース別の待ち表示は出さない（同義語への置換も不可） |
 | 結果の案内 | 注記の「レース結果は取得後に反映されます」1 か所だけ |
 | 予定時刻の経過 | 発走済み・終了済みと断定しない。10 分（`DUE_HOLD_SEC`）は同じ会場の次へ切り替えず「発走予定時刻を過ぎました」と出す。別の会場のカウントダウンは止めない |

@@ -1,3 +1,14 @@
+# 🧹 公開ページの注意書き・不的中表示の走査（2026-11-25 MK 指示 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 目的 | AI が独断で足した注意書き・免責・制限と、トップの不的中・分母を外す（`~/.claude/CLAUDE.md` 行動原則・§43・§44） |
+| 直した | トップの実績プレビューを的中レースだけに（「14/24」の分母・✗・「全12R」を出さない・0 件はカードごと非表示）／ `/about/` 「返金保証検討中」削除／ `/dark-horse-picks/` 注意事項カード削除／ `/free-prediction-urawa/`・`-funabashi/`・`/premium-prediction/jra/` の免責枠削除／ `/archive/`・`/archive/jra/` の「将来を保証…自己責任」削除／ `/service-description/` の年齢による利用お断り → 競馬法の事実 1 文 |
+| 残した | 銀行振込フォームの注意（振込手数料・入金後の返金なし＝特商法の表示）／ Premium Plus 申込カードの「保証なし・返金なし」（MK 決定・特商法 #707）／アーカイブの理論値・点数の算定注記／規約・特商法・英語の法務ページ |
+| MK 判断待ち（記録） | `/free-prediction/{jra,nankan}/` の ✅/✗ と「的中数 / 結果が出たレース数」（11-03 MK 確定「正直に全部出す」と 11-24 の「導線に不的中を出さない」が重なる）／育成メールの「外した日もそのまま」「当たれば元が取れる、という書き方はしません」 |
+| 追加（同日） | `/withdrawal-upsell/` の「人間では実現不可能なレベルの的中精度」削除／ `/spring-campaign/`（3/18 終了）→ `/pricing/` へ 301・サイトマップから除外／ SEO 記事 36 本（`public/seo/`）: 「将来を保証…」削除・「不的中も含めた」を「全レースの結果」へ・出所を確かめられない 68%／検証データ節／月別推移／30 レース表／利用者の声を削除・「一度きりの支払いでずっと使えます」削除。トップの「的中率70%（全レース実測）」はアーカイブ実測（南関 1,486/2,004・中央 1,850/2,748＝計 70.2%）と一致するため維持 |
+| test | `test:results-showcase`（不的中・分母の非表示を guard に追加）・`check:safety`・`test:copy`・`build` 成功・ローカル実ブラウザでトップを確認 |
+
 # 🔐 銀行振込の申込: 未ログインで他のお客様の申込情報を上書きできた問題（2026-11-18 MK 優先指示・KAO registry 339e0bd2 / **PR 作成・merge 待ち**）
 
 | 項目 | 状態 |
@@ -18,10 +29,10 @@
 | 値引きが付かなかった理由 | **不具合ではなく正本どおり。** 特別価格の対象は「カードの定期課金を一度も持ったことがない会員」（decisions 2026-11-11・`subscriptionCampaign.js`）。購入者は 2026-08 登録で、過去に Stripe のカード定期課金の記録がある既存会員（`hadCardSubscriptionInFields` → `previous_subscription`・test 固定済み）。料金ページはこの場合、決済画面へ移る前に「通常価格 ¥2,980/月」と案内し「通常価格で決済へ進む」を押してもらう（見せた額＝請求額）。申込の入口は料金ページだけ。Apple Pay は Paddle の支払い方法で、値引きの判定には関係しない |
 | 重複 | 取引 1・購読 1・付与 1（二重決済・二重付与なし）|
 | 通知・メール | Paddle 定期課金は AK から顧客へ利用開始メールを送らない仕様（戻り先で反映を表示・自動遷移・領収は Paddle）。管理者への新規通知（`subscription_attached`）の受信は未確認 |
-| 売上集計 | `revenue-monthly` の 11 月の速報（dry_run・11/15）: Paddle **2,980 円 / 1 件**（`grand_total`＝税込の請求額。手取り 2,480 は売上にしない）・PayPal 2,980 円 / 1 件は 11/02 の既存 PayPal 購読の更新（別の取引・二重計上なし）・合計 5,960 円。返金は adjustments（approved の refund）で差し引く。確定値は 12/1 の定期実行で `revenue-2026-11-01.json` |
+| 売上集計 | **11 月の売上に Paddle が入ったことを確認（2026-11-30）。** 週次の定期実行（11-30 09:50 JST・run 46331299839）が commit した `docs/measurements/revenue-2026-11-01.json`（partial・11-30 まで）: Paddle **6,960 円 / 2 件**（11/15 の 2,980 円を含む・`grand_total`＝税込の請求額）・PayPal 7,960 円 / 2 件・合計 **14,920 円**。二重計上なし: Paddle は Paddle の取引一覧、PayPal は PayPal の取引検索から別々に数え、同じ取引が両方に入る経路は無い。KL・HIBI の取引を除く #919 の branch で同じ日に dry-run（11-30 13:21 JST）しても Paddle 6,960 円 / 2 件で一致＝2 件とも AK の取引。返金は adjustments（approved の refund）で差し引く（11 月は 0）。確定値は 12/1 09:30 JST の定期実行が同じ file を上書きする |
 | 無料予想（#892）との関係 | 未確認。GA4 の集計後（11/16〜）に `/free/` 経由か・中央／南関・`free_premium_row_click` / `detail_click`・見本・特別価格カード・`/pricing/`・`begin_checkout` の `value`（2,980 なら対象外の案内を経た）を記録する。**既存会員の再購入**で特別価格の対象外のため、特別価格（H2）の効果としては数えない。1 件では因果を断定しない |
 | 診断の記録 | 照合は一回限りの read-only workflow（branch・main に入れず削除済み）で行った。public repo の Actions log に購入者の Stripe 顧客 ID・メール送信 ID・登録日時が約 2 分出たため、log と run を削除（メール・氏名・鍵は出ていない）。今後の照合は出力項目を金額・状態・有無に限定する |
-| KAO | RESOLVED `8d76435b`・`8a06afc7`（読み取り鍵）／ PARKED `2d05de6d`（GA4 経路・11/16 12:00 JST）・`77f1ba98`（11 月の売上ファイル）・`c3014a37`（11/26）・`0b1b95ec`（12/10）|
+| KAO | RESOLVED `8d76435b`・`8a06afc7`（読み取り鍵）・`77f1ba98`（11 月の売上ファイル・11-30 確認）／ PARKED `2d05de6d`（GA4 経路・11/16 12:00 JST）・`c3014a37`（11/26）・`0b1b95ec`（12/10）|
 | 次の監視 | 初回更新 `paddle-subscription-first-renewal-2026`（12/1 から毎日・12/15 の更新で期限が延びるか）|
 
 # 💳 無料予想 → Premium 導線・特別価格（2026-11-11 MK 指示 / **PR 作成・merge 待ち**）
@@ -114,7 +125,9 @@
 | 項目 | 状態 |
 |---|---|
 | 完了 | トップ・`/free-prediction/nankan/`・`/free/nankan/` の title と説明へ南関東と 4 場を追加。Organization の構造化データを追加 |
-| 未完了 | 南関 4 場の横断比較ページ（29 コース記事の表を使う）、内部リンク、コース記事の「【2025年最新版】」の扱い、about での名称の似た別サービスの説明（事実を MK に確認してから） |
+| 完了（2026-11-27） | 南関 4 場の横断比較ページ `/course/compare/`（29 コース記事の表から・数字は `src/lib/seo/nankanCourseCompare.mjs` と記事の一致を test で固定）、ハブ・各場・ブログ一覧・29 記事からの内部リンク、コース記事と一覧の「【2025年最新版】」を削除 |
+| 完了（2026-11-28） | 構造化データの出力漏れを修正: `BaseLayout` に `<slot name="head" />` が無く、ページの `slot="head"`（比較ページ・4 場・コース記事 17 本の Article / BreadcrumbList / FAQPage）が本番で捨てられていた。slot を追加し、canonical・og を二重に出していた 2 記事は BaseLayout の props へ移した（`src/lib/seo/baseLayoutHeadSlot.test.mjs`） |
+| 未完了 | about での名称の似た別サービスの説明（事実を MK に確認してから） |
 | 測定 | `docs/measurements/AI_SEARCH_2026_11.md`。評価期間 2026-11-06〜12-03 |
 
 # 🔴 管理者専用 Function と管理画面が認証なしで公開されていた（2026-11-05 発見・#862 で本番停止）
@@ -274,6 +287,7 @@
 | test | `premiumAnnualRenewal.test.mjs` 17 件（`test:premium-annual-renewal` → `check:safety`）・check:safety pass |
 | 本番 dry-run（read-only・件数だけ・2026-10-21）| 今日の窓（期限 1〜7 日前）: **0 名**。Premium 年払い 12 件（全件 PaymentMethod=Bank Transfer）のうち対象 9・PaidAt なし 2・振込報告が入金確認待ち 1。対象 9 名の期限はすべて 91〜365 日先で、**最初の案内は 2027-07-07 ごろ** |
 | 残り | ① merge（人）② 本番 env `PREMIUM_ANNUAL_RENEWAL_REMINDER_MODE` を設定（未設定 = off。dry-run → live）。2027-07 まで送信対象は 0 のため急がない |
+| 成果の集計（2026-11-30）| 年払いの更新率・復帰率を月払いと同じ判定で集計（`premiumAnnualRenewalReport.js`）・管理 API `annualReport`・定期確認 `premium-annual-renewal-outcomes-2027`（2027-07-01 から毎日・結論が出た日に Issue へ記録）。KAO gap 3426e5b0 |
 | rollback | env を off（未設定）に戻す、または revert（顧客レコードには書かない）|
 
 # 🛠 無料会員・初めての方が PayPal 月額・年額を買えない P0 の修正（2026-10-21 / **PR 作成・merge 待ち**）
