@@ -19,12 +19,19 @@ function parseMeta(raw) {
   try { const m = JSON.parse(String(raw || '')); return m && typeof m === 'object' ? m : {}; } catch { return {}; }
 }
 
-export function summarizePremiumRenewalOutcomes({ deliveries, customersById, nowMs = Date.now() }) {
+/**
+ * 年払い（premium-annual-renewal）も同じ判定で数える。`campaignType` は数える送信行、
+ * `basePlanType` は「切り替え」に数えない元の PlanType（月払いは monthly・年払いは annual）。
+ */
+export function summarizePremiumRenewalOutcomes({
+  deliveries, customersById, nowMs = Date.now(),
+  campaignType = PREMIUM_RENEWAL_CAMPAIGN_TYPE, basePlanType = 'monthly',
+}) {
   const today = jstDate(nowMs);
   const groups = new Map();
   for (const r of deliveries || []) {
     const f = r.fields || {};
-    if (String(f.CampaignType || '') !== PREMIUM_RENEWAL_CAMPAIGN_TYPE) continue;
+    if (String(f.CampaignType || '') !== campaignType) continue;
     if (String(f.Status || '') !== 'sent') continue;
     const cycle = parseMeta(f.Metadata).cycle;
     const rid = String(f.CustomerRecordId || '');
@@ -40,7 +47,7 @@ export function summarizePremiumRenewalOutcomes({ deliveries, customersById, now
     if (extended) {
       const paidDay = parseCycle(c.PaidAt);
       outcome = paidDay && paidDay > g.cycle ? OUTCOME.RETURNED : OUTCOME.RENEWED;
-      if (String(c.PlanType || '').trim().toLowerCase() !== 'monthly') counts.switchedPlanType += 1;
+      if (String(c.PlanType || '').trim().toLowerCase() !== basePlanType) counts.switchedPlanType += 1;
     } else if (today > postDeadlineFor(g.cycle)) outcome = OUTCOME.LAPSED;
     else outcome = OUTCOME.OPEN;
     counts[outcome] += 1;
