@@ -9,7 +9,8 @@ import HomeResultsShowcasePreview from '../components/HomeResultsShowcasePreview
 import NextRaceStrip from '../components/NextRaceStrip.astro';
 import archiveResults from '../data/archiveResults.json';
 import archiveResultsJra from '../data/archiveResultsJra.json';
-import { summarizeAiDay, racePurchasedPoints, AI_POINTS_NOTE } from '../lib/results/aiBetPoints.js';
+import { summarizeAiDay, AI_POINTS_NOTE } from '../lib/results/aiBetPoints.js';
+import { topHitView } from '../lib/results/topHitView.js';
 import { weeklyResults, dailyTabs, dailyResultsData } from './light-predictions.astro';
 import { pickLatestAndAdapt, pickLatestJraPrediction } from '../lib/adaptLatestPrediction.js';
 
@@ -38,24 +39,14 @@ const latestResult = getLatestDayData();
 
 // 昨日の結果データを作成 (新フィールド名: bettingPoints / isHit / umatan.payout / returnRate)
 const yesterdayResults = latestResult ? (() => {
-    const races = Array.isArray(latestResult.races) ? latestResult.races : [];
-    // 購入点数・回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js）。算定がそろわない日は出さない
+    // 回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js・公開は publicRate のスイッチ）
     const ai = summarizeAiDay(latestResult);
-    const totalBetPoints = ai.points;
     return {
         date: `${parseInt(latestResult.month)}月${parseInt(latestResult.day)}日`,
         track: latestResult.venue,
-        hitCount: latestResult.hitRaces,
-        totalCount: latestResult.totalRaces,
-        hitRate: latestResult.totalRaces > 0 ? Math.round((latestResult.hitRaces / latestResult.totalRaces) * 100) : 0,
-        totalPayout: latestResult.totalPayout,
-        totalBetPoints,
+        // トップは的中が主役（共通 A-2）: 的中数・的中レース・配当だけを持つ。分母・的中率・購入点数は /archive/ にだけ置く
+        ...topHitView(latestResult),
         recoveryRate: ai.recoveryRate,
-        results: races.map(race => ({
-            raceNumber: race.raceNumber,
-            result: (race.isHit ?? race.hit) ? 'win' : 'lose',
-            payout: race.umatan?.payout ?? race.payout ?? 0,
-        })),
     };
 })() : null;
 
@@ -71,10 +62,8 @@ function getLatestJraDayData() {
 const latestJraResult = getLatestJraDayData();
 
 const yesterdayJraResults = latestJraResult ? (() => {
-    const races = Array.isArray(latestJraResult.races) ? latestJraResult.races : [];
-    // 購入点数・回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js）。算定がそろわない日は出さない
+    // 回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js・公開は publicRate のスイッチ）
     const ai = summarizeAiDay(latestJraResult);
-    const totalBetPoints = ai.points;
     // venues は文字列配列（例: ['京都','東京','福島']）か単一会場名
     const trackLabel = Array.isArray(latestJraResult.venues) && latestJraResult.venues.length > 0
         ? latestJraResult.venues.join('・')
@@ -82,11 +71,8 @@ const yesterdayJraResults = latestJraResult ? (() => {
     return {
         date: `${parseInt(latestJraResult.month)}月${parseInt(latestJraResult.day)}日`,
         track: trackLabel,
-        hitCount: latestJraResult.hitRaces,
-        totalCount: latestJraResult.totalRaces,
-        hitRate: latestJraResult.totalRaces > 0 ? Math.round((latestJraResult.hitRaces / latestJraResult.totalRaces) * 100) : 0,
-        totalPayout: latestJraResult.totalPayout,
-        totalBetPoints,
+        // トップは的中が主役（共通 A-2）: 分母・的中率・購入点数は /archive/jra/ にだけ置く
+        ...topHitView(latestJraResult),
         recoveryRate: ai.recoveryRate,
     };
 })() : null;
@@ -387,40 +373,40 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 <p style="color: #fbbf24; font-size: 1.5rem; font-weight: 600; margin: 0;">
                                     {yesterdayResults.date} {yesterdayResults.track}競馬
                                 </p>
-                                <div style="display: inline-block; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
-                                    🏆 {yesterdayResults.hitCount}/{yesterdayResults.totalCount}的中
-                                </div>
+                                {yesterdayResults.hitCount > 0 && (
+                                    <div style="display: inline-block; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
+                                        🏆 {yesterdayResults.hitCount}レース的中
+                                    </div>
+                                )}
                             </div>
                         </div>
 
                         <!-- 的中サマリー -->
                         <div style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; margin-bottom: 30px;">
-                            <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
-                                <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
-                            </div>
                             {publicRate(yesterdayResults.recoveryRate) != null && (
                                 <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
                                     <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
                                     <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                                 </div>
                             )}
-                            {yesterdayResults.totalBetPoints != null && (
-                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">🎯 合計購入点数:</span>
-                                    <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.totalBetPoints}点</span>
+                            {yesterdayResults.totalPayout > 0 && (
+                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
+                                    <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
+                                    <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                                 </div>
                             )}
-                            <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
-                                <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
-                            </div>
+                            {yesterdayResults.bestHit && (
+                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
+                                    <span style="color: #94a3b8; font-size: 0.9rem;">🎯 最高配当:</span>
+                                    <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.bestHit.payout.toLocaleString()}（{yesterdayResults.bestHit.label}）</span>
+                                </div>
+                            )}
                         </div>
                         {publicRate(yesterdayResults.recoveryRate) != null && <p style="margin: -18px 0 24px; text-align: center; font-size: 0.72rem; color: rgba(203, 213, 225, 0.55);">※ {AI_POINTS_NOTE}</p>}
 
                         <!-- レース一覧（的中レースのみ表示） -->
                         <div style="display: grid; gap: 12px;">
-                            {latestResult?.races?.filter(race => race.hit).map(race => (
+                            {yesterdayResults?.hitRaceList.map(race => (
                                 <div class="yesterday-race-card">
                                     <div class="yesterday-race-info">
                                         <div style="font-size: 1.2rem; font-weight: bold; color: #fbbf24; min-width: 3rem;">
@@ -435,7 +421,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                             ✅ 的中
                                         </div>
                                         <div class="bet-info" style="color: #8b5cf6; font-size: 0.9rem; font-weight: 600;">
-                                            {race.betType}{racePurchasedPoints(race) || ''}{racePurchasedPoints(race) ? '点' : ''}
+                                            {race.betType}
                                         </div>
                                         <div class="payout" style="font-size: 1.2rem; font-weight: bold; color: #fbbf24; text-align: right;">
                                             ¥{race.payout.toLocaleString()}
@@ -464,34 +450,34 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                     <p style="color: #fbbf24; font-size: 1.5rem; font-weight: 600; margin: 0;">
                                         {yesterdayJraResults.date} {yesterdayJraResults.track}
                                     </p>
-                                    <div style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
-                                        🏆 {yesterdayJraResults.hitCount}/{yesterdayJraResults.totalCount}的中
-                                    </div>
+                                    {yesterdayJraResults.hitCount > 0 && (
+                                        <div style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
+                                            🏆 {yesterdayJraResults.hitCount}レース的中
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
                             <!-- 的中サマリー -->
                             <div style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; margin-bottom: 30px;">
-                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
-                                    <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.hitRate}%</span>
-                                </div>
                                 {publicRate(yesterdayJraResults.recoveryRate) != null && (
                                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
                                         <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
                                         <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.recoveryRate}%</span>
                                     </div>
                                 )}
-                                {yesterdayJraResults.totalBetPoints != null && (
-                                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                        <span style="color: #94a3b8; font-size: 0.9rem;">🎯 合計購入点数:</span>
-                                        <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.totalBetPoints}点</span>
+                                {yesterdayJraResults.totalPayout > 0 && (
+                                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
+                                        <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
+                                        <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>
                                     </div>
                                 )}
-                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
-                                    <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>
-                                </div>
+                                {yesterdayJraResults.bestHit && (
+                                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
+                                        <span style="color: #94a3b8; font-size: 0.9rem;">🎯 最高配当:</span>
+                                        <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.bestHit.payout.toLocaleString()}（{yesterdayJraResults.bestHit.label}）</span>
+                                    </div>
+                                )}
                             </div>
                             {publicRate(yesterdayJraResults.recoveryRate) != null && <p style="margin: -18px 0 24px; text-align: center; font-size: 0.72rem; color: rgba(203, 213, 225, 0.55);">※ {AI_POINTS_NOTE}</p>}
 
