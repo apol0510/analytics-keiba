@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addMonthsMs, buildSubscriptionMetrics, computeSubscriptionMetrics, monthlyAmount, normalizePaddle, normalizePaypal, normalizeStripe,
+  PAYPAL_SEARCH_FROM, paypalSearchWindows,
 } from './subscriptionMetrics.mjs';
 import { measurementPeriod } from './revenueMonthly.mjs';
 import { PAYPAL_PLAN_IDS } from '../src/lib/billing/paypal/paypalSubscriptionCore.js';
@@ -149,4 +150,19 @@ test('PayPal の取得: 31 日ごとに Transaction Search で購読 ID を集�
   const n = searches.length; // 偽の API は窓ごとに同じ入金を返す
   assert.ok(m.data_quality.includes(`PayPal: 入金 ${n} 件（T0002/RP=${n}）・購読 ID 1 件・AK の Plan 1 件・支払い済み 1 件`));
   assert.ok(!JSON.stringify(m).includes('I-AAA'));
+});
+
+test('PayPal の検索窓: 今から過去へ 31 日ずつ切り、PAYPAL_SEARCH_FROM 以外の窓は直近の数時間から始まらない', () => {
+  const H = 3600 * 1000;
+  // 2026-12-01 16:21Z（12-01 の 404 が出た時刻）: 旧方式では最後の窓が 81 分前に始まっていた
+  for (const nowMs of [Date.parse('2026-12-01T16:21:30Z'), Date.parse('2026-12-01T15:17:07Z'), Date.parse('2026-11-30T00:50:39Z'), Date.parse('2027-03-15T00:00:00Z')]) {
+    const w = paypalSearchWindows(nowMs);
+    assert.equal(w[0].from, PAYPAL_SEARCH_FROM);
+    assert.equal(w[w.length - 1].to, nowMs - 1000);
+    for (let i = 0; i < w.length; i += 1) {
+      assert.ok(w[i].to - w[i].from <= 31 * 86400000);
+      if (i > 0) assert.equal(w[i].from, w[i - 1].to + 1000); // 隙間・重なりなし
+      if (w[i].from !== PAYPAL_SEARCH_FROM) assert.ok(nowMs - w[i].from >= 31 * 86400000 - H);
+    }
+  }
 });
