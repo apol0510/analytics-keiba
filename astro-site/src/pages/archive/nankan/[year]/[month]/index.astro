@@ -138,7 +138,6 @@ setPublicCdnCache(Astro);
           const dayNum = dayKeyToInt(dayKey);
           const dayHitRate = dayData.totalRaces > 0 ? Math.round((dayData.hitRaces / dayData.totalRaces) * 100) : 0;
           const dayAi = summarizeAiDay(dayData);
-          const totalBetPoints = dayAi.points ?? 0;
           const hasInvestment = publicRate(dayAi.recoveryRate) != null;
           const recoveryRate = dayAi.recoveryRate;
           return (
@@ -148,7 +147,11 @@ setPublicCdnCache(Astro);
                 <div class="perfect-badge">🏆 {dayData.hitRaces}/{dayData.totalRaces}的中</div>
               </div>
 
+              {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
               <div class="day-summary">
+                <div class="summary-item">
+                  💰 合計配当: <span class="summary-value">¥{dayData.totalPayout.toLocaleString()}</span>
+                </div>
                 <div class="summary-item">
                   📊 的中率: <span class="summary-value">{dayHitRate}%</span>
                 </div>
@@ -157,14 +160,6 @@ setPublicCdnCache(Astro);
                     📈 回収率: <span class="summary-value">{recoveryRate}%</span>
                   </div>
                 )}
-                {totalBetPoints > 0 && (
-                  <div class="summary-item">
-                    🎯 合計購入点数: <span class="summary-value">{totalBetPoints}点</span>
-                  </div>
-                )}
-                <div class="summary-item">
-                  💰 合計配当: <span class="summary-value">¥{dayData.totalPayout.toLocaleString()}</span>
-                </div>
               </div>
 
               <div class="races-grid">

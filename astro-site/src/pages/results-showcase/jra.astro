@@ -5,7 +5,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { buildLatestShowcase } from '../../lib/resultsShowcase.js';
-import { AI_POINTS_NOTE } from '../../lib/results/aiBetPoints.js';
 
 export const prerender = false;
 
@@ -79,7 +78,14 @@ const jraDatePageExists = !!(view && view.date && existsSync(join(process.cwd(),
             <span class="sc-date">🗓 {dateLabel}</span>
             <span class="sc-venue">{view.venueLabel}</span>
           </div>
+          {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
           <div class="sc-summary-stats">
+            {view.totalPayout > 0 && (
+              <div class="sc-stat">
+                <div class="sc-stat-value profit">¥{view.totalPayout.toLocaleString()}</div>
+                <div class="sc-stat-label">合計配当</div>
+              </div>
+            )}
             <div class="sc-stat">
               <div class="sc-stat-value">{view.hitRaces}/{view.totalRaces}</div>
               <div class="sc-stat-label">的中レース</div>
@@ -88,12 +94,6 @@ const jraDatePageExists = !!(view && view.date && existsSync(join(process.cwd(),
               <div class="sc-stat">
                 <div class="sc-stat-value">{view.hitRate}%</div>
                 <div class="sc-stat-label">的中率</div>
-              </div>
-            )}
-            {view.totalBetPoints != null && (
-              <div class="sc-stat">
-                <div class="sc-stat-value">{view.totalBetPoints}点</div>
-                <div class="sc-stat-label">購入点数</div>
               </div>
             )}
             {publicRate(view.recoveryRate) != null && (
@@ -105,7 +105,6 @@ const jraDatePageExists = !!(view && view.date && existsSync(join(process.cwd(),
               </div>
             )}
           </div>
-          {view.totalBetPoints != null && <p class="sc-ai-note">※ {AI_POINTS_NOTE}</p>}
         </section>
 
         {/* 会場ごと */}
