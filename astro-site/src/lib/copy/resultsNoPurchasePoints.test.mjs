@@ -69,3 +69,11 @@ test('archive の日別サマリーとショーケースは合計配当が先頭
     assert.ok(block.indexOf('合計配当') > 0 && block.indexOf('合計配当') < block.indexOf('的中レース'), `${p}: 合計配当が先頭`);
   }
 });
+
+test('実績ページの見出し・説明文で不的中を前に出さない（MK 2026-12-02・共通 A-2）', () => {
+  for (const p of ['src/pages/archive/nankan/index.astro', 'src/pages/archive/jra/index.astro', 'src/pages/archive/index.astro']) {
+    const s = stripComments(read(p));
+    const header = s.slice(s.indexOf('page-header'), s.indexOf('page-header') + 800);
+    assert.ok(!/不的中|外れ|外し|透明性|正直/.test(header), `${p}: 見出しの説明文`);
+  }
+});
