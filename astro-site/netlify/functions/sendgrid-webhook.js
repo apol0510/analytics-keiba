@@ -402,7 +402,7 @@ async function applyEmailEventLedger({ events, now }) {
   //    ⚠️ Blob は **バッチごとに固有キーで新規作成のみ**。既存 blob を読んで書き戻さない
   //       （Premium Plus 実績画像で踏んだ read-modify-write 競合を持ち込まない）。
   const {
-    resolveEventSinkMode, writeEventBatch,
+    resolveEventSinkMode, writeEventBatch, toSinkEvent,
   } = await import('../../src/lib/webhooks/emailEventSink.js');
   const sinkMode = resolveEventSinkMode(process.env);
 
@@ -533,27 +533,6 @@ async function applyEmailEventLedger({ events, now }) {
       engagementSignal,
       deliveryIndex,
     },
-  };
-}
-
-/** 台帳行 → sink が扱う形。**allow-list は Blob store 側が最終判断する**。 */
-function toSinkEvent(row) {
-  const f = (row && row.fields) || {};
-  return {
-    eventKey: f.EventKey,
-    eventType: f.EventType,
-    eventAtMs: f.EventAt ? Date.parse(f.EventAt) : undefined,
-    campaignId: f.CampaignId,
-    campaignVersion: f.CampaignVersion,
-    deliveryKey: f.DeliveryKey,
-    campaignDeliveryRecordId: f.CampaignDeliveryRecordId,
-    customerRecordId: f.CustomerRecordId,
-    emailHash: f.EmailHash,
-    bounceClass: f.BounceClass,
-    reasonText: f.ReasonText,
-    providerEventId: f.ProviderEventId,
-    providerMessageId: f.ProviderMessageId,
-    resolutionStatus: f.ResolutionStatus,
   };
 }
 

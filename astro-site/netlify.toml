@@ -167,6 +167,13 @@
   function = "admin-auth"
   path = "/admin-newsletter-simple/*"
 
+# SendGrid Event Webhook の前段（URL は変えない）。open / delivered だけで台帳への追記しか要らない
+# バッチは Edge で書いて返し、それ以外は raw body のまま Function へ渡す（Functions の起動回数を減らす）。
+# 判定の単一源は src/lib/webhooks/sendgridEdgeLedger.js
+[[edge_functions]]
+  function = "sendgrid-webhook-edge"
+  path = "/.netlify/functions/sendgrid-webhook"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

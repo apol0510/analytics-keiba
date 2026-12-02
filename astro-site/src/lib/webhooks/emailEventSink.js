@@ -126,3 +126,28 @@ export async function writeEventBatch({
  * 読み取り側はここを使い、リテラルを増やさない。
  */
 export const SINK_HEALTH_KEY = 'ak:mkt:events:sink';
+
+/**
+ * 台帳行（`emailEventLedger.buildLedgerBatch` の rows）→ sink が扱う形。
+ * **allow-list は Blob store 側が最終判断する**。
+ * Function（`sendgrid-webhook.js`）と Edge（`sendgridEdgeLedger.js`）が同じ形で書くよう、ここを単一源にする。
+ */
+export function toSinkEvent(row) {
+  const f = (row && row.fields) || {};
+  return {
+    eventKey: f.EventKey,
+    eventType: f.EventType,
+    eventAtMs: f.EventAt ? Date.parse(f.EventAt) : undefined,
+    campaignId: f.CampaignId,
+    campaignVersion: f.CampaignVersion,
+    deliveryKey: f.DeliveryKey,
+    campaignDeliveryRecordId: f.CampaignDeliveryRecordId,
+    customerRecordId: f.CustomerRecordId,
+    emailHash: f.EmailHash,
+    bounceClass: f.BounceClass,
+    reasonText: f.ReasonText,
+    providerEventId: f.ProviderEventId,
+    providerMessageId: f.ProviderMessageId,
+    resolutionStatus: f.ResolutionStatus,
+  };
+}
