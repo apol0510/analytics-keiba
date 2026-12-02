@@ -15,8 +15,8 @@ import { createPointsLedger } from './pointsLedger.js';
 import { randomBytes } from 'node:crypto';
 
 const { cmd, opts } = useTestRedis();
-const SECRET = 'test-secret-'.padEnd(64, 'x');
-const KO = 'ko-settle-secret-'.padEnd(48, 'y');
+const SECRET = randomBytes(32).toString('hex'); // 実行ごとに作る（固定の鍵をコードに置かない）
+const KO = randomBytes(32).toString('hex');
 const FREE = 'recFREEFREEFREE01';
 const PAID = 'recPAIDPAIDPAID01';
 const T = (mo, d, h) => Date.UTC(2026, mo - 1, d, h - 9, 5);
