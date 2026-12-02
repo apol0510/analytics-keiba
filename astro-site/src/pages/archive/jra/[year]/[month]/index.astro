@@ -87,6 +87,10 @@ const simulatedMonth = simulatedMonthRate(monthData);
           {/* 月間サマリー */}
           <section class="month-stats">
             <div class="stat-card">
+              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
+              <div class="stat-label">月間合計配当</div>
+            </div>
+            <div class="stat-card">
               <div class="stat-value">{monthStats.totalDays}日</div>
               <div class="stat-label">開催日数</div>
             </div>
@@ -108,10 +112,6 @@ const simulatedMonth = simulatedMonthRate(monthData);
                 <div class="stat-label">月間回収率</div>
               </div>
             )}
-            <div class="stat-card">
-              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
-              <div class="stat-label">月間合計配当</div>
-            </div>
             <div class="stat-card">
               <div class="stat-value">{monthStats.totalHitRaces}/{monthStats.totalRaces}</div>
               <div class="stat-label">的中レース数</div>
@@ -140,7 +140,11 @@ const simulatedMonth = simulatedMonthRate(monthData);
                   <div class="perfect-badge">🏆 {dayData.hitRaces}/{dayData.totalRaces} 的中</div>
                 </div>
 
+                {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
                 <div class="day-summary">
+                  <div class="summary-item">
+                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
+                  </div>
                   <div class="summary-item">
                     📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
                   </div>
@@ -149,14 +153,6 @@ const simulatedMonth = simulatedMonthRate(monthData);
                       📈 回収率: <span class={`summary-value ${dayAi.recoveryRate >= 100 ? 'profit' : ''}`}>{dayAi.recoveryRate}%</span>
                     </div>
                   )}
-                  {dayAi.points != null && (
-                    <div class="summary-item">
-                      🎫 合計購入点数: <span class="summary-value">{dayAi.points.toLocaleString()}点</span>
-                    </div>
-                  )}
-                  <div class="summary-item">
-                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
-                  </div>
                 </div>
 
                 <div class="races-grid">
