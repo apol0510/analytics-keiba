@@ -155,7 +155,9 @@ import { OWNER_BUYOUT_PRICE_YEN } from '../../lib/points/pointsRules.js';
     soon.hidden = !s.expiry.soonPoints;
     soon.textContent = s.expiry.soonPoints ? `⏳ ${yen(s.expiry.soonPoints)}pt が ${md(s.expiry.soonDate)}から順に失効します` : '';
     $('pts-exp-list').innerHTML = s.expiry.lots.map((l: any) => `<li><span>${ymd(l.date)}まで</span><b>${yen(l.points)}pt</b></li>`).join('')
-      || '<li class="pts-empty">まだポイントはありません</li>';
+      || (s.owner.reservedCode
+        ? `<li class="pts-empty">${yen(s.owner.reservedCode.points)}pt は割引コード（${new Date(s.owner.reservedCode.expiresAt).getMonth() + 1}月${new Date(s.owner.reservedCode.expiresAt).getDate()}日まで）で取り置き中です</li>`
+        : '<li class="pts-empty">まだポイントはありません</li>');
 
     $('pts-hist').innerHTML = (s.history || []).map((h: any) => {
       const d = new Date(h.at);
