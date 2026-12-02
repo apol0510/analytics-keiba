@@ -4,8 +4,11 @@
  */
 import { adminDenialResult } from '../../src/lib/ops/adminFunctionGuard.js';
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
-import { listCampaigns, saveCampaign, deleteCampaign, adjustPoints, pointsSummary } from '../../src/lib/points/pointsAdmin.js';
-import { airtableBase, findCustomersByEmail, jsonResult, redisCmdOrNull } from '../../src/lib/points/pointsFunctionSupport.js';
+import { randomBytes } from 'node:crypto';
+import {
+  listCampaigns, saveCampaign, deleteCampaign, adjustPoints, pointsSummary, importOpeningBalances, selfTest,
+} from '../../src/lib/points/pointsAdmin.js';
+import { airtableBase, findCustomersByEmail, jsonResult, redisCmdOrNull, selectCustomers } from '../../src/lib/points/pointsFunctionSupport.js';
 
 installAirtableCallMeter({ source: 'admin-points' });
 
@@ -29,6 +32,16 @@ export const handler = async (event) => {
       if (recs.length !== 1) return jsonResult(404, { ok: false, error: recs.length ? 'ambiguous' : 'not_found' });
       const r = await adjustPoints({ cmd, rid: recs[0].id, delta: req.delta, reason: req.reason, idemKey: req.idemKey, nowMs: Date.now() });
       return jsonResult(r.status, r.body);
+    }
+    if (req.op === 'selftest') return jsonResult(200, { ok: true, selftest: await selfTest({ cmd, nowMs: Date.now(), randomBytes }) });
+    if (req.op === 'opening') {
+      // 開始残高（Airtable「ポイント」> 0 の方だけ）を 1 回だけ台帳へ。execute が true でなければ集計だけ
+      const base = await airtableBase();
+      if (!base) return jsonResult(503, { ok: false });
+      const customers = await selectCustomers(base, '{ポイント} > 0');
+      const r = await importOpeningBalances({ cmd, customers, nowMs: Date.now(), execute: req.execute === true });
+      console.log(`[admin-points] opening ${JSON.stringify(r)}`);
+      return jsonResult(200, { ok: true, opening: r });
     }
     return jsonResult(400, { ok: false, error: 'unknown_op' });
   } catch {

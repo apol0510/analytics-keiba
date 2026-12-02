@@ -268,6 +268,15 @@ export function createPointsLedger({ cmd, root = POINTS_ROOT, randomBytes, codeP
     return Math.max(0, Number(r) || 0);
   }
 
+  /** grant と同じ処理のコマンド（pipeline で多人数へまとめて送る用） */
+  function grantCommand({ rid, idemKey, points, reason, nowMs, earnedOn }) {
+    const pts = Math.floor(Number(points));
+    if (!Number.isInteger(pts) || pts <= 0 || !idemKey) throw new Error('invalid_grant');
+    const exp = expiryForEarnedOn(earnedOn || jstDateKey(nowMs));
+    const keys = [k.lots(rid), k.hist(rid), k.idem(rid), k.members(), k.expiries()];
+    return ['EVAL', GRANT_LUA, str(keys.length), ...keys, ...[idemKey, pts, exp, reason, new Date(nowMs).toISOString(), rid].map(str)];
+  }
+
   /** ログインポイント（朝・昼・夜・コンプリート・連続）。multiplier はキャンペーン倍率 */
   async function visit({ rid, nowMs, multiplier = 1 }) {
     const today = jstDateKey(nowMs);
@@ -404,7 +413,7 @@ export function createPointsLedger({ cmd, root = POINTS_ROOT, randomBytes, codeP
     return out;
   }
 
-  return { keys: k, grant, visit, reserveOwnerCode, readCode, confirmCode, releaseCode, expireDueCodes, expireLots,
+  return { keys: k, grant, grantCommand, visit, reserveOwnerCode, readCode, confirmCode, releaseCode, expireDueCodes, expireLots,
     deduct, readMember, listMembers, membersWithExpiryBetween, dropExpiryIndexBefore };
 }
 
@@ -422,14 +431,19 @@ export function upstashCmdFromEnv(env = process.env, fetchImpl = fetch) {
   const url = env.UPSTASH_REDIS_REST_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
-  return async (args) => {
-    const res = await fetchImpl(url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(args),
-    });
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const cmd = async (args) => {
+    const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(args) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.error) throw new Error(`upstash_${res.status}`);
     return body.result;
   };
+  /** 複数のコマンドを 1 回の HTTP で送る（各コマンドは個別に原子的・順に実行）。戻り: 結果の配列（失敗は Error） */
+  cmd.pipeline = async (list) => {
+    const res = await fetchImpl(`${String(url).replace(/\/+$/, '')}/pipeline`, { method: 'POST', headers, body: JSON.stringify(list) });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(body)) throw new Error(`upstash_pipeline_${res.status}`);
+    return body.map((x) => (x && x.error ? new Error(String(x.error)) : x?.result));
+  };
+  return cmd;
 }

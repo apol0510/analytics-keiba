@@ -10,7 +10,7 @@ import { signPointsToken } from './pointsIdentity.js';
 import { requestPointsLink, verifyPointsLink } from './pointsLink.js';
 import { lookupOwnerCode, settleOwnerCode, signSettle } from './ownerCodeApi.js';
 import { runPointsDaily, expiryNoticeEmail } from './pointsDaily.js';
-import { saveCampaign, deleteCampaign, listCampaigns, importOpeningBalances, adjustPoints } from './pointsAdmin.js';
+import { saveCampaign, deleteCampaign, listCampaigns, importOpeningBalances, adjustPoints, selfTest } from './pointsAdmin.js';
 import { createPointsLedger } from './pointsLedger.js';
 import { randomBytes } from 'node:crypto';
 
@@ -166,14 +166,29 @@ test('有料会員登録キャンペーン（new_paid）と休眠会員の名簿
 test('開始残高: 1 回だけ・開始日から 365 日・ポイント 0 の会員は入れない／運営の調整', opts, async () => {
   await flush();
   const customers = [{ id: FREE, fields: { 'ポイント': 1230 } }, { id: PAID, fields: { 'ポイント': 0 } }];
+  assert.deepEqual(await importOpeningBalances({ cmd, customers, nowMs: T(12, 3, 10), execute: false }), { dryRun: true, start: null, members: 1, points: 1230 });
   const a = await importOpeningBalances({ cmd, customers, nowMs: T(12, 3, 10) });
-  assert.deepEqual(a, { start: '2026-12-03', expiry: '2027-12-02', members: 1, points: 1230, skipped: 0 });
-  const b = await importOpeningBalances({ cmd, customers, nowMs: T(12, 9, 10) });
-  assert.deepEqual(b, { start: '2026-12-03', expiry: '2027-12-02', members: 0, points: 0, skipped: 1 });
+  assert.deepEqual(a, { start: '2026-12-03', expiry: '2027-12-02', members: 1, points: 1230, skipped: 0, failed: 0, sourceMembers: 1, sourcePoints: 1230 });
+  // pipeline（本番の Upstash）経路でも同じ結果
+  const piped = Object.assign((a) => cmd(a), { pipeline: (list) => Promise.all(list.map((c) => cmd(c).catch((e) => e))) });
+  const b = await importOpeningBalances({ cmd: piped, customers, nowMs: T(12, 9, 10) });
+  assert.equal(b.members, 0);
+  assert.equal(b.skipped, 1);
+  assert.equal(b.start, '2026-12-03');
   const s = await handlePointsStatus({ cmd, secret: SECRET, nowMs: T(12, 9, 10), cookieHeader: await freeCookie(FREE, T(12, 9, 10)) });
   assert.equal(s.body.balance, 1230);
   assert.equal(s.body.history[0].label, 'これまでのポイント');
   assert.deepEqual(s.body.expiry.lots, [{ date: '2027-12-02', points: 1230 }]);
   assert.equal((await adjustPoints({ cmd, rid: FREE, delta: -30, reason: 'test', idemKey: 'k1', nowMs: T(12, 9, 10) })).body.applied, -30);
   assert.equal((await adjustPoints({ cmd, rid: FREE, delta: -30, reason: 'test', idemKey: 'k1', nowMs: T(12, 9, 10) })).body.duplicate, true);
+});
+
+test('本番用の自己診断: 試験用の鍵だけを使い、最後に消す', opts, async () => {
+  await flush();
+  await cmd(['SET', 'ak:pts:v1:members', 'keep']);
+  const r = await selfTest({ cmd, nowMs: T(12, 2, 8), randomBytes });
+  assert.equal(r.ok, true);
+  assert.ok(r.cleaned > 0);
+  assert.deepEqual(await cmd(['KEYS', 'ak:pts:selftest:*']), []);
+  assert.equal(await cmd(['GET', 'ak:pts:v1:members']), 'keep');
 });

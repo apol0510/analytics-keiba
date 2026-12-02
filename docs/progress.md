@@ -2,7 +2,7 @@
 
 - 正本: `docs/POINTS_V2.md`（KI も同じ規則・KO の割引コードの受け口だけ共通）。branch `feat/points-v2-ko`
 - 完了（PR）: 台帳（Redis・Lua）・ログインポイント・キャンペーン・本人確認（`ak_pts`）・マイページ・管理画面・毎日の処理・KO 向け API・テスト `test:points`
-- 残り（順に）: merge → 本番で Upstash の Lua 動作の確認（試験用の鍵）→ 開始残高の取り込み（`scripts/points-opening-import.mjs`）→ 画面の本番確認 →
+- 残り（順に）: merge → 本番で Lua の確認（`admin-points` の `selftest`）→ 開始残高の取り込み（`admin-points` の `opening`）→ 画面の本番確認 →
   `KO_SETTLE_SECRET` を AK と KO に設定 → KO の `/ak/<code>`（keiba-yosou-saas・KI #41 を土台）→ `POINTS_OWNER_CODE_ENABLED=true`
 - KI 側: keiba-intelligence #217（別セッション・同じ §2〜§7）
 

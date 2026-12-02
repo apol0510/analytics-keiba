@@ -134,7 +134,7 @@ KEIBA OWNER の割引額と割引後の価格・「KEIBA OWNER で使う」ボ�
 
 - env: `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`・`SESSION_SIGNING_SECRET`（既存）、`KO_SETTLE_SECRET`（KO との共有鍵）、
   `POINTS_OWNER_CODE_ENABLED=true`（KO 側の `/ak/<code>` が本番に出たら開く。それまで「KEIBA OWNER で使う」ボタンを出さない）。
-- 開始残高の取り込み（1 回だけ・冪等）: `netlify dev:exec --context production node scripts/points-opening-import.mjs`（集計だけ）→
-  `POINTS_OPENING_EXECUTE=yes` を付けて実行。開始日は最初に実行した日（`ak:pts:v1:meta` の `start`）。
+- 開始残高の取り込み（1 回だけ・冪等）: 管理者が `admin-points` に `{op:'opening'}`（集計だけ）→ `{op:'opening', execute:true}`。本番の Upstash の値は秘密の env で手元から読めないため、本番の Function の中で実行する。
+  動作の確認は `{op:'selftest'}`（試験用の鍵だけを使い、最後に消す）。開始日は最初に実行した日（`ak:pts:v1:meta` の `start`）。
 - Airtable の読み方: 全件を読まない。有料の候補（有効期限が今日以降・Free でない）・休眠の候補（最終ログインが基準日以前か空・休眠キャンペーンの開始時だけ）・通知の宛先（recordId で 1 件ずつ）。
 - 旧 `daily-points` は 410（廃止）。
