@@ -56,11 +56,15 @@ const MONTH_CARD_PAGES = [
   'src/pages/archive/nankan/[year]/index.astro', 'src/pages/archive/nankan/[year]/[month]/index.astro',
 ];
 
-test('月別カードは的中率の隣に「回収率（Sim）」を出す（2026-11-06 MK 確定）', () => {
+/** 値（{…simulatedRate}% / {simulatedMonth}% / {monthSimulatedRate}%）の直後のラベル */
+const SIM_LABEL = /\{[\w.]*[sS]imulated(Rate|Month)\w*\}%<\/div>\s*<div class="(month-)?stat-label">([^<]*)<\/div>/;
+
+test('月別カードは的中率の隣に「回収率」を出し、算定条件はページ下部に 1 回だけ（2026-12-02 MK）', () => {
   for (const p of MONTH_CARD_PAGES) {
     const s = read(p);
-    assert.match(s, /回収率<span class="sim-suffix">（Sim）<\/span>/, `${p}: 見出し`);
-    assert.match(s, /\.sim-suffix \{ font-size: 0\.72em; \}/, `${p}: 小さい文字`);
+    const m = SIM_LABEL.exec(s);
+    assert.ok(m, `${p}: 回収率カードのラベル`);
+    assert.equal(m[3], '回収率', `${p}: カードの見出しは「回収率」だけ`);
     assert.equal(s.split('<SimulatedCardNote').length - 1, 1, `${p}: 注記は 1 回だけ`);
     assert.doesNotMatch(s, /month-card-wrap/, `${p}: カード直下の注記の枠`);
     const body = s.slice(0, s.indexOf('</BaseLayout>'));
@@ -69,25 +73,27 @@ test('月別カードは的中率の隣に「回収率（Sim）」を出す（20
       assert.ok(body.lastIndexOf(later) < note, `${p}: ${later} より前に注記がある`);
     }
     assert.match(body.slice(note - 90, note), /(\.some\(|simulatedMonth != null|monthSimulatedRate != null)/, `${p}: 試算値が無いページにも注記が出る`);
-    const sim = s.indexOf('回収率<span class="sim-suffix">');
-    const hit = s.lastIndexOf('的中率</div>', sim);
-    assert.ok(hit >= 0 && hit < sim && sim - hit < 400, `${p}: 的中率の隣ではない`);
+    const hit = s.lastIndexOf('的中率</div>', m.index);
+    assert.ok(hit >= 0 && m.index - hit < 400, `${p}: 的中率の隣ではない`);
     assert.match(s, /simulatedMonthRate\(/, `${p}: 当該月の値を使っていない`);
   }
 });
 
-test('見出しの「回収率」は必ず（Sim）付きで、値は当該月の v2 の計算', () => {
+test('統計カードに「（Sim）」「（試算）」を出さない・値は当該月の v2 の計算（2026-12-02 MK）', () => {
   const day = (date, payout) => ({ date, totalRaces: 1, races: [{ isHit: true, umatan: { payout } }] });
   assert.equal(simulatedMonthRate([day('2026-01-01', 1500)]), '150.0');
   assert.equal(simulatedMonthRate([day('2026-01-01', 1500)]), summarizeSimulationV2([day('2026-01-01', 1500)]).weightedRate.toFixed(1));
   assert.equal(simulatedMonthRate([]), null);
   for (const p of MONTH_CARD_PAGES) {
-    assert.doesNotMatch(read(p), /simulated[^\n]*\n[^\n]*label">回収率<\/div>/i, `${p}: （Sim）なし`);
+    const s = read(p);
+    assert.doesNotMatch(s, /（Sim）|\(Sim\)|（試算）|\(試算\)|sim-suffix/, `${p}: カードの括弧書き`);
   }
+  assert.doesNotMatch(SIMULATED_CARD_NOTE, /Sim＝|（Sim）/, '注記に Sim の略号');
 });
 
 test('カードの注記と算定方法のページ', () => {
-  assert.equal(SIMULATED_CARD_NOTE, '※ Sim＝結果確定後のシミュレーション値。過去の払戻をもとに、結果確定後に想定点数を設定した試算です。実際の購入成績とは異なります。');
+  assert.equal(SIMULATED_CARD_NOTE, '※ 回収率は、過去の払戻をもとに、結果確定後に想定点数を設定して算定したシミュレーション値です。実際の購入成績とは異なります。');
+  assert.doesNotMatch(read('src/pages/archive/simulation-method.astro'), /（Sim）|Sim は/, '算定方法のページに Sim の名称');
   assert.equal(SIMULATED_METHOD_PATH, '/archive/simulation-method/');
   assert.match(read('src/components/SimulatedCardNote.astro'), /算定方法を見る/);
   const page = read('src/pages/archive/simulation-method.astro');

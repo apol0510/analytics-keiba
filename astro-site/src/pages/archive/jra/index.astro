@@ -152,7 +152,7 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
               {monthData.simulatedRate != null && (
                 <div class="month-stat">
                   <div class="month-stat-value">{monthData.simulatedRate}%</div>
-                  <div class="month-stat-label">回収率<span class="sim-suffix">（Sim）</span></div>
+                  <div class="month-stat-label">回収率</div>
                 </div>
               )}
               {publicRate(monthData.returnRate) != null && (
@@ -382,7 +382,6 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
     .month-title { font-size: 2rem; }
     .month-stats-grid { grid-template-columns: repeat(2, 1fr); }
   }
-  .sim-suffix { font-size: 0.72em; }
   @media (max-width: 768px) {
     .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }
