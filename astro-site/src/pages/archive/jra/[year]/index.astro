@@ -152,7 +152,7 @@ setPublicCdnCache(Astro);
                   {m.simulatedRate != null && (
                     <div class="month-stat">
                       <div class="month-stat-value">{m.simulatedRate}%</div>
-                      <div class="month-stat-label">回収率<span class="sim-suffix">（Sim）</span></div>
+                      <div class="month-stat-label">回収率</div>
                     </div>
                   )}
                   {publicRate(m.returnRate) != null && (
@@ -349,7 +349,6 @@ setPublicCdnCache(Astro);
     .month-stats-grid { grid-template-columns: repeat(2, 1fr); }
     .page-footer { flex-direction: column; }
   }
-  .sim-suffix { font-size: 0.72em; }
   @media (max-width: 768px) {
     .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }
