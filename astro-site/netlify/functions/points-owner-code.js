@@ -8,6 +8,7 @@ import { createPointsLedger } from '../../src/lib/points/pointsLedger.js';
 import { resolvePointsMember } from '../../src/lib/points/pointsIdentity.js';
 import { resolveMembership } from '../../src/lib/auth/memberResolution.js';
 import { ownerDiscount } from '../../src/lib/points/pointsRules.js';
+import { readPointsConfig } from '../../src/lib/points/pointsConfig.js';
 import { OWNER_SITE_URL } from '../../src/lib/points/pointsHandlers.js';
 import { airtableBase, findCustomerById, jsonResult, originAllowed, redisCmdOrNull } from '../../src/lib/points/pointsFunctionSupport.js';
 
@@ -16,8 +17,10 @@ installAirtableCallMeter({ source: 'points-owner-code' });
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') return jsonResult(405, { ok: false });
   if (!originAllowed(event.headers?.origin)) return jsonResult(403, { ok: false });
-  if (process.env.POINTS_OWNER_CODE_ENABLED !== 'true') return jsonResult(409, { ok: false, error: 'not_open' });
   const cmd = redisCmdOrNull();
+  if (!cmd) return jsonResult(503, { ok: false, error: 'unavailable' });
+  // 公開の切り替えは pointsConfig（admin-points {op:'config'}）か env POINTS_OWNER_CODE_ENABLED
+  if (!(await readPointsConfig({ cmd, env: process.env })).ownerCodeEnabled) return jsonResult(409, { ok: false, error: 'not_open' });
   const base = await airtableBase();
   const secret = process.env.SESSION_SIGNING_SECRET;
   if (!cmd || !base || !secret) return jsonResult(503, { ok: false, error: 'unavailable' });

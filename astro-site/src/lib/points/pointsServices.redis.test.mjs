@@ -13,6 +13,7 @@ import { runPointsDaily, expiryNoticeEmail } from './pointsDaily.js';
 import { saveCampaign, deleteCampaign, listCampaigns, importOpeningBalances, adjustPoints, selfTest } from './pointsAdmin.js';
 import { createPointsLedger } from './pointsLedger.js';
 import { randomBytes } from 'node:crypto';
+import { readPointsConfig, savePointsConfig, pointsConfigView, POINTS_CONFIG_KEY } from './pointsConfig.js';
 
 const { cmd, opts } = useTestRedis();
 const SECRET = randomBytes(32).toString('hex'); // 実行ごとに作る（固定の鍵をコードに置かない）
@@ -191,4 +192,35 @@ test('本番用の自己診断: 試験用の鍵だけを使い、最後に消す
   assert.ok(r.cleaned > 0);
   assert.deepEqual(await cmd(['KEYS', 'ak:pts:selftest:*']), []);
   assert.equal(await cmd(['GET', 'ak:pts:v1:members']), 'keep');
+});
+
+test('運用設定（env の 4KB 上限を避けて Upstash に置く）: 鍵は応答に出さない・env が優先・公開の切り替えがマイページに効く', opts, async () => {
+  await flush();
+  assert.deepEqual(await pointsConfigView({ cmd }), { koSettleSecretSet: false, ownerCodeEnabled: false });
+  assert.equal((await savePointsConfig({ cmd, input: { koSettleSecret: 'short' } })).status, 400);
+  assert.equal((await savePointsConfig({ cmd, input: { ownerCodeEnabled: 'yes' } })).status, 400);
+  assert.equal((await savePointsConfig({ cmd, input: {} })).status, 400);
+  const r = await savePointsConfig({ cmd, input: { koSettleSecret: KO } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.config, { koSettleSecretSet: true, ownerCodeEnabled: false });
+  assert.equal(JSON.stringify(r.body).includes(KO), false, '鍵の値を応答に出さない');
+  assert.equal((await readPointsConfig({ cmd })).koSettleSecret, KO);
+  assert.equal((await readPointsConfig({ cmd, env: { KO_SETTLE_SECRET: 'e'.repeat(64) } })).koSettleSecret, 'e'.repeat(64), 'env があればそちら');
+
+  // 台帳の鍵で確定できる（owner-reward-settle と同じ読み方）
+  const now = T(12, 2, 10);
+  await createPointsLedger({ cmd }).grant({ rid: FREE, points: 3000, reason: 'test', idemKey: 'cfg-grant', nowMs: now });
+  const code = (await createPointsLedger({ cmd, randomBytes }).reserveOwnerCode({ rid: FREE, nowMs: now })).code;
+  const rawBody = JSON.stringify({ action: 'confirm', code, orderId: 'bt_cfg' });
+  const ts = Math.floor(now / 1000);
+  const { koSettleSecret } = await readPointsConfig({ cmd });
+  const ok = await settleOwnerCode({ cmd, secret: koSettleSecret, rawBody, nowMs: now, headers: { 'X-KO-Timestamp': String(ts), 'X-KO-Signature': signSettle(KO, ts, rawBody) } });
+  assert.equal(ok.status, 200);
+
+  // 「KEIBA OWNER で使う」の公開: env が無くても台帳の設定で開く
+  const st = async () => (await handlePointsStatus({ cmd, secret: SECRET, nowMs: now, cookieHeader: await freeCookie(FREE, now) })).body.owner.enabled;
+  assert.equal(await st(), false);
+  await savePointsConfig({ cmd, input: { ownerCodeEnabled: true } });
+  assert.equal(await st(), true);
+  assert.equal((await cmd(['HGET', POINTS_CONFIG_KEY, 'koSettleSecret'])), KO, '公開を切り替えても鍵は残る');
 });
