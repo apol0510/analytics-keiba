@@ -4,6 +4,7 @@ import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 import '../styles/global.css';
 import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 import StaleFreeSessionCheck from '../components/StaleFreeSessionCheck.astro';
+import PointsVisitBeacon from '../components/points/PointsVisitBeacon.astro';
 import { buildFullTitle } from '../lib/seo/pageTitle.mjs';
 
 export const prerender = true;
@@ -892,6 +893,7 @@ const fullTitle = buildFullTitle(title);
 </head>
 <body>
     <StaleFreeSessionCheck />
+    <PointsVisitBeacon />
     <!-- Header -->
     <header class="header">
         <div class="container">
