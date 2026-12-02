@@ -3,17 +3,20 @@
  *
  * ## なぜ自動で組めるのか
  *
- * 毎週の「何を書くか」は既に production にある。**前日の実績**（`archiveResults`）を
+ * 毎週の「何を書くか」は既に production にある。**配信当日時点の最新の実績**（`archiveResults`）を
  * そのまま素材にすれば、人が毎回書き下ろさなくても**中身のある**案内になる。
  * 数値は**渡されたものだけ**を使い、ここで作らない（作れば嘘になる）。
  *
  * ## 守ること
  *
  * - **数字を作らない。** 渡された実績が足りなければ**組まない**（`ok:false`）
+ * - 実績が配信日（`dateKey`）より古すぎれば**組まない**（`stale_material`・2026-12-02 MK）
  * - CTA は**公開ページだけ**（会員限定ページへ誘導しない）
  * - 品質基準（`emailCopyStandard`）を通らない文面は**送らない**（呼び出し側が検査）
  * - 送信停止リンクは SendGrid の `<%asm_group_unsubscribe_raw_url%>` に任せる
  */
+
+import { isWeeklyMaterialFresh } from './weeklyNewsletterPlan.js';
 
 export const WEEKLY_CTA = Object.freeze({
   url: 'https://analytics.keiba.link/results-showcase/nankan/',
@@ -24,6 +27,7 @@ export const WEEKLY_CTA = Object.freeze({
 export const CONTENT_FAIL = Object.freeze({
   NO_RESULTS: 'no_results',
   NO_MAIN_RACE: 'no_main_race',
+  STALE_MATERIAL: 'stale_material',
 });
 
 /**
@@ -39,6 +43,10 @@ export function buildWeeklyContent({ dateKey, showcase } = {}) {
 
   const mains = groups.map((g) => g && g.mainRace).filter(Boolean);
   if (mains.length === 0) return { ok: false, reason: CONTENT_FAIL.NO_MAIN_RACE };
+  // 配信日の枠で組むときは、実績が古ければ組まない（古い数字を届けない・2026-12-02 MK）
+  if (dateKey && !isWeeklyMaterialFresh({ materialDate: showcase.date, slotDateKey: dateKey })) {
+    return { ok: false, reason: CONTENT_FAIL.STALE_MATERIAL };
+  }
 
   const total = Number(showcase.totalRaces) || groups.reduce((a, g) => a + (Number(g.totalRaces) || 0), 0);
   const hits = Number(showcase.hitRaces) || 0;

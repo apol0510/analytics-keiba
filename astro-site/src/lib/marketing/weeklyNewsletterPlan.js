@@ -50,7 +50,6 @@ export const WEEKLY_REFUSE = Object.freeze({
   WEEK_LIMIT: 'week_limit',
   EMPTY_AUDIENCE: 'empty_audience',
   COPY_REJECTED: 'copy_rejected',
-  STALE_MATERIAL: 'stale_material',
   LIST_MISSING: 'list_missing',
 });
 

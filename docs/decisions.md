@@ -3,7 +3,7 @@
 - 事実: cron が毎日「次の空き枠」を 7 日先まで作っていたため、12/2・12/5・12/9 の Weekly が予約済みで、文面は作成時点（11/24・11/27 等）の実績のまま固定されていた。12/2 分は 11/25 の A-2 改稿（#924）より前に作られ、「メイン 0/1 的中」「外した日も」「不的中」を含んでいた
 - MK 指示: 古い Weekly 3 通の予約を取り消し、実績ページのリニューアル案内を 12/2 19:00 に `ak-drm-engaged`（843 人）へ 1 通だけ配信。二重配信がないことを確認。今後の Weekly は配信当日に最新の実績から作る
 - 実施: 3 通は下書きに戻し、名前に `(stale-hold 20261202)` を付けた（送信しない）。案内は `AK Weekly 2026-12-02` の名前で予約し、当夜の Weekly 枠を占める（cron の同名チェックで二重作成しない）。リンクは `/archive/{nankan,jra}/2026/11/`・`utm_campaign=ak_archive_renewal_20261202`
-- 仕様: `planWeeklySend` は当日の 19:00 の枠だけを返す（`WEEKLY_BUILD_SAME_DAY_ONLY`）。実績が配信日より 3 日超古ければ送らない（`isWeeklyMaterialFresh`）。テスト `marketingAutoOperation.test.mjs`
+- 仕様: `planWeeklySend` は当日の 19:00 の枠だけを返す（`WEEKLY_BUILD_SAME_DAY_ONLY`）。実績が配信日より 3 日超古ければ文面を組まない（`buildWeeklyContent` → `stale_material`・判定は `isWeeklyMaterialFresh`。cron は組めなければ送らない）。テスト `marketingAutoOperation.test.mjs`
 - 計測: SendGrid の Single Send の開封・クリック、GA4 の `utm_campaign=ak_archive_renewal_20261202` の流入と購入、宛先のうち配信後 14 日以内の新規有料（件数だけ）
 
 # 2026-12-02 — 統計カードの表示名を「回収率」に（MK 指示）

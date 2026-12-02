@@ -113,6 +113,10 @@ test('同じ知らせを続けて送らない', () => {
 
 // ── 週 2 回の一斉配信 ────────────────────────────────────────
 
+const DAY_ENTRY_FOR_FRESH = {
+  venue: '大井', venues: ['大井'],
+  races: Array.from({ length: 12 }, (_, i) => ({ raceNumber: i + 1, venue: '大井', bettingLines: ['4→2.5.8.10.11'], isHit: i % 3 === 0, umatan: { combination: '4-2', payout: 1200 }, betPoints: 5 })),
+};
 const MON = Date.UTC(2026, 9, 5, 3); // 2026-10-05(月) 12:00 JST（cron の時刻）
 const WED = Date.UTC(2026, 9, 7, 3); // 2026-10-07(水) 12:00 JST
 const SAT = Date.UTC(2026, 9, 10, 3); // 2026-10-10(土) 12:00 JST
@@ -169,9 +173,13 @@ test('【回帰 2026-12-02】文面の実績が古ければ送らない', () => 
   assert.equal(isWeeklyMaterialFresh({ materialDate: '2026-11-24', slotDateKey: '2026-12-02' }), false, '8 日前の実績');
   assert.equal(isWeeklyMaterialFresh({ materialDate: null, slotDateKey: '2026-12-02' }), false);
   assert.equal(isWeeklyMaterialFresh({ materialDate: '2026-12-03', slotDateKey: '2026-12-02' }), false, '未来日');
+  // 文面は配信日の枠で組み、実績が古ければ組まない（cron は buildWeeklyContent が ok:false なら送らない）
+  const day = (date) => buildShowcaseDay({ ...DAY_ENTRY_FOR_FRESH, date });
+  assert.equal(buildWeeklyContent({ dateKey: '2026-12-02', showcase: day('2026-11-24') }).reason, 'stale_material');
+  assert.equal(buildWeeklyContent({ dateKey: '2026-12-02', showcase: day('2026-12-01') }).ok, true);
   const src = readFileSync(new URL('../../../netlify/functions/cron-sendgrid-weekly.js', import.meta.url), 'utf8');
-  assert.match(src, /isWeeklyMaterialFresh\(\{ materialDate: showcase && showcase\.date, slotDateKey: plan\.slot\.dateKey \}\)/, 'cron が古さを確かめる');
-  assert.ok(src.indexOf('isWeeklyMaterialFresh({') < src.indexOf("sg('POST', '/v3/marketing/singlesends'"), '作成より前に確かめる');
+  assert.match(src, /buildWeeklyContent\(\{ dateKey: plan\.slot\.dateKey, showcase \}\)/, 'cron は配信日の枠で組む');
+  assert.match(src, /if \(!content\.ok\)/, 'cron は組めなければ送らない');
 });
 
 test('宛先が 0 人・list が無ければ作らない', () => {
