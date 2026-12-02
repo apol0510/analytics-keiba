@@ -211,6 +211,14 @@
 - **販売開始の条件（2026-10-02 MK 確定）**: live の決済受付が可能（charges_enabled かつ card_payments=active）なこと**だけ**。Stripe の審査完了・Payout 有効化は待たない。
 - **返金**: 決済完了後の返金は行わない（14 日返金保証は 2026-10-02 廃止）。例外は法令上の義務・当方の誤請求・当方の責めによる不提供のみ。
 
+
+## ポイント（2026-12-02 MK 決定）
+
+正本は [docs/POINTS_V2.md](./POINTS_V2.md)。1pt＝1円分の KEIBA OWNER 購入割引（買い切り）・無料/有料とも獲得・有効期限 365 日（期限の近い順に使う）・
+ログインポイント（朝・昼・夜 各 10pt・3 回で +10・7 日連続 +100・30 日連続 +500・有料の毎月継続 1,000pt）・キャンペーン（管理画面）・
+マイページの表示と「KEIBA OWNER で使う」。KI も同じ規則で台帳は独立。KO の割引コードの受け口（§7）だけ共通。
+ポイントは閲覧権限・会員の判定に使わない。検証: `npm run test:points`（`check:safety`）。
+
 ## 事業サイト analytics.tirol.link（2026-10-02 MK 確定 / Stripe 登録用）
 
 **data.tirol.link と同じ位置づけ・構成の一般的な事業者サイト（TIROL DATA LABO）**。正本は repo `apol0510/analytics-tirol-link` の `docs/SPEC.md`。
