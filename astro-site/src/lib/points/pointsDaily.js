@@ -13,6 +13,7 @@ import { loadCampaigns } from './pointsHandlers.js';
 import { CAMPAIGN_KIND, CAMPAIGN_TARGET, isActive } from './pointsCampaigns.js';
 import { addDays, jstDateKey, jstMonthKey, LOGIN_POINTS, EXPIRY_NOTICE_DAYS, isDateKey } from './pointsRules.js';
 import { resolveMembership } from '../auth/memberResolution.js';
+import { isUnverifiedCheckoutRecord } from '../marketing/unverifiedCheckoutRecord.js';
 
 const dateOnly = (v) => {
   const s = String(v || '').slice(0, 10);
@@ -92,7 +93,8 @@ export async function runPointsDaily({ cmd, nowMs, paidCandidates, dormantCandid
           const pts = Number(await cmd(['HGET', L.keys.lots(rid), exp])) || 0;
           if (pts <= 0) continue;
           const rec = await customerById(rid);
-          if (!rec || resolveMembership({ fields: rec.fields || {}, recordId: rec.id, now: nowMs }).memberType === 'denied') continue;
+          if (!rec || isUnverifiedCheckoutRecord(rec.fields || {})
+            || resolveMembership({ fields: rec.fields || {}, recordId: rec.id, now: nowMs }).memberType === 'denied') continue;
           const who = { email: String(rec.fields?.Email || '').trim().toLowerCase(), name: String(rec.fields?.['氏名'] || '').trim() || 'お客様' };
           if (!who.email) continue;
           if (Number(await cmd(['SADD', L.keys.notice(rid), `exp${days}:${exp}`])) !== 1) continue;
