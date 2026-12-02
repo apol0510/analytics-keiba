@@ -349,7 +349,8 @@ read-only で確認できたのは次の 2 点:
 
 - 宛先: **`ak-drm-engaged`**（反応した人。webhook が自動で入れる）
 - 曜日・時刻: **水・土 19:00 JST**、1 週間に **2 通まで**
-- 文面: **前日の実績から自動で組む**（`weeklyNewsletterContent`）。
+- 作成: **配信当日にだけ作る**（その日 12:00 JST の cron が当日 19:00 の枠だけを予約する。先の枠は作らない・2026-12-02 MK）
+- 文面: **配信当日時点の最新の実績から自動で組む**（`weeklyNewsletterContent`）。実績が配信日より `WEEKLY_MAX_MATERIAL_AGE_DAYS`（3 日）超古ければ**送らない**。
   **数字は渡された実績だけ**を使い、素材が無ければ**送らない**
 - 品質: `emailCopyStandard` を通らない文面は**送らない**（着地先に無いものを約束しない）
 - 予約: Single Send を 1 本作って `schedule` するだけ。**自前 queue / dispatcher は持たない**
