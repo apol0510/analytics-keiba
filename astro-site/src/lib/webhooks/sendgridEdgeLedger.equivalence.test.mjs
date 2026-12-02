@@ -81,7 +81,12 @@ let fnHandler;
 let edge;
 let getStore;
 
+// 処理の要約ログ（console.log）を止める。CI の Node 20 では、子プロセスの大量の標準出力が test runner の通信と混ざり
+// 「Unable to deserialize cloned data」でファイルごと落ちる（2026-12-02 main afea4618 で発生）。検証は I/O の記録で行う
+const realLog = console.log;
+
 before(async () => {
+  console.log = () => {};
   for (const [k, v] of Object.entries(ENV)) { savedEnv[k] = process.env[k]; process.env[k] = v; }
   globalThis.fetch = fakeFetch;
   Date.now = () => FIXED_NOW;
@@ -92,6 +97,7 @@ before(async () => {
 });
 
 after(() => {
+  console.log = realLog;
   globalThis.fetch = realFetch;
   Date.now = realNow;
   for (const [k, v] of Object.entries(savedEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
