@@ -265,8 +265,8 @@ Netlify Functions（サイト単位で月 125,000 回）ではなく Edge Functi
 - blob のキー・本文、Redis への書き込み（`ak:mkt:events:*` のカウンタ・`ak:mkt:eng:v1:*`・`ak:mkt:events:sink`）は
   Function と同じ。`sendgridEdgeLedger.equivalence.test.mjs` が実物の Function と突き合わせる
   （Function が open / delivered に別の副作用を足したら落ちる）
-- Edge で処理した回数は `ak:mkt:events:sink` の `edge_ledger` に数える
-- **Blob に書けたときだけ 200**。書けなければ 503 で SendGrid に再送させる（Function 経路は 200 で取りこぼしていた）
+- Edge で処理した回数は `ak:mkt:events:sink` の `edge_ledger` に数える。応答ヘッダ `x-ak-sg-edge` は `ledger` / `forward` / `reject`（Edge が動いた目印・理由は Edge のログにだけ出す）
+- **Blob に書けたときだけ 200**。書けなければ（Blob を最初に書くので Redis は未記入）そのまま Function へ渡す
 - 署名が無い・違うものは Edge で 403。検証鍵が Edge から読めないときだけは Function へ渡す（Function が fail closed で判定）
 - rollback: `netlify.toml` の `sendgrid-webhook-edge` の宣言を消して deploy すれば、全件が従来どおり Function へ戻る
 

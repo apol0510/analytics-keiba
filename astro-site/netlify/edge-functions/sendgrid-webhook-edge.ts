@@ -10,7 +10,7 @@
 
 import { getStore } from '@netlify/blobs';
 import {
-  handleSendgridWebhookEdge, makeEdgeRedisCmd,
+  handleSendgridWebhookEdge, makeEdgeRedisCmd, EDGE_HEADER,
 } from '../../src/lib/webhooks/sendgridEdgeLedger.js';
 
 const ENV_KEYS = [
@@ -42,11 +42,24 @@ function readEnv(): Record<string, string | undefined> {
   return env;
 }
 
+/** Function の応答はそのまま（status・body・ヘッダ）で、目印のヘッダだけ足す */
+function withEdgeMark(res: Response, mark: string): Response {
+  try {
+    const headers = new Headers(res.headers);
+    headers.set(EDGE_HEADER, mark);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  } catch {
+    return res;
+  }
+}
+
 // deno-lint-ignore no-explicit-any
 export default async (request: Request, context: any) => {
-  try {
-    if (request.method !== 'POST') return context.next();
+  if (request.method !== 'POST') return context.next();
 
+  // 判定だけを try に入れる。Function へ渡す context.next() は**必ず 1 回だけ**（二重に起動しない）
+  let forwardReason = 'unexpected_error';
+  try {
     // 元の request の body は使わずに残す（Function へ渡すときにそのまま流す）
     const bytes = new Uint8Array(await request.clone().arrayBuffer());
     // Function 側の `req.text()` と同じく UTF-8 として読む
@@ -72,10 +85,12 @@ export default async (request: Request, context: any) => {
     if (decision.action === 'respond') {
       return new Response(decision.body, { status: decision.status, headers: decision.headers });
     }
-    return context.next();
+    forwardReason = decision.reason;
   } catch {
     // 想定外は Function に任せる（Function が従来どおり全段を処理する）
     console.error('❌ [sendgrid-webhook-edge] 想定外のエラー（Function へ渡す）');
-    return context.next();
   }
+  // 理由コードはログにだけ出す（件数の集計用）。応答には「Edge が渡した」目印だけを付ける
+  console.log('↪️ [sendgrid-webhook-edge] Function へ渡す:', forwardReason);
+  return withEdgeMark(await context.next(), 'forward');
 };

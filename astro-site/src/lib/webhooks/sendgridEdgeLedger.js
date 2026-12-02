@@ -21,7 +21,7 @@
  *    （`emailEventLedger.js` / `emailEventSink.js` / `emailEventBlobStore.js` /
  *    `engagementSignalStore.js`）。同等性は `sendgridEdgeLedger.equivalence.test.mjs` が
  *    実物の Function と突き合わせて固定する。
- * 4. **Blob に書けたときだけ 200**。書けなければ 503 を返して SendGrid に再送させる。
+ * 4. **Blob に書けたときだけ 200**。書けなければ（まだ何も書いていないので）Function へそのまま渡す。
  * 5. 署名検証は fail closed（WebCrypto 版・Node 版と同じ規則）。検証鍵が Edge から
  *    読めないときだけは 403 にせず Function へ渡す（Function が fail closed で判定する）。
  * 6. ログ・応答に**件数と理由コードだけ**を出す（アドレス・hash・鍵・ID を出さない）。
@@ -73,6 +73,7 @@ export const FORWARD = Object.freeze({
   PROSPECT_MATCH: 'prospect_match',
   PROSPECT_LOOKUP_FAILED: 'prospect_lookup_failed',
   TOO_LARGE: 'too_large',
+  BLOB_WRITE_FAILED: 'blob_write_failed',
 });
 
 export const sha256Hex = (s) => createHash('sha256').update(String(s), 'utf8').digest('hex');
@@ -188,7 +189,7 @@ export async function writeLedgerOnlyBatch({ events, env, nowFn = Date.now, deps
       },
     });
   } catch {
-    // blob モードで Blob に書けない = 記録先が無い。200 を返さず再送させる
+    // blob モードで Blob に書けない = 記録先が無い。200 を返さない（呼び出し側が Function へ渡す）
     return { ok: false, reason: 'blob_write_failed', summary: { received: batch.received, accepted: batch.accepted } };
   }
 
@@ -315,8 +316,13 @@ export async function handleSendgridWebhookEdge({
   const r = await writeLedgerOnlyBatch({ events, env, nowFn, deps });
   if (!r.ok) {
     if (r.reason === FORWARD.LEDGER_REJECT) return { action: 'forward', reason: FORWARD.LEDGER_REJECT };
-    console.error('⚠️ [sendgrid-webhook-edge] 台帳へ書けません（再送を要求）:', r.reason);
-    return json(503, { success: false, retry: r.reason, received: events.length }, { [EDGE_HEADER]: 'retry' });
+    /**
+     * Blob に書けなかった。blob モードは Blob を**最初に**書くので、この時点で Redis には何も書いていない。
+     * 200 は返さず、Function へそのまま渡す（Function が従来どおり台帳と集計を書く）。
+     * 503 で再送させる案より、Edge 側の Blob が恒常的に使えない場合でも記録が欠けない。
+     */
+    console.error('⚠️ [sendgrid-webhook-edge] 台帳へ書けません（Function へ渡す）:', r.reason);
+    return { action: 'forward', reason: FORWARD.BLOB_WRITE_FAILED };
   }
   // 件数だけ（アドレス・hash・鍵を出さない）
   console.log('📨 [sendgrid-webhook-edge] 台帳のみ処理:', r.summary);

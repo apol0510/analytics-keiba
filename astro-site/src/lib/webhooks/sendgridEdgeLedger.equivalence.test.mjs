@@ -272,19 +272,23 @@ test('prospect 反映が OFF なら照会せずに処理する（Function も照
   assert.equal(mgetKeys(ed.calls).size, 0);
 });
 
-test('Blob に書けなければ 503（SendGrid に再送させる）・200 を返さない', async () => {
+test('Blob に書けなければ 200 を返さず、何も書かずに Function へ渡す（Function が従来どおり書く）', async () => {
   const raw = JSON.stringify([base(83, 'open')]);
   const req = makeRequest(raw);
+  const redisWrites = [];
   const d = await edge.handleSendgridWebhookEdge({
     method: 'POST', rawBody: raw, getHeader: (n) => req.headers.get(n), env: ENV,
     deps: {
       setBlob: async () => { throw new Error('blob down'); },
-      redisCmd: async (args) => (args[0] === 'MGET' ? args.slice(1).map(() => null) : 1),
+      redisCmd: async (args) => {
+        if (args[0] === 'MGET') return args.slice(1).map(() => null);
+        redisWrites.push(args);
+        return 1;
+      },
     },
   });
-  assert.equal(d.action, 'respond');
-  assert.equal(d.status, 503);
-  assert.ok(!d.body.includes('@'));
+  assert.deepEqual(d, { action: 'forward', reason: 'blob_write_failed' });
+  assert.deepEqual(redisWrites, [], 'Blob 失敗の前に Redis を書いた（Function と二重になる）');
 });
 
 test('署名が無い・違う POST は Edge で 403（Function を起動しない）', async () => {

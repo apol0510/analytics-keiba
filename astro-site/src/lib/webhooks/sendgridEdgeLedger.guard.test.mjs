@@ -21,7 +21,7 @@ test('netlify.toml: Edge は Function と同じ URL に置く', () => {
 test('Edge: body は clone から読み、Function へは元の request をそのまま渡す', () => {
   assert.ok(/request\.clone\(\)\.arrayBuffer\(\)/.test(CODE), 'clone から読んでいない');
   assert.ok(!/request\.(text|json|arrayBuffer)\(\)/.test(CODE), '元の request の body を消費している');
-  assert.ok(/return context\.next\(\);/.test(CODE), 'Function へ渡す経路が無い');
+  assert.ok(/await context\.next\(\)/.test(CODE), 'Function へ渡す経路が無い');
   assert.ok(!/context\.next\(\s*new Request/.test(CODE), 'request を作り直している（ヘッダ・body が変わりうる）');
 });
 
@@ -30,8 +30,12 @@ test('Edge: 判定・署名検証は単一源を使う（再実装しない）',
   assert.ok(!/subtle\.verify|createVerify/.test(CODE));
 });
 
-test('Edge: 想定外の例外は Function へ渡す（握り潰して 200 を返さない）', () => {
+test('Edge: 想定外の例外は Function へ渡す（握り潰して 200 を返さない）・Function は 1 回だけ起動する', () => {
   const catchIdx = CODE.lastIndexOf('} catch {');
   assert.ok(catchIdx > -1);
-  assert.ok(/return context\.next\(\);/.test(CODE.slice(catchIdx)));
+  const after = CODE.slice(catchIdx);
+  assert.ok(/await context\.next\(\)/.test(after), 'catch の後に Function へ渡していない');
+  // POST の経路で context.next() を呼ぶのは try の外の 1 か所だけ
+  const postPath = CODE.slice(CODE.indexOf("if (request.method !== 'POST')") + 1);
+  assert.equal((postPath.match(/context\.next\(/g) || []).length - 1, 1, 'POST で Function を 2 回起動しうる');
 });
