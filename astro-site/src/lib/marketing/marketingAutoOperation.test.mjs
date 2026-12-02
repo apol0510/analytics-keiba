@@ -18,7 +18,7 @@ import {
   WATCH_FINDING, WATCH_SEVERITY, WATCH_THRESHOLDS,
 } from './selectionWatch.js';
 import {
-  planWeeklySend, validateWeeklyContent, jstDateKey, weeklyName,
+  planWeeklySend, validateWeeklyContent, jstDateKey, weeklyName, isWeeklyMaterialFresh, WEEKLY_MAX_MATERIAL_AGE_DAYS,
   WEEKLY_DAYS, WEEKLY_MAX_PER_WEEK, WEEKLY_REFUSE, WEEKLY_LIST_NAME,
 } from './weeklyNewsletterPlan.js';
 import { buildWeeklyContent, renderWeekly, CONTENT_FAIL } from './weeklyNewsletterContent.js';
@@ -113,7 +113,9 @@ test('同じ知らせを続けて送らない', () => {
 
 // ── 週 2 回の一斉配信 ────────────────────────────────────────
 
-const WED = Date.UTC(2026, 9, 5, 2); // 2026-10-05(月) 11:00 JST
+const MON = Date.UTC(2026, 9, 5, 3); // 2026-10-05(月) 12:00 JST（cron の時刻）
+const WED = Date.UTC(2026, 9, 7, 3); // 2026-10-07(水) 12:00 JST
+const SAT = Date.UTC(2026, 9, 10, 3); // 2026-10-10(土) 12:00 JST
 
 test('選別が終わるまで週次は作らない', () => {
   const p = planWeeklySend({
@@ -124,7 +126,7 @@ test('選別が終わるまで週次は作らない', () => {
   assert.equal(p.reason, WEEKLY_REFUSE.SELECTION_RUNNING);
 });
 
-test('次の水曜 19:00 JST の枠を作る', () => {
+test('配信当日（水曜）の 19:00 JST の枠を作る', () => {
   const p = planWeeklySend({ nowMs: WED, selectionEndsMs: WED - 1, existingNames: [], audienceCount: 100, listId: 'L' });
   assert.equal(p.ok, true);
   assert.equal(p.slot.name, weeklyName('2026-10-07'));
@@ -133,24 +135,43 @@ test('次の水曜 19:00 JST の枠を作る', () => {
   assert.equal(WEEKLY_LIST_NAME, 'ak-drm-engaged');
 });
 
-test('同じ名前があれば作らない（二重予約しない）', () => {
+test('【回帰 2026-12-02】先の枠は作らない（配信日でない日・当日の 19:00 を過ぎた後）', () => {
+  const mon = planWeeklySend({ nowMs: MON, selectionEndsMs: MON - 1, existingNames: [], audienceCount: 100, listId: 'L' });
+  assert.equal(mon.ok, false, '月曜に水曜の枠を作らない');
+  const after = Date.UTC(2026, 9, 7, 11); // 水 20:00 JST
+  const late = planWeeklySend({ nowMs: after, selectionEndsMs: MON - 1, existingNames: [], audienceCount: 100, listId: 'L' });
+  assert.equal(late.ok, false, '水曜 19:00 を過ぎたら土曜の枠を先に作らない');
+});
+
+test('同じ名前があれば作らない（二重予約しない）・次の枠へ進まない', () => {
   const p = planWeeklySend({
     nowMs: WED, selectionEndsMs: WED - 1,
     existingNames: [weeklyName('2026-10-07')], audienceCount: 100, listId: 'L',
   });
-  assert.equal(p.ok, true);
-  assert.equal(p.slot.name, weeklyName('2026-10-10'), '次の枠（土）へ進む');
+  assert.equal(p.ok, false);
 });
 
 test('1 週間に 3 通目を作らない', () => {
   const p = planWeeklySend({
-    nowMs: WED, selectionEndsMs: WED - 1,
-    existingNames: [weeklyName('2026-10-07'), weeklyName('2026-10-10')],
+    nowMs: SAT, selectionEndsMs: WED - 1,
+    existingNames: [weeklyName('2026-10-05'), weeklyName('2026-10-07')],
     audienceCount: 100, listId: 'L',
   });
   assert.equal(p.ok, false);
   assert.equal(p.reason, WEEKLY_REFUSE.WEEK_LIMIT);
   assert.equal(WEEKLY_MAX_PER_WEEK, 2);
+});
+
+test('【回帰 2026-12-02】文面の実績が古ければ送らない', () => {
+  assert.equal(WEEKLY_MAX_MATERIAL_AGE_DAYS, 3);
+  assert.equal(isWeeklyMaterialFresh({ materialDate: '2026-12-01', slotDateKey: '2026-12-02' }), true);
+  assert.equal(isWeeklyMaterialFresh({ materialDate: '2026-11-29', slotDateKey: '2026-12-02' }), true);
+  assert.equal(isWeeklyMaterialFresh({ materialDate: '2026-11-24', slotDateKey: '2026-12-02' }), false, '8 日前の実績');
+  assert.equal(isWeeklyMaterialFresh({ materialDate: null, slotDateKey: '2026-12-02' }), false);
+  assert.equal(isWeeklyMaterialFresh({ materialDate: '2026-12-03', slotDateKey: '2026-12-02' }), false, '未来日');
+  const src = readFileSync(new URL('../../../netlify/functions/cron-sendgrid-weekly.js', import.meta.url), 'utf8');
+  assert.match(src, /isWeeklyMaterialFresh\(\{ materialDate: showcase && showcase\.date, slotDateKey: plan\.slot\.dateKey \}\)/, 'cron が古さを確かめる');
+  assert.ok(src.indexOf('isWeeklyMaterialFresh({') < src.indexOf("sg('POST', '/v3/marketing/singlesends'"), '作成より前に確かめる');
 });
 
 test('宛先が 0 人・list が無ければ作らない', () => {

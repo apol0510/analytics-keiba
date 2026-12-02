@@ -4,8 +4,8 @@
  * ## やること
  *
  * 1. 反応した人の list（`ak-drm-engaged`）の人数を読む
- * 2. 次の枠（水・土 19:00 JST）を決める。**すでにあれば作らない**
- * 3. 前日の実績から文面を組み、**品質基準を通らなければ送らない**
+ * 2. **配信当日の**枠（水・土 19:00 JST）だけを作る。先の枠は作らない。**すでにあれば作らない**
+ * 3. 当日時点の最新の実績から文面を組み、**実績が古い・品質基準を通らなければ送らない**
  * 4. Single Send を作って**予約する**（配るのは SendGrid）
  *
  * ## やらないこと
@@ -23,7 +23,7 @@ import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'cron-sendgrid-weekly' });
 import {
-  planWeeklySend, validateWeeklyContent, summarizeWeeklyPlan,
+  planWeeklySend, validateWeeklyContent, summarizeWeeklyPlan, isWeeklyMaterialFresh,
   WEEKLY_LIST_NAME, WEEKLY_REFUSE,
 } from '../../src/lib/marketing/weeklyNewsletterPlan.js';
 import { buildWeeklyContent, renderWeekly } from '../../src/lib/marketing/weeklyNewsletterContent.js';
@@ -98,6 +98,10 @@ export default async function handler() {
     archive = (mod && (mod.default || mod)) || [];
   } catch { archive = []; }
   const showcase = buildLatestShowcase(archive);
+  // 当日の最新の実績で組む。素材が古ければ送らない（2026-12-02 MK・古い実績の予約事故の再発防止）
+  if (!isWeeklyMaterialFresh({ materialDate: showcase && showcase.date, slotDateKey: plan.slot.dateKey })) {
+    return done({ ok: true, action: 'skip', reason: WEEKLY_REFUSE.STALE_MATERIAL, sideEffects: 'none' });
+  }
   const content = buildWeeklyContent({ dateKey: plan.slot.dateKey, showcase });
   if (!content.ok) {
     return done({ ok: true, action: 'skip', reason: `content:${content.reason}`, sideEffects: 'none' });
