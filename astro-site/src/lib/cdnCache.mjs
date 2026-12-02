@@ -114,9 +114,8 @@ export const LIVE_API_FINAL_CACHE = Object.freeze({ maxAge: 600, swr: 60 });
 export function publicLiveJsonHeaders(nowMs, { final = false } = {}) {
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=0, must-revalidate' };
   const v = cdnCacheWithinJstDay(nowMs, final ? LIVE_API_FINAL_CACHE : LIVE_API_CACHE);
-  if (v) {
-    headers['Netlify-CDN-Cache-Control'] = v;
-    headers['Netlify-Vary'] = netlifyVaryForQuery([]);
-  }
+  // Netlify-Vary は付けない: API ルートの応答は adapter が `Netlify-Vary: query` を付け直す（2026-12-02 deploy preview で実測）。
+  // ブラウザは常にクエリ無しの LIVE_URL を読むので鍵は 1 つになる。
+  if (v) headers['Netlify-CDN-Cache-Control'] = v;
   return headers;
 }

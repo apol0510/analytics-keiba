@@ -58,12 +58,11 @@ test('setPublicCdnCache: Netlify 向けだけを設定し、ブラウザ向け C
   assert.equal(late.get('Netlify-Vary'), null);
 });
 
-test('publicLiveJsonHeaders: ブラウザ向けは毎回再検証のまま・final は 10 分・クエリでは分けない', () => {
+test('publicLiveJsonHeaders: ブラウザ向けは毎回再検証のまま・final は 10 分', () => {
   const h = publicLiveJsonHeaders(NOON);
   assert.equal(h['Content-Type'], 'application/json');
   assert.equal(h['Cache-Control'], 'public, max-age=0, must-revalidate');
   assert.equal(h['Netlify-CDN-Cache-Control'], 'public, durable, s-maxage=60, stale-while-revalidate=60');
-  assert.equal(h['Netlify-Vary'], 'query=_');
   assert.equal(publicLiveJsonHeaders(NOON, { final: true })['Netlify-CDN-Cache-Control'], 'public, durable, s-maxage=600, stale-while-revalidate=60');
   assert.equal('Netlify-CDN-Cache-Control' in publicLiveJsonHeaders(jst('2026-12-03T00:00:00') - 100), false);
 });
