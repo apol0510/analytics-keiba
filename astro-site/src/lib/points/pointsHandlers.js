@@ -5,6 +5,7 @@
  * 🔴 応答に会員の情報（メール・氏名）を入れない。recordId も返さない。
  */
 import { createPointsLedger } from './pointsLedger.js';
+import { POINTS_CONFIG_KEY } from './pointsConfig.js';
 import { resolvePointsMember, signPointsToken, buildPointsCookie } from './pointsIdentity.js';
 import { loginMultiplier, visitBonuses, campaignsForMember, CAMPAIGN_TARGET, isActive } from './pointsCampaigns.js';
 import {
@@ -91,7 +92,11 @@ export async function handlePointsStatus({ cmd, secret, nowMs, cookieHeader, own
   if (!member) return { status: 401, body: { ok: false, needsLink: true } };
   const ledger = createPointsLedger({ cmd });
   const today = jstDateKey(nowMs);
-  const [m, campaigns] = await Promise.all([ledger.readMember({ rid: member.rid, nowMs }), loadCampaigns(cmd, ledger)]);
+  // 公開の切り替えは env が無ければ pointsConfig（Upstash・admin-points {op:'config'}）
+  const [m, campaigns, cfgEnabled] = await Promise.all([
+    ledger.readMember({ rid: member.rid, nowMs }), loadCampaigns(cmd, ledger),
+    ownerCodeEnabled ? true : cmd(['HGET', POINTS_CONFIG_KEY, 'ownerCodeEnabled']).then((v) => v === 'true'),
+  ]);
   const ctx = await memberContext({ cmd, ledger, member, campaigns, today });
   const balance = usableBalance(m.lots, today);
   const reserved = m.ownerCode ? m.ownerCode.points : 0;
@@ -127,7 +132,7 @@ export async function handlePointsStatus({ cmd, secret, nowMs, cookieHeader, own
           code: m.ownerCode.code, points: reserved, expiresAt: new Date(m.ownerCode.expiresAtMs).toISOString(),
           url: `${OWNER_SITE_URL}/ak/${m.ownerCode.code}`, priceAfterYen: ownerDiscount(reserved).priceAfterYen,
         } : null,
-        enabled: Boolean(ownerCodeEnabled),
+        enabled: Boolean(cfgEnabled),
         siteUrl: OWNER_SITE_URL,
       },
     },
