@@ -129,7 +129,7 @@
     "reconcile:email-events": "node scripts/reconcile-email-events.mjs",
     "check:race-calendar": "node scripts/check-race-calendar-freshness.mjs",
     "test:drm": "node --test src/lib/drm/*.test.mjs",
-    "check:cdn-cache": "node scripts/check-cdn-cache-safety.mjs",
+    "check:cdn-cache": "node --test src/lib/cdnCache.test.mjs && node scripts/check-cdn-cache-safety.mjs",
     "test:archive-redirect": "node --test src/lib/archiveRedirect.test.mjs",
     "e2e:proxy-notice": "node scripts/e2e-admin-proxy-notice.mjs",
     "e2e:bank-transfer-confirm": "node scripts/e2e-bank-transfer-confirm.mjs",

@@ -43,7 +43,7 @@ const json = JSON.stringify(feed).replace(/</g, '\\u003c');
 )}
 
 <script>
-  import { LIVE_POLL_MS, LIVE_URL, applyLive, nextRaceAtText, nextRacesByCat, paintRing, ringModel } from '../lib/freeLiveBoard.js';
+  import { applyLive, nextRaceAtText, nextRacesByCat, paintRing, ringModel, startLivePoll } from '../lib/freeLiveBoard.js';
   import { jstDate } from '../lib/ailab/aiLab.js';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-next-race-strip]')) {
@@ -75,18 +75,16 @@ const json = JSON.stringify(feed).replace(/</g, '\\u003c');
 
     // 南関の当日分だけ、結果が出たレースを飛ばし、変更後の発走時刻へ合わせる
     const today = feed.filter((r) => r.cat === 'nankan' && jstDate(Date.parse(r.startAt)) === jstDate(Date.now()));
+    // タブが隠れている間・最初の発走 90 分前まで・当日確定後は読まない（startLivePoll・2026-12-02）
     if (today.length) {
-      const poll = async () => {
-        if (document.hidden) return;
-        try {
-          const res = await fetch(LIVE_URL);
-          if (res.ok && applyLive(today, jstDate(Date.now()), await res.json())) render();
-        } catch {
-          /* 読めなくても帯はそのまま動かす */
-        }
-      };
-      poll();
-      setInterval(poll, LIVE_POLL_MS);
+      const date = jstDate(Date.now());
+      startLivePoll({
+        races: today,
+        date,
+        onLive: (live: any) => {
+          if (applyLive(today, date, live)) render();
+        },
+      });
     }
   }
 </script>

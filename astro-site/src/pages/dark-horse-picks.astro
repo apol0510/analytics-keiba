@@ -22,11 +22,16 @@
 import '../styles/global.css';
 import { selectTodaysEntries, jstDateString } from '../lib/darkHorse/selectTodaysDarkHorses.js';
 import { loadComputerEntriesForDate } from '../lib/darkHorse/loadComputerEntriesForDate.js';
+import { setPublicCdnCache } from '../lib/cdnCache.mjs';
 
 export const prerender = false;
 
-// 日付が変われば内容が変わる。CDN へ寝かせると「前日表示」が再発するため必ず再検証させる。
+// 日付が変われば内容が変わる。ブラウザには寝かせず必ず再検証させる。
 Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+// エッジ（全拠点共有）には載せる。**JST 0 時を越えて保持しない**ので「前日表示」は再発しない
+// （lib/cdnCache.mjs の setPublicCdnCache・2026-12-02 Functions 起動の削減）。当日分の更新は deploy で即時に入れ替わる。
+// ⚠️ Cookie・会員判定を使わないことが前提（check-cdn-cache-safety.mjs が CI で検査）。
+setPublicCdnCache(Astro);
 
 const VENUE_LABEL_JA = {
   TOK: '東京', NAK: '中山', KYO: '京都', HAN: '阪神', CHU: '中京',
