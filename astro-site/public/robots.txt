@@ -7,5 +7,7 @@ Disallow: /.netlify/
 Disallow: /premium-plus/
 Disallow: /premium-plus-coupon/
 Disallow: /offer/
+# Premium 詳細のプレビュー（?key= ごとの noindex ページ・検索対象にしない。2026-12-01 実測でボットの SSR 起動が 1 日 約 100 回）
+Disallow: /free-prediction/view/
 
 Sitemap: https://analytics.keiba.link/sitemap-index.xml

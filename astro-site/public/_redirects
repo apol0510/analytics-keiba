@@ -21,6 +21,14 @@
 /.git/*                 /static-404.html     404
 /phpmyadmin/*           /static-404.html     404
 /cgi-bin/*              /static-404.html     404
+# ブラウザ・OS が自動で確かめに来る /.well-known/（AK は置いていない・2026-12-01 実測で SSR 404 が 1 日 43 回）。
+# ⚠️ 決済のドメイン確認（apple-developer-merchantid-domain-association 等）・ACME は書かない
+/.well-known/traffic-advice              /static-404.html     404
+/.well-known/apple-app-site-association  /static-404.html     404
+/.well-known/assetlinks.json             /static-404.html     404
+/.well-known/security.txt                /static-404.html     404
+/.well-known/change-password             /static-404.html     404
+/.well-known/gpc.json                    /static-404.html     404
 
 # 注意: かつてここに `/* /index.html 200`（SPAフォールバック）があったが、
 # これは全SSRページ(/free-prediction/ 等)をトップに化けさせる原因だったため削除。
