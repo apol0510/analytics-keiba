@@ -60,6 +60,8 @@ test('archive の日別サマリーとショーケースは合計配当が先頭
     const s = stripComments(read(p));
     const block = s.slice(s.indexOf('<div class="day-summary">'));
     assert.ok(block.indexOf('合計配当') > 0 && block.indexOf('合計配当') < block.indexOf('的中率'), `${p}: 合計配当が的中率より前`);
+    const month = s.slice(s.indexOf('month-stats'));
+    assert.ok(month.indexOf('月間合計配当') > 0 && month.indexOf('月間合計配当') < month.indexOf('開催日数'), `${p}: 月間合計配当が先頭`);
   }
   for (const p of ['src/pages/results-showcase/nankan.astro', 'src/pages/results-showcase/jra.astro']) {
     const s = stripComments(read(p));

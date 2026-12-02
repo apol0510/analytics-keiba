@@ -87,6 +87,10 @@ const simulatedMonth = simulatedMonthRate(monthData);
           {/* 月間サマリー */}
           <section class="month-stats">
             <div class="stat-card">
+              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
+              <div class="stat-label">月間合計配当</div>
+            </div>
+            <div class="stat-card">
               <div class="stat-value">{monthStats.totalDays}日</div>
               <div class="stat-label">開催日数</div>
             </div>
@@ -108,10 +112,6 @@ const simulatedMonth = simulatedMonthRate(monthData);
                 <div class="stat-label">月間回収率</div>
               </div>
             )}
-            <div class="stat-card">
-              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
-              <div class="stat-label">月間合計配当</div>
-            </div>
             <div class="stat-card">
               <div class="stat-value">{monthStats.totalHitRaces}/{monthStats.totalRaces}</div>
               <div class="stat-label">的中レース数</div>

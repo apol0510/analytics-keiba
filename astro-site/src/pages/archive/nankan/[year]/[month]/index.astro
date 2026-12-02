@@ -97,6 +97,10 @@ setPublicCdnCache(Astro);
         <!-- 月間統計 -->
         <div class="month-stats">
           <div class="stat-card">
+            <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
+            <div class="stat-label">月間合計配当</div>
+          </div>
+          <div class="stat-card">
             <div class="stat-value">{totalDays}日</div>
             <div class="stat-label">開催日数</div>
           </div>
@@ -117,10 +121,6 @@ setPublicCdnCache(Astro);
               <div class="stat-sub">{AI_POINTS_NOTE}</div>
             </div>
           )}
-          <div class="stat-card">
-            <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
-            <div class="stat-label">月間合計配当</div>
-          </div>
           <div class="stat-card">
             <div class="stat-value">{totalHitRaces}/{totalRaces}</div>
             <div class="stat-label">的中レース数</div>
