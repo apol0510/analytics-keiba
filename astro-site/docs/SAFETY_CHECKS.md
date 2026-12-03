@@ -151,9 +151,6 @@ CDN から返る静的ページでも、ナビのお知らせ（`BaseLayout`）�
 - `getUpsellDecision()` の memo を省略側で作らない（同じページのマイページ等の判定を毒さない）
 - AK 自身が参照するファイル（manifest・アイコン）は `public/` に実在させる
 - 明らかなボットの探索は `public/_redirects` で `static-404.html` を 404 で返す。**AK の実ルートと重なるパスは書かない**
-- 例外は「ログインの Cookie が無いと必ず 404」の API だけ（いまは `/api/upsell.json`）。`Cookie=ak_session` の行で SSR へ渡し、
-  その次の行で Cookie の無い要求を静的 404 にする（2026-12-02 実測で 1 日 約 267 回の SSR 404・無料ログインの 30 分ごとの確認とボット）。
-  2 行の順・`/api/*` より前・Cookie 名がセッションと同じことは `functionBudget.test.mjs` が検査する
 - 会員ごとに結果が変わる 404（`/api/upsell.json`・`/api/premium-plus-delivery.json`・`/premium-plus/` の存在秘匿）は
   CDN に載せない（キャッシュ鍵は Cookie を見ないため、権利のある会員にも 404 が返る）
 

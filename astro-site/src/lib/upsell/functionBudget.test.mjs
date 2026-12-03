@@ -215,14 +215,8 @@ const rules = redirectsText.split('\n')
   .map((l) => l.trim())
   .filter((l) => l && !l.startsWith('#'))
   .map((l) => l.split(/\s+/))
-  .map(([from, to, status, ...conditions]) => ({ from, to, status, conditions }));
+  .map(([from, to, status]) => ({ from, to, status }));
 const STATIC_404 = rules.filter((r) => r.to === '/static-404.html');
-
-/**
- * ログインの Cookie が無いと必ず 404 を返す API（実ルート）。
- * Cookie がある要求は直前の行で SSR へ渡し、無い要求だけを静的 404 にする（実ルートを隠さない）。
- */
-const SESSION_GATED_404 = new Set(['/api/upsell.json']);
 
 function walk(dir) {
   const out = [];
@@ -244,8 +238,7 @@ test('静的 404 / 転送の対象は AK の実ルート（src/pages・public）
   const pageRoutes = walk(PAGES)
     .map((p) => '/' + p.slice(PAGES.length + 1).replace(/\.(astro|js|ts|md|mdx)$/, '').replace(/\/index$/, '').replace(/^index$/, ''));
   const publicFiles = walk(PUBLIC).map((p) => '/' + p.slice(PUBLIC.length + 1));
-  const ours = rules.filter((r) => (r.to === '/static-404.html' && !SESSION_GATED_404.has(r.from))
-    || ['/sitemap-index.xml', '/site.webmanifest'].includes(r.to));
+  const ours = rules.filter((r) => r.to === '/static-404.html' || ['/sitemap-index.xml', '/site.webmanifest'].includes(r.to));
   for (const r of ours) {
     const base = r.from.replace(/\/\*$/, '');
     for (const route of pageRoutes) {
@@ -254,37 +247,6 @@ test('静的 404 / 転送の対象は AK の実ルート（src/pages・public）
     for (const f of publicFiles) {
       assert.ok(!(f === base || f.startsWith(base + '/')), `${r.from} が public の実ファイル ${f} を隠す`);
     }
-  }
-});
-
-test('/api/upsell.json: ak_session がある要求だけ SSR へ・無い要求は静的 404（/api/* より前・この順）', async () => {
-  const { SESSION_COOKIE_NAME } = await import('../auth/constants.js');
-  const idx = (pred) => rules.findIndex(pred);
-  for (const path of SESSION_GATED_404) {
-    const pass = idx((r) => r.from === path && r.to === '/.netlify/functions/ssr' && r.status === '200');
-    const deny = idx((r) => r.from === path && r.to === '/static-404.html');
-    const api = idx((r) => r.from === '/api/*');
-    assert.ok(pass >= 0 && deny >= 0 && api >= 0, `${path} の 2 行と /api/* がある`);
-    assert.ok(pass < deny && deny < api, `${path}: Cookie の行 → 静的 404 → /api/* の順`);
-    assert.deepEqual(rules[pass].conditions, [`Cookie=${SESSION_COOKIE_NAME}`], 'Cookie の名前はセッションと同じ');
-    assert.equal(rules[deny].status, '404');
-    assert.deepEqual(rules[deny].conditions, [], '静的 404 は条件なし（Cookie の無い要求だけがここへ来る）');
-    // 同じパスで他に行を書かない（順序の取り違えを防ぐ）
-    assert.equal(rules.filter((r) => r.from === path).length, 2);
-  }
-});
-
-test('/api/upsell.json は ak_session が無いと必ず 404（静的 404 にしても応答の意味は変わらない）', async () => {
-  const prev = process.env.SESSION_SIGNING_SECRET;
-  process.env.SESSION_SIGNING_SECRET = 'x'.repeat(64);
-  try {
-    const mod = await import('../../pages/api/upsell.json.js');
-    for (const cookie of ['', 'user-plan=free; other=1', 'ak_sessionx=1']) {
-      const res = await mod.GET({ request: new Request('https://analytics.keiba.link/api/upsell.json', { headers: cookie ? { cookie } : {} }) });
-      assert.equal(res.status, 404, `cookie=${JSON.stringify(cookie)}`);
-    }
-  } finally {
-    if (prev === undefined) delete process.env.SESSION_SIGNING_SECRET; else process.env.SESSION_SIGNING_SECRET = prev;
   }
 });
 
