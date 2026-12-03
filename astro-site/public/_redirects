@@ -1,3 +1,11 @@
+# /api/upsell.json は ak_session（有料のマジックリンクログインで発行）が無いと必ず 404 を返す。
+# その 404 のために SSR 関数を起動しない（2026-12-02 実測で 1 日 約 267 回・docs/SAFETY_CHECKS.md ルール 9）。
+# Cookie がある要求は同じ handler を返す /api/upsell-session.json（src/pages/api/upsell-session.json.js）へ書き換え、無い要求は静的 404 にする。
+# ⚠️ 書き換え先を同じパス（Netlify が無視する）や /.netlify/functions/ssr（handler に届かない）にしない（deploy preview 962 の実測）。最初に当たった行が使われるので、この順と /api/* より前を守る。
+# ⚠️ Cookie の名前は src/lib/auth/constants.js の SESSION_COOKIE_NAME と同じ（src/lib/upsell/functionBudget.test.mjs が検査）
+/api/upsell.json  /api/upsell-session.json  200  Cookie=ak_session
+/api/upsell.json  /static-404.html          404
+
 # /api/* は Astro SSR 関数へ（互換のため維持）
 /api/*  /.netlify/functions/ssr  200
 
