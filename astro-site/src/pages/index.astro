@@ -10,6 +10,7 @@ import NextRaceStrip from '../components/NextRaceStrip.astro';
 import archiveResults from '../data/archiveResults.json';
 import archiveResultsJra from '../data/archiveResultsJra.json';
 import { summarizeAiDay, AI_POINTS_NOTE } from '../lib/results/aiBetPoints.js';
+import { verifiedRaceTotal } from '../lib/results/verifiedTotals.js';
 import { topHitView } from '../lib/results/topHitView.js';
 import { weeklyResults, dailyTabs, dailyResultsData } from './light-predictions.astro';
 import { pickLatestAndAdapt, pickLatestJraPrediction } from '../lib/adaptLatestPrediction.js';
@@ -36,6 +37,9 @@ function getLatestDayData() {
 }
 
 const latestResult = getLatestDayData();
+
+// 「全レース実測」の母数（中央 + 南関の照合済みレース数）。取込のたびにビルドで更新される
+const verifiedRaces = verifiedRaceTotal(archiveResults, archiveResultsJra);
 
 // 昨日の結果データを作成 (新フィールド名: bettingPoints / isHit / umatan.payout / returnRate)
 const yesterdayResults = latestResult ? (() => {
@@ -231,7 +235,7 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
 const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || ''}${enhancedRaceInfo?.raceName !== 'レース情報未検出' && enhancedRaceInfo?.raceName ? ' ' + enhancedRaceInfo.raceName : ''}`;
 ---
 
-<BaseLayout title="中央競馬・南関競馬のAI予想｜大井・船橋・川崎・浦和の無料予想と的中実績" description="KEIBA Analytics（競馬アナリティクス）— 南関東4場（大井・船橋・川崎・浦和）と中央競馬をAIで分析。XGBoost・LSTMによる予想は的中率70%（全レース実測）。">
+<BaseLayout title="中央競馬・南関競馬のAI予想｜大井・船橋・川崎・浦和の無料予想と的中実績" description="KEIBA Analytics（競馬アナリティクス）— 南関東4場（大井・船橋・川崎・浦和）と中央競馬をAIで分析。能力指数に先行力・前走・騎手・上がりの独自評価を重ねたAI総合指数で、予想は的中率70%（全レース実測）。">
             <!-- Hero Key Visual（ファーストビュー / PC・モバイルで切替） -->
             <section class="hero-keyvisual">
                 <picture>
@@ -261,7 +265,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
             <section class="hero-section">
                 <h1 class="hero-title">AI競馬予想で投資効率を最大化</h1>
                 <p class="hero-subtitle">
-                    XGBoost・LSTM・ニューラルネットワークによる高精度分析で<br>
+                    能力指数 × 先行力・前走・騎手・上がりの独自AI評価で<br>
                     的中率70%（全レース実測）
                 </p>
                 <p class="hero-description">
@@ -289,36 +293,36 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 70%
                             </div>
                             <div style="color: var(--body-text-color); font-weight: 600; font-size: 0.95rem; margin-bottom: 5px;">
-                                AIモデル精度
+                                的中率
                             </div>
                             <div style="color: var(--accent-text-color); font-size: 0.75rem; line-height: 1.3;">
-                                XGBoost・LSTM技術
+                                中央・南関の全レース実測
                             </div>
                         </div>
 
-                        <!-- Training Data -->
+                        <!-- Verified races（照合済みレース数・アーカイブから数える） -->
                         <div class="stats-card" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(59, 130, 246, 0.15) 100%); padding: 20px 15px; border-radius: 10px; text-align: center; border: 2px solid rgba(139, 92, 246, 0.2); transition: transform 0.3s, box-shadow 0.3s;">
-                            <div class="stats-number" data-target="10000" data-suffix="+" style="font-size: 2.2rem; font-weight: 800; color: var(--success-color); margin-bottom: 8px; text-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">
-                                10,000+
+                            <div class="stats-number" data-target={verifiedRaces} data-suffix="R" style="font-size: 2.2rem; font-weight: 800; color: var(--success-color); margin-bottom: 8px; text-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">
+                                {verifiedRaces.toLocaleString('ja-JP')}R
                             </div>
                             <div style="color: var(--body-text-color); font-weight: 600; font-size: 0.95rem; margin-bottom: 5px;">
-                                学習データ数
+                                結果を照合したレース
                             </div>
                             <div style="color: var(--accent-text-color); font-size: 0.75rem; line-height: 1.3;">
-                                5年間レースデータ
+                                予想と確定結果を毎開催日に照合
                             </div>
                         </div>
 
-                        <!-- Features -->
+                        <!-- Own evaluation（独自評価の項目・src/utils/ownIndex.js） -->
                         <div class="stats-card" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%); padding: 20px 15px; border-radius: 10px; text-align: center; border: 2px solid rgba(16, 185, 129, 0.2); transition: transform 0.3s, box-shadow 0.3s;">
-                            <div class="stats-number" data-target="50" data-suffix="+" style="font-size: 2.2rem; font-weight: 800; color: var(--success-color); margin-bottom: 8px; text-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">
-                                50+
+                            <div class="stats-number" data-target="4" data-suffix="項目" style="font-size: 2.2rem; font-weight: 800; color: var(--success-color); margin-bottom: 8px; text-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">
+                                4項目
                             </div>
                             <div style="color: var(--body-text-color); font-weight: 600; font-size: 0.95rem; margin-bottom: 5px;">
-                                特徴量
+                                独自AI評価
                             </div>
                             <div style="color: var(--accent-text-color); font-size: 0.75rem; line-height: 1.3;">
-                                多角度分析ファクター
+                                先行力・前走・騎手・上がり
                             </div>
                         </div>
                     </div>
@@ -548,43 +552,48 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
             </section>
 
 
-            <!-- AI Technology Section -->
+            <!-- AI Technology Section
+                 2026-12-05: 実際の指数（src/utils/ownIndex.js・OWN_INDEX_V1・11-28 開催から）に合わせた。
+                 使っていないモデル名・出所のない精度は出さない（src/lib/marketing/modelClaims.test.mjs）。 -->
             <section class="tech-section" id="technology">
-                <h2 class="section-title">🤖 KEIBA Analyticsの AI技術</h2>
+                <h2 class="section-title">🤖 KEIBA Analyticsの AI総合指数</h2>
                 <p class="section-subtitle">
-                    最新の機械学習アルゴリズムを組み合わせ、人間を超える予想精度を実現
+                    能力指数に4項目の独自評価を重ね、全レースを同じ基準で数値化。能力が拮抗した馬は独自評価で印が入れ替わります
                 </p>
                 <div class="tech-grid">
                     <div class="tech-card">
-                        <div class="tech-name">XGBoost勾配ブースティング</div>
-                        <div class="tech-accuracy">精度 91.2%</div>
+                        <div class="tech-name">先行力</div>
+                        <div class="tech-accuracy">近3走の位置取り</div>
                         <div class="tech-description">
-                            150以上の特徴量から最適な組み合わせを自動学習。過去5年間50,000レースのデータで訓練済み。
+                            近3走の最初のコーナーの通過順から、前で運べる馬を数値化。展開で有利になる馬を拾います。
                         </div>
                     </div>
                     <div class="tech-card">
-                        <div class="tech-name">LSTM時系列分析</div>
-                        <div class="tech-accuracy">精度 85.7%</div>
+                        <div class="tech-name">前走の内容</div>
+                        <div class="tech-accuracy">前走着順</div>
                         <div class="tech-description">
-                            馬の成長曲線・調子の波を時系列で分析。調教・レース間隔・季節要因を総合判定。
+                            前走の着順を点数化し、いま調子に乗っている馬を評価。勝ち負けした馬ほど上位に入ります。
                         </div>
                     </div>
                     <div class="tech-card">
-                        <div class="tech-name">アンサンブル学習</div>
-                        <div class="tech-accuracy">精度 88.4%</div>
+                        <div class="tech-name">騎手</div>
+                        <div class="tech-accuracy">開催日までの勝率</div>
                         <div class="tech-description">
-                            複数モデルの予測を統合し、単体モデルの弱点を補完。安定した高精度予想を実現。
+                            開催日より前の確定成績から騎手ごとの勝率を算出。乗り替わりもその日の騎手で評価します。
                         </div>
                     </div>
                     <div class="tech-card">
-                        <div class="tech-name">深層ニューラルネット</div>
-                        <div class="tech-accuracy">精度 89.1%</div>
+                        <div class="tech-name">上がりの脚</div>
+                        <div class="tech-accuracy">近3走の最速上がり3F</div>
                         <div class="tech-description">
-                            非線形な複雑パターンを学習。人間では発見困難な隠れた相関関係を自動抽出。
+                            近3走でいちばん速い上がり3ハロンを比較。最後に伸びる脚がある馬を見逃しません。
                         </div>
                     </div>
                 </div>
-                
+                <p class="section-subtitle" style="margin-top: 30px;">
+                    予想と確定結果は毎開催日に照合しています（中央・南関 {verifiedRaces.toLocaleString('ja-JP')}レース）。
+                </p>
+
                 <!-- AI技術詳細ボタン -->
                 <div style="text-align: center; margin-top: 40px;">
                     <a href="/technology/" class="tech-detail-button" style="display: inline-block; background: linear-gradient(135deg, var(--accent-color) 0%, #8b5cf6 100%); color: white; padding: 15px 30px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 1rem; transition: all 0.3s; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);">
