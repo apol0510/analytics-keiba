@@ -1,6 +1,7 @@
 ---
 import { publicRate } from '../../../lib/results/recoveryVisibility.js';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ArchiveStickyCta from '../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import CumulativeRecovery from '../../../components/CumulativeRecovery.astro';
@@ -198,6 +199,7 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
 
     {allMonths.some((m) => m.simulatedRate != null) && <SimulatedCardNote />}
   </div>
+  <ArchiveStickyCta market="jra" />
 </BaseLayout>
 
 <style>

@@ -2,6 +2,7 @@
 import { publicRate } from '../../../../../lib/results/recoveryVisibility.js';
 import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
+import ArchiveStickyCta from '../../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { summarizeAiDay, summarizeAiDays, AI_POINTS_NOTE, AI_RECOVERY_DISCLOSURE } from '../../../../../lib/results/aiBetPoints.js';
@@ -193,6 +194,7 @@ const simulatedMonth = simulatedMonthRate(monthData);
       )}
     </div>
   </main>
+  <ArchiveStickyCta market="jra" />
 </BaseLayout>
 
 <style lang="scss">
