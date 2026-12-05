@@ -13,6 +13,10 @@ const payoutOf = (race) => {
   const v = Number(race?.umatan?.payout ?? race?.payout ?? 0);
   return Number.isFinite(v) && v > 0 ? v : 0;
 };
+/** 的中か（現行 isHit・旧形式 hit）。競馬場の入口ページ（lib/seo/venueHubs.mjs）も同じ規則で読む */
+export const isHitRace = isHit;
+/** 配当（現行 umatan.payout・旧形式 payout）。0 以下・不正は 0 */
+export const racePayout = payoutOf;
 const raceLabel = (race, multiVenue) => {
   const n = String(race?.raceNumber ?? '').replace(/R$/i, '');
   const r = n ? `${n}R` : '';

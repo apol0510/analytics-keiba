@@ -235,7 +235,7 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
 const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || ''}${enhancedRaceInfo?.raceName !== 'レース情報未検出' && enhancedRaceInfo?.raceName ? ' ' + enhancedRaceInfo.raceName : ''}`;
 ---
 
-<BaseLayout title="中央競馬・南関競馬のAI予想｜大井・船橋・川崎・浦和の無料予想と的中実績" description="KEIBA Analytics（競馬アナリティクス）— 南関東4場（大井・船橋・川崎・浦和）と中央競馬をAIで分析。能力指数に先行力・前走・騎手・上がりの独自評価を重ねたAI総合指数で、予想は的中率70%（全レース実測）。">
+<BaseLayout title="中央競馬・地方南関競馬の無料AI予想｜今日の全レースと的中実績（大井・船橋・川崎・浦和）" description="中央競馬と地方・南関東4場（大井・船橋・川崎・浦和）の今日の全レースをAIが予想し、無料で公開。的中レースと配当も毎日更新。AI総合指数の予想は的中率70%（全レース実測）。">
             <!-- Hero Key Visual（ファーストビュー / PC・モバイルで切替） -->
             <section class="hero-keyvisual">
                 <picture>
@@ -353,6 +353,8 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                         <p class="venue-card__desc">大井・川崎・船橋・浦和の南関東4場を対応。26年の予想経験と12年分のデータに基づく高精度分析。</p>
                         <ul class="venue-card__links">
                             <li><a href="/free/nankan/">🎁 無料で南関競馬予想を見る →</a></li>
+                            <li class="venue-card__venues">{/* 競馬場別の入口（2026-12-05 MK「訪問者を増やして」・lib/seo/venueHubs.mjs） */}<a href="/free/nankan/ooi/">大井競馬予想</a><a href="/free/nankan/kawasaki/">川崎競馬予想</a><a href="/free/nankan/funabashi/">船橋競馬予想</a><a href="/free/nankan/urawa/">浦和競馬予想</a></li>
+                            <li><a href="/jushou/tokyo-daishoten/">🏆 東京大賞典（12月29日・大井）のAI予想 →</a></li>
                             <li><a href="/archive/nankan/">🏆 南関競馬の的中実績を見る</a></li>
                         </ul>
                     </article>
@@ -1439,6 +1441,8 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
             gap: 10px;
         }
         .venue-card__links li { margin: 0; }
+        .venue-card__links .venue-card__venues { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .venue-card__links .venue-card__venues a { justify-content: center; padding: 10px 8px; font-size: 0.88rem; }
         .venue-card__links a {
             display: flex;
             justify-content: space-between;

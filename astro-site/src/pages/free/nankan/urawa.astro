@@ -1,0 +1,13 @@
+---
+/**
+ * /free/nankan/urawa/ — 競馬場別「今日の予想」入口（2026-12-05 MK「訪問者を増やして」）。本体は components/seo/VenueHubPage.astro。
+ * 中身は repo のデータ（deploy で入れ替わる）と JST の日付だけで決まる公開ページ → SSR ＋ CDN（lib/cdnCache.mjs・/free/nankan/ と同じ）。
+ * ⚠️ Cookie・会員判定を使わない（check-cdn-cache-safety.mjs が検査）。
+ */
+import VenueHubPage from '../../../components/seo/VenueHubPage.astro';
+import { setPublicCdnCache } from '../../../lib/cdnCache.mjs';
+
+export const prerender = false;
+setPublicCdnCache(Astro);
+---
+<VenueHubPage venueId="urawa" />

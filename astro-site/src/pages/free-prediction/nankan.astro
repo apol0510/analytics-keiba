@@ -17,6 +17,7 @@ import FreeLiveRaceBoard from '../../components/FreeLiveRaceBoard.astro';
 import '../../styles/acquisitionGlass.css';
 import { buildListModel } from '../../lib/acquisition/listModel.js';
 import { setPublicCdnCache } from '../../lib/cdnCache.mjs';
+import { VENUE_HUBS } from '../../lib/seo/venueHubs.mjs';
 
 let model = { date: null, dates: [], venues: [] };
 try {
@@ -27,8 +28,8 @@ try {
 setPublicCdnCache(Astro, { query: ['date'] });
 ---
 <BaseLayout
-  title="南関東競馬 AI予想｜大井・船橋・川崎・浦和のレース別プレビュー - KEIBA Analytics"
-  description="大井・船橋・川崎・浦和の南関東競馬をAIで分析するレース別プレビュー。AI予測買い目・AI総合指数・役割は Premium で公開しています。"
+  title="南関AI予想（南関東競馬）｜大井・船橋・川崎・浦和 今日の全レースをAIが分析"
+  description="南関東競馬（大井・船橋・川崎・浦和）の今日の全レースをAIが分析。買い目とAI総合指数まで出る有料版（Premium）の予想画面を、レースごとに無料でプレビューできます。的中実績も毎日更新。"
 >
   <div class="fp-page">
     <FreeLiveRaceBoard cat="nankan" model={model} />
@@ -48,6 +49,7 @@ setPublicCdnCache(Astro, { query: ['date'] });
       <a href="/free-prediction/nankan/archive/">過去の予想と結果（南関）</a>
       <a class="ag-cta fp-premium-cta" href="/pricing/">Premiumのプランを見る</a>
       <a href="/free/nankan/">無料予想（毎日の AI 印）を見る</a>
+      {VENUE_HUBS.map((h) => <a href={h.path}>{h.name}競馬予想</a>)}
     </nav>
     <ResultsShowcaseBanner category="nankan" />
   </div>

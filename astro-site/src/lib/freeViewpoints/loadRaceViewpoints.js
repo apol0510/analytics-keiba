@@ -274,4 +274,47 @@ export function buildViewpoints(category, projectRoot = process.cwd()) {
   return venues.length > 0 ? { category, date: data.date, venues } : null;
 }
 
+/**
+ * 南関の会場ファイル（`predictions/YYYY-MM-DD-<slug>.json`）の開催日一覧（新しい順）。
+ * 競馬場別の入口ページ（/free/nankan/<venue>/）と重賞ページが使う。
+ */
+export function nankanVenueDates(venueSlug, projectRoot = process.cwd()) {
+  const dir = join(projectRoot, 'src', 'data', 'predictions');
+  if (!existsSync(dir) || !/^[a-z]+$/.test(String(venueSlug))) return [];
+  const re = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})-${venueSlug}\\.json$`);
+  return readdirSync(dir)
+    .map((n) => re.exec(n)?.[1])
+    .filter(Boolean)
+    .sort()
+    .reverse();
+}
+
+/**
+ * 南関の 1 会場・1 開催日ぶんの「見どころ」ビュー（buildViewpoints と同じ形・venues は 1 件）。
+ * 判定・公開範囲は buildNankanVenue（= /free/nankan/ と同じ単一源）。データが無ければ null。
+ *
+ * @param {string} venueSlug 'ooi' | 'kawasaki' | 'funabashi' | 'urawa'
+ * @param {string} date 'YYYY-MM-DD'
+ */
+export function buildNankanVenueViewpoints(venueSlug, date, projectRoot = process.cwd()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || !/^[a-z]+$/.test(String(venueSlug))) return null;
+  const file = join(projectRoot, 'src', 'data', 'predictions', `${date}-${venueSlug}.json`);
+  if (!existsSync(file)) return null;
+  const venue = buildNankanVenue(projectRoot, date, file);
+  return venue && venue.races.length > 0 ? { category: 'nankan', date, venues: [venue] } : null;
+}
+
+/**
+ * 入口ページに出す開催日を選ぶ: 今日があれば今日 → 無ければいちばん近い先の日 → 無ければ null。
+ * 過去の開催は「今日の予想」として出さない（次の開催と最近の的中を出す）。
+ *
+ * @param {string[]} dates 'YYYY-MM-DD' の配列（順不同）
+ * @param {string} todayJst 'YYYY-MM-DD'
+ */
+export function pickHubDate(dates, todayJst) {
+  const list = [...new Set((dates || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))))].sort();
+  if (list.includes(todayJst)) return todayJst;
+  return list.find((d) => d > todayJst) ?? null;
+}
+
 export default { buildViewpoints, sameJockey, parseDistanceMeters, cleanRaceName };
