@@ -1,0 +1,12 @@
+---
+/**
+ * /pricing/special/ — Premium 特別価格の限定ページ（2026-11-25 MK 行動原則 A-2）
+ *
+ * 公開の料金ページ（/pricing/）は通常価格だけ。特別価格（subscriptionCampaign.js）は、無料予想の利用者に
+ * 1 日 1 回出す案内カード（PremiumCampaignCard）からだけ、このページで案内し、申込に offer を付けて適用する。
+ * 中身は料金ページと同じ（special 付きで描く）。noindex（検索結果・公開の導線には出さない）。
+ */
+export const prerender = true;
+import PricingPage from '../pricing.astro';
+---
+<PricingPage special={true} />

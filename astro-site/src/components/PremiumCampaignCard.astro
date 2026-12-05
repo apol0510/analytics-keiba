@@ -32,8 +32,8 @@ const annual = open ? campaignPriceFor(subscriptionPlanById('premium-annual')) :
         <p class="pcc-what">{SCOPE[id]}の買い目・AI 総合指数・全馬の過去走</p>
         <p class="pcc-terms">翌月から {yen(p.regularYen)}/月 で自動更新{annual?.specialYen ? <>・年額なら {yen(annual.specialYen)}（{annual.discountYen.toLocaleString('ja-JP')}円OFF）も</> : null}</p>
         <div class="pcc-actions">
-          <a class="pcc-cta" href={`/pricing/?suggest=${id}#credit-payment`} data-pcc-cta>特別価格で見る</a>
-          <a class="pcc-other" href="/pricing/#credit-payment" data-pcc-other>ほかのプランを見る</a>
+          <a class="pcc-cta" href={`/pricing/special/?suggest=${id}#credit-payment`} data-pcc-cta>特別価格で見る</a>
+          <a class="pcc-other" href="/pricing/special/#credit-payment" data-pcc-other>ほかのプランを見る</a>
         </div>
       </div>
     ))}
