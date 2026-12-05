@@ -2,6 +2,7 @@
 import { publicRate } from '../../../../lib/results/recoveryVisibility.js';
 import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import ArchiveStickyCta from '../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry } from '../../../../lib/archiveMonthlyView.js';
@@ -216,6 +217,7 @@ setPublicCdnCache(Astro);
     {monthSummaries.some((m) => m.isLegacyReference || m.hasLegacyDays) && <LegacyBasisNote />}
     {monthSummaries.some((m) => m.simulatedRate != null) && <SimulatedCardNote />}
   </div>
+  <ArchiveStickyCta market="nankan" />
 </BaseLayout>
 
 <style>
