@@ -8,40 +8,76 @@
   "raceNumber": 4,
   "category": "nankan",
   "dataType": "horseStats",
-  "source": "shared-derived",
+  "source": "keiba-go-jp-csv",
   "sourceMeta": {
-    "sourceType": "shared-derived",
+    "sourceType": "keiba-go-jp-csv",
     "fixturePath": null,
-    "parsedAt": "2026-12-03T12:55:06.899Z",
-    "parserVersion": "shared-derived-1",
-    "inputs": {
-      "racebook": "nankan/racebook/2026/12/2026-12-04-OOI.json",
-      "resultsFrom": "2026-01-23",
-      "resultsTo": "2026-12-03"
+    "parsedAt": "2026-12-05T17:33:06.143Z",
+    "parserVersion": "keiba-go-jp-csv-1",
+    "fetchedAt": "2026-12-05T16:44:39.086Z",
+    "sourceFiles": [
+      "202612_1796403633_race.zip",
+      "202611_1796403740_race.zip",
+      "202610_1796403856_race.zip",
+      "202609_1796305566_race.zip",
+      "202608_1793888293_race.zip",
+      "202607_1790701524_race.zip",
+      "202606_1788109500_race.zip",
+      "202605_1785431120_race.zip",
+      "202604_1782752694_race.zip",
+      "202603_1780160703_race.zip",
+      "202602_1779804385_race.zip",
+      "202601_1779801942_race.zip",
+      "202512_1779801747_race.zip",
+      "202511_1779801472_race.zip",
+      "202510_1779801216_race.zip",
+      "202509_1779800919_race.zip",
+      "202508_1779800649_race.zip",
+      "202507_1779800408_race.zip"
+    ],
+    "sourceFileSha256": {
+      "202612_1796403633_race.zip": "1bbaa36f0dd02fcf2608566733addbaa88a1d2cc3f1e8d1249e116827eea5057",
+      "202611_1796403740_race.zip": "efcf19940ae1b1986b390af414de4fa4ec293c1df9d4456b1076972fcec12401",
+      "202610_1796403856_race.zip": "3581f31880090450885ff2bdc4e4d3feb93b5e4335ff10c611d5e4d3e099e779",
+      "202609_1796305566_race.zip": "88a84546c407cda62feeb0450d08a40eb48b3283d452a755003a01d6899bc14d",
+      "202608_1793888293_race.zip": "a90bee83b42ccacde399cb843460c5d41b53b6ff7611a7addd0a40d48398bd73",
+      "202607_1790701524_race.zip": "31ef6302ddb95e2b2cd4b9758c28b292d3cc93ebc4122592788ffffb59a89b5f",
+      "202606_1788109500_race.zip": "90a524f2f9d0679448f5ebb72501fb14a258d059ed0580a6f07185d81ec8e859",
+      "202605_1785431120_race.zip": "c59865f6223e8749fb63d9ee43c41e1a01c3cd3e71f8e50e3647f750173fbb2a",
+      "202604_1782752694_race.zip": "5eba1305f268d29fe0363f0155d60c66c67db4f40c4c0bcde3f42645d3dc6c2c",
+      "202603_1780160703_race.zip": "844a2f9146226e99f5817f9018cfef09a3f10499d0c3f9d2e1cc466de0621565",
+      "202602_1779804385_race.zip": "19446594eb1d67848bc42cebd990fbd5c7f2ced7fc8866593d66b6d7b3a51385",
+      "202601_1779801942_race.zip": "871928351eca4d2cd0f0346d5318db251ccc86fcc63477c6fa5bad06696f9ced",
+      "202512_1779801747_race.zip": "4d6f6480f148e550d60bc3d86d0f11226f579b64acd372fb50b0844a30f52287",
+      "202511_1779801472_race.zip": "777edd1592758ed74c05f3556b99f64367adc1832c923e11578c4792b91be02f",
+      "202510_1779801216_race.zip": "c1d22ac07759895fdb287febbf751c34950a17f0d46e4ce6444ef579d7fb4563",
+      "202509_1779800919_race.zip": "ad1b3795b8c02a026772afda41928be0d12fec17f0df0d1fd270ad0d3e5d9b72",
+      "202508_1779800649_race.zip": "897c1a6fcf6945a81f8b61a55a3c78fd10049dcf45ff03c0a36662c24d12763e",
+      "202507_1779800408_race.zip": "cf70685269d5eda1767c00498f44ad5a50835dfc7a3fd30e15b67ef6dfdbaa45"
     }
   },
   "totalHorses": 7,
   "horses": [
     {
       "horseNumber": 1,
-      "frameNumber": null,
+      "frameNumber": 1,
       "horseName": "カンカンガクガク",
       "horseStatsNankan": {
         "profile": {
           "sire": "シャンハイボビー",
-          "dam": null,
-          "damsire": null,
+          "dam": "バオバブ",
+          "damsire": "クロフネ",
           "sex": "牝",
           "age": 2,
-          "color": null,
-          "birthDate": null,
-          "jockey": "本田正",
-          "jockeyAffiliation": null,
+          "color": "芦毛",
+          "birthDate": "24.2.28",
+          "jockey": "本田重",
+          "jockeyAffiliation": "船橋",
           "carriedWeight": "54.0",
-          "trainer": "渡辺和",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainer": "渡邉和",
+          "trainerAffiliation": "大井",
+          "owner": "（株）ＭＡＸトレーニングファーム",
+          "breeder": "中脇栄"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -55,32 +91,30 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 2,
-      "frameNumber": null,
+      "frameNumber": 2,
       "horseName": "ルビーカナロア",
       "horseStatsNankan": {
         "profile": {
           "sire": "インティ",
-          "dam": null,
-          "damsire": null,
+          "dam": "タントタント",
+          "damsire": "シニスターミニスター",
           "sex": "牡",
           "age": 2,
-          "color": null,
-          "birthDate": null,
+          "color": "鹿毛",
+          "birthDate": "24.4.24",
           "jockey": "藤田凌",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "55.0",
           "trainer": "立花伸",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainerAffiliation": "大井",
+          "owner": "苗加雅仁",
+          "breeder": "藤本ファーム"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -94,32 +128,30 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 3,
-      "frameNumber": null,
+      "frameNumber": 3,
       "horseName": "テッパンヤンキー",
       "horseStatsNankan": {
         "profile": {
           "sire": "エスケンデレヤ",
-          "dam": null,
-          "damsire": null,
+          "dam": "エミージョ",
+          "damsire": "エイシンフラッシュ",
           "sex": "牡",
           "age": 2,
-          "color": null,
-          "birthDate": null,
+          "color": "青鹿毛",
+          "birthDate": "24.4.11",
           "jockey": "高橋優",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "52.0",
           "trainer": "嶋田幸",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainerAffiliation": "大井",
+          "owner": "牧野好行",
+          "breeder": "織笠時男"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -133,32 +165,30 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 4,
-      "frameNumber": null,
+      "frameNumber": 4,
       "horseName": "テンプノサイ",
       "horseStatsNankan": {
         "profile": {
           "sire": "ニューイヤーズデイ",
-          "dam": null,
-          "damsire": null,
+          "dam": "ヴェルデライト",
+          "damsire": "ディープインパクト",
           "sex": "牡",
           "age": 2,
-          "color": null,
-          "birthDate": null,
+          "color": "鹿毛",
+          "birthDate": "24.3.25",
           "jockey": "笹川翼",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "55.0",
           "trainer": "米田英",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainerAffiliation": "大井",
+          "owner": "（有）二風谷ファーム",
+          "breeder": "二風谷ファーム"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -172,32 +202,30 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 5,
-      "frameNumber": null,
+      "frameNumber": 5,
       "horseName": "パラダイスジョイ",
       "horseStatsNankan": {
         "profile": {
           "sire": "ダノンプレミアム",
-          "dam": null,
-          "damsire": null,
+          "dam": "クリスタ",
+          "damsire": "シンボリクリスエス",
           "sex": "牝",
           "age": 2,
-          "color": null,
-          "birthDate": null,
+          "color": "黒鹿毛",
+          "birthDate": "24.3.13",
           "jockey": "藤本現",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "54.0",
           "trainer": "蛯名雄",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainerAffiliation": "大井",
+          "owner": "西村亮二",
+          "breeder": "飯岡牧場"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -211,32 +239,30 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 6,
-      "frameNumber": null,
+      "frameNumber": 6,
       "horseName": "アロストーン",
       "horseStatsNankan": {
         "profile": {
           "sire": "マテラスカイ",
-          "dam": null,
-          "damsire": null,
+          "dam": "シホノコプント",
+          "damsire": "エピファネイア",
           "sex": "牡",
           "age": 2,
-          "color": null,
-          "birthDate": null,
+          "color": "黒鹿毛",
+          "birthDate": "24.4.9",
           "jockey": "吉井章",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "55.0",
           "trainer": "高橋清",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainerAffiliation": "大井",
+          "owner": "（株）Ｔ－ｃｒｅｓｔ",
+          "breeder": "★橋本牧場"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -250,32 +276,30 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 7,
-      "frameNumber": null,
+      "frameNumber": 7,
       "horseName": "ツキノワルツ",
       "horseStatsNankan": {
         "profile": {
           "sire": "スマートファルコン",
-          "dam": null,
-          "damsire": null,
+          "dam": "ツキノテンシ",
+          "damsire": "ムーンバラッド",
           "sex": "牝",
           "age": 2,
-          "color": null,
-          "birthDate": null,
+          "color": "栗毛",
+          "birthDate": "24.4.3",
           "jockey": "矢野貴",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "54.0",
           "trainer": "佐宗応",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainerAffiliation": "大井",
+          "owner": "木谷哲",
+          "breeder": "マリオステーブル"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -289,9 +313,7 @@
         "returnRates": null,
         "recentRacesDetailed": [],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": null,
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     }
