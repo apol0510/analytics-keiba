@@ -114,10 +114,22 @@ URL で確実に判別できるからである。イベントを増やすと同�
 | `card_checkout_email_form` | 未ログインでメールアドレス入力を求められた（`email_required`）| `plan`, `plan_type` |
 | `card_checkout_blocked` | サーバーが理由つきで断った（既に契約中・対象外・受付準備中 等）| `plan`, `plan_type` |
 | `card_checkout_error` | 理由の分からない失敗・通信失敗 | `plan`, `plan_type` |
+| `card_checkout_closed_form` | 決済画面（Paddle）が開いた後、何も入れずに閉じて料金ページへ戻った（2026-12-05）| `plan`, `plan_type` |
+| `card_checkout_closed_customer` | メール・国を入れた後、支払いを始めずに閉じて戻った | `plan`, `plan_type` |
+| `card_checkout_closed_payment` | 支払いを始めた後、完了せずに閉じて戻った | `plan`, `plan_type` |
+| `card_checkout_closed_failed` | 支払いが失敗した後に閉じて戻った | `plan`, `plan_type` |
+| `card_checkout_closed` | 段が分からないまま戻った（PayPal のキャンセル・段を送らない旧版の決済ページ）| `plan`, `plan_type` |
+| `card_checkout_resume_click` | 戻った料金ページの「お申し込みを続ける」を押した | `plan`, `plan_type` |
 
 `plan` はカード商品の閉じた語彙（`Premium` / `Premium JRA` / `Premium NANKAN` / `Premium Annual` / `Premium Annual Light` / `other`）。
 メール・金額・エラー本文は送らない。**どれも申込成功・購入ではない**（購入は `purchase` だけ）。
 段ごとにイベント名を分けているのは、カスタム ディメンションを足さずに標準レポートで数えられるようにするため。
+
+決済画面の段（2026-12-05・AI SALES ENGINE ase-20261204-0ba232dd）: 決済画面は中立サイト（`checkout.tirol.link/pay/`）にあり、そこへ GA4 は入れない。
+決済画面は Paddle.js の eventCallback で到達した段（`form` / `customer` / `payment` / `failed`・単一源 `src/lib/billing/paddleCheckoutStage.js`）だけを覚え、
+完了せずに閉じたら `/r/paddle/cancel?checkout=cancelled&provider=paddle&stage=<段>` → 料金ページへ 302。料金ページが上の `card_checkout_closed_*` を送る。
+プランは料金ページが決済画面へ移る直前に sessionStorage（このタブだけ・どこへも送らない）へ残したものを使う。
+読み方: `begin_checkout` − `purchase` ≒ 決済画面で離れた人。そのうち段ごとの内訳が `card_checkout_closed_*`（タブを閉じて離れた人は数えられない）。
 
 ### 無料予想 → Premium の段・特別価格の案内（2026-11-11 追加・実験記録 `docs/measurements/PREMIUM_CAMPAIGN_2026_11.md`）
 

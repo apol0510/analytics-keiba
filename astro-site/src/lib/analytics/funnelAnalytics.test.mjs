@@ -369,6 +369,25 @@ test('card checkout steps: one event name per step, closed plan vocabulary only'
   ]);
 });
 
+test('card checkout closed / resume (2026-12-05): one event name per stage reached in the payment form', () => {
+  const { AkFunnel, sent } = load();
+  AkFunnel.cardCheckoutStep('premium', 'closed_form');
+  AkFunnel.cardCheckoutStep('premium-jra', 'closed_customer');
+  AkFunnel.cardCheckoutStep('premium-nankan', 'closed_payment');
+  AkFunnel.cardCheckoutStep('premium-annual', 'closed_failed');
+  AkFunnel.cardCheckoutStep('', 'closed');
+  AkFunnel.cardCheckoutStep('premium', 'resume_click');
+  assert.deepEqual(sent.map((e) => [e.name, e.params]), [
+    ['card_checkout_closed_form', { plan: 'Premium', plan_type: 'Monthly' }],
+    ['card_checkout_closed_customer', { plan: 'Premium JRA', plan_type: 'Monthly' }],
+    ['card_checkout_closed_payment', { plan: 'Premium NANKAN', plan_type: 'Monthly' }],
+    ['card_checkout_closed_failed', { plan: 'Premium Annual', plan_type: 'Annual' }],
+    ['card_checkout_closed', {}],
+    ['card_checkout_resume_click', { plan: 'Premium', plan_type: 'Monthly' }],
+  ]);
+  assert.equal(AkFunnel.cardCheckoutStep('premium', 'closed_email'), null, 'unknown stage is dropped');
+});
+
 test('card checkout steps never send amount, email or unknown plan names', () => {
   const { AkFunnel, sent } = load();
   AkFunnel.cardCheckoutStep('someone@example.com', 'click');
