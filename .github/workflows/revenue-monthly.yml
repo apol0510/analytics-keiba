@@ -1,8 +1,10 @@
 # 月間売上の measurement（KAO D-158・kao.revenue-month/v1）
 #
 # - 毎月 1 日 09:30 JST に前月分を集計し、docs/measurements/revenue-YYYY-MM-01.json を main へ commit する。
-# - 毎週月曜 09:30 JST に当月分（月途中の速報値・partial: true）を同じ file へ commit する。月 100 万円に対する当月の伸び・停滞を
-#   月末を待たずに KAO の MK report で見るため。1 日の確定値（partial なし）が同じ file を上書きする。月曜が 1 日なら速報は出さない。
+# - 毎日 09:30 JST に当月分（月途中の速報値・partial: true）を同じ file へ commit する。月 100 万円に対する当月の伸び・停滞を
+#   月末を待たずに KAO の MK report と AI SALES ENGINE の「今月の売上」で毎日見るため（ASE connector revenue-month）。
+#   1 日の確定値（partial なし）が同じ file を上書きする。1 日は速報を出さない。
+# - measurement の commit は site に関係しないので `[skip netlify]` を付け、本番 build を起こさない。
 # - KAO はこの file を canon（origin/main）から読み、MK report の「事業成果」節に出す。
 # - 読むのは 銀行振込 = admin-payment-funnel `revenueMonth`（入金確認の件数と金額の合計・識別子なし）・
 #   Stripe = charges / refunds の一覧（GET）・PayPal = Transaction Search（GET）。いずれも読み取り専用の鍵だけを使う。
@@ -14,7 +16,7 @@ name: Revenue monthly measurement
 on:
   schedule:
     - cron: '30 0 1 * *'   # 毎月 1 日 00:30 UTC = 09:30 JST
-    - cron: '30 0 * * 1'   # 毎週月曜 00:30 UTC = 09:30 JST（当月の速報値）
+    - cron: '30 0 * * *'   # 毎日 00:30 UTC = 09:30 JST（当月の速報値）
   workflow_dispatch:
     inputs:
       month:
@@ -53,8 +55,8 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && 'true' || 'false' }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
-          if [ "$SCHEDULE" = "30 0 * * 1" ]; then
-            # 週次の速報: 1 日は月次の確定値の日なので出さない（当月はまだ 0 時間分しか無い）
+          if [ "$SCHEDULE" = "30 0 * * *" ]; then
+            # 毎日の速報: 1 日は月次の確定値の日なので出さない（当月はまだ 0 時間分しか無い）
             if [ "$(TZ=Asia/Tokyo date +%d)" = "01" ]; then
               echo "⏭️  1 日は月次の確定値だけを出す"
               echo "SKIP=true" >> "$GITHUB_ENV"
@@ -82,5 +84,5 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -m "measurement: revenue ${MONTH} (KAO D-158)"
+          git commit -m "measurement: revenue ${MONTH} (KAO D-158) [skip netlify]"
           git push origin HEAD:main
