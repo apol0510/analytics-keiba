@@ -30,6 +30,7 @@ test('中継先は戻り先ページ・料金ページ・Webhook の Function �
   assert.equal(byFrom['/r/paypal/subscription-return'].to, `${PRODUCTION_ORIGIN}/checkout/paypal-subscription-return/`);
   assert.equal(byFrom['/r/paypal/order-return'].to, `${PRODUCTION_ORIGIN}/checkout/paypal-return/`);
   assert.equal(byFrom['/r/paypal/cancel'].to, `${PRODUCTION_ORIGIN}/pricing/?checkout=cancelled`);
+  assert.equal(byFrom['/r/paddle/cancel'].to, `${PRODUCTION_ORIGIN}/pricing/`, 'Paddle を閉じた → 料金ページ（クエリは決済ページが付ける）');
   assert.equal(byFrom['/hooks/paypal'].status, '200!');
   for (const r of NEUTRAL_ROUTES.filter((x) => x.from.startsWith('/r/'))) assert.equal(r.status, '302!', 'ブラウザを移すだけ（Cookie は会員サイトのもの）');
   const root = new URL('../../../', import.meta.url);

@@ -90,6 +90,8 @@ test('決済会社の戻り先・Webhook の中継（2026-10-15 MK 確定）: �
     '/hooks/paypal  https://analytics.keiba.link/.netlify/functions/paypal-order-webhook  200!',
     '/r/paddle/complete  https://analytics.keiba.link/checkout/card-complete/  302!',
     '/r/paddle/subscription-complete  https://analytics.keiba.link/checkout/paypal-subscription-return/  302!',
+    // 決済画面を完了せずに閉じた（2026-12-05）→ 料金ページ（クエリは決済ページが付ける）
+    '/r/paddle/cancel  https://analytics.keiba.link/pricing/  302!',
     '/hooks/paddle  /.netlify/functions/paddle-webhook  200!',
     // KL・HIBI の Paddle 決済の戻り先（2026-11-24・ops/checkout-site/services.mjs）
     '/r/kl/complete  https://keiba-live.com/checkout/success  302!',
@@ -175,4 +177,20 @@ test('決済ページ /pay/: 定期課金の申込（ak=s）は定期課金の�
   assert.match(svcOnly, /paddle\.js/);
   assert.match(svcOnly, /if \(svc\) \{[\s\S]*return;\n  \}\n  return;\n  var done/);
   assert.doesNotMatch(renderPayPage({ paddleClientToken: 'test_abc', subscriptions: true }), /paddle\.js/, 'live の token のときだけ');
+});
+
+test('決済ページ /pay/（AK・2026-12-05）: 完了せずに閉じたら /r/paddle/cancel 経由で料金ページへ戻す（取り残さない）・中継は 302 でクエリを付けない', () => {
+  const TOKEN = 'live_' + 'a'.repeat(29); // 形だけの値（client token の形式）
+  const open = renderPayPage({ paddleClientToken: TOKEN, subscriptions: true });
+  const ak = open.slice(open.indexOf('var done'));
+  assert.match(ak, /eventCallback: \(function \(\) \{/);
+  assert.match(ak, /"\/r\/paddle\/cancel" \+ '\?checkout=cancelled&provider=paddle'/);
+  assert.match(ak, /if \(n === 'checkout\.completed'\) \{ completed = true; return; \}/);
+  // 中継: /r/paddle/cancel → 会員サイトの料金ページ（302・to にクエリを書かない＝決済ページのクエリを Netlify がそのまま渡す）
+  const line = files._redirects.split('\n').find((l) => l.startsWith('/r/paddle/cancel '));
+  assert.ok(line, '_redirects に /r/paddle/cancel');
+  assert.match(line, /^\/r\/paddle\/cancel\s+https:\/\/analytics\.keiba\.link\/pricing\/\s+302!$/);
+  // 表示（英語・禁止語なし）は変えない
+  assert.doesNotMatch(visible(open), BANNED);
+  assert.doesNotMatch(open, /[\u3040-\u30ff\u4e00-\u9fff]/);
 });

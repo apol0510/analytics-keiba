@@ -18,7 +18,7 @@
  * | 申込開始 | `application_start`（申込モーダルが開いた）|
  * | 申込成功 | `application_submitted`（**サーバーが受理を返した後だけ**）|
  * | 無料会員登録の完了 | `sign_up`（GA4 推奨イベント。**サーバーが新規登録を返したときだけ**・2026-09-29 追加）|
- * | カード決済の途中の段 | `card_checkout_click` / `card_checkout_email_form` / `card_checkout_blocked` / `card_checkout_error` / `pricing_card_link_click`（2026-10-22 追加・下の cardCheckoutStep）|
+ * | カード決済の途中の段 | `card_checkout_click` / `card_checkout_email_form` / `card_checkout_blocked` / `card_checkout_error` / `pricing_card_link_click`（2026-10-22 追加・下の cardCheckoutStep）・決済画面を閉じて戻った `card_checkout_closed[_form/_customer/_payment/_failed]` / `card_checkout_resume_click`（2026-12-05）|
  * | 無料会員登録ページの途中の段 | `free_signup_form_start` / `free_signup_input_error` / `free_signup_email_mismatch` / `free_signup_submit` / `free_signup_existing_free` / `free_signup_paid_member` / `free_signup_denied` / `free_signup_error`（2026-10-27 追加・下の freeSignupStep）|
  *
  * ## なぜページごとに書かないのか
@@ -313,7 +313,17 @@
     email_form: 'card_checkout_email_form',
     blocked: 'card_checkout_blocked',
     error: 'card_checkout_error',
-    section_link: 'pricing_card_link_click'
+    section_link: 'pricing_card_link_click',
+    // 決済画面を完了せずに閉じて料金ページへ戻った（2026-12-05・paddleCheckoutStage.js）。到達した段ごとに名前を分ける
+    //   form = 決済画面が開いた / customer = メール・国を入れた / payment = 支払いを始めた / failed = 支払いが失敗した
+    //   closed = 段が分からない（PayPal のキャンセル・段を送らない旧版の決済ページ）
+    closed: 'card_checkout_closed',
+    closed_form: 'card_checkout_closed_form',
+    closed_customer: 'card_checkout_closed_customer',
+    closed_payment: 'card_checkout_closed_payment',
+    closed_failed: 'card_checkout_closed_failed',
+    // 戻った料金ページの「お申し込みを続ける」を押した
+    resume_click: 'card_checkout_resume_click'
   };
 
   function cardCheckoutStep(planId, step) {
