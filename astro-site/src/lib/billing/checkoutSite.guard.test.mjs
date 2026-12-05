@@ -180,7 +180,7 @@ test('決済ページ /pay/: 定期課金の申込（ak=s）は定期課金の�
 });
 
 test('決済ページ /pay/（AK・2026-12-05）: 完了せずに閉じたら /r/paddle/cancel 経由で料金ページへ戻す（取り残さない）・中継は 302 でクエリを付けない', () => {
-  const TOKEN = 'live_0123456789abcdef0123456789a';
+  const TOKEN = 'live_' + 'a'.repeat(29); // 形だけの値（client token の形式）
   const open = renderPayPage({ paddleClientToken: TOKEN, subscriptions: true });
   const ak = open.slice(open.indexOf('var done'));
   assert.match(ak, /eventCallback: \(function \(\) \{/);
