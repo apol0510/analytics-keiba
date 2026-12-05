@@ -22,10 +22,12 @@ import { buildPendingEmailFields } from './paymentEmailState.js';
  * @param {string|null} p.requestedPlanType
  * @param {Date} p.confirmedAt 入金確認日時（有効期限と PaidAt の基準）
  * @param {string} p.recordId 冪等キーの導出に使う
+ * @param {{status?: string|null, plan?: string|null, expiration?: string|null}|null} [p.current]
+ *   承認前の Status / プラン / 有効期限（同じプランの継続なら残日数を繰り越す・bankPaymentFlow.renewalBaseDate）
  * @returns {{fields: Record<string, unknown>, expiration: string}|null}
  */
-export function buildV2ConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, recordId }) {
-  const base = buildConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt });
+export function buildV2ConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, recordId, current = null }) {
+  const base = buildConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, current });
   if (!base) return null; // fail closed: 推測で昇格しない
 
   /**
@@ -46,7 +48,7 @@ export function buildV2ConfirmationFields({ requestedPlan, requestedPlanType, co
   delete fields.PaymentEmailSent; // v2 では立てない
 
   Object.assign(fields, buildPendingEmailFields({ recordId, paidAtIso }));
-  return { expiration: base.expiration, fields };
+  return { expiration: base.expiration, carriedFrom: base.carriedFrom ?? null, fields };
 }
 
 /**
@@ -63,12 +65,13 @@ export function buildV2ConfirmationFields({ requestedPlan, requestedPlanType, co
  * @param {string} [p.reason]
  * @returns {{fields: Record<string, unknown>, expiration: string}|null}
  */
-export function buildManualPromotionFields({ requestedPlan, requestedPlanType, confirmedAt, recordId, operator, reason }) {
+export function buildManualPromotionFields({ requestedPlan, requestedPlanType, confirmedAt, recordId, operator, reason, current = null }) {
   if (!operator || !String(operator).trim()) return null; // 監査のため操作者必須
-  const v2 = buildV2ConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, recordId });
+  const v2 = buildV2ConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, recordId, current });
   if (!v2) return null;
   return {
     expiration: v2.expiration,
+    carriedFrom: v2.carriedFrom,
     fields: {
       ...v2.fields,
       PromotedBy: String(operator).trim(),

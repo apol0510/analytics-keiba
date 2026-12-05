@@ -57,3 +57,24 @@ test('手動昇格: 操作者が空なら null（監査のため fail closed）'
 test('手動昇格: 昇格内容が決まらなければ null（fail closed）', () => {
   assert.equal(buildManualPromotionFields({ ...REQ, requestedPlan: '', operator: 'MK' }), null);
 });
+
+test('v2 / 手動昇格: 同じプランの期限前更新は現在の有効期限から延長する（confirm と同じ単一源）', () => {
+  const confirmedAt = new Date('2026-12-05T03:00:00Z');
+  const current = { status: 'active', plan: 'Premium', expiration: '2026-12-12' };
+  const v2 = buildV2ConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, recordId: 'recCARRY', current,
+  });
+  assert.equal(v2.fields['有効期限'], '2027-12-12');
+  assert.equal(v2.carriedFrom, '2026-12-12');
+  const manual = buildManualPromotionFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, recordId: 'recCARRY',
+    operator: 'admin', reason: 'test', current,
+  });
+  assert.equal(manual.fields['有効期限'], '2027-12-12');
+  assert.equal(manual.carriedFrom, '2026-12-12');
+  // current を渡さない呼び出しは従来どおり入金確認日起点
+  const legacy = buildV2ConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, recordId: 'recCARRY',
+  });
+  assert.equal(legacy.fields['有効期限'], '2027-12-05');
+});

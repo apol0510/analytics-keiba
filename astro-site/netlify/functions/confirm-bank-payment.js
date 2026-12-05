@@ -214,11 +214,21 @@ exports.handler = async (event) => {
           requestedPlanType: fields['RequestedPlanType'],
           confirmedAt,
           recordId,
+          current: {
+            status: fields['Status'],
+            plan: fields['プラン'],
+            expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
+          },
         })
       : buildConfirmationFields({
           requestedPlan: fields['RequestedPlan'],
           requestedPlanType: fields['RequestedPlanType'],
-          confirmedAt
+          confirmedAt,
+          current: {
+            status: fields['Status'],
+            plan: fields['プラン'],
+            expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
+          },
         });
 
     if (!confirmation) {
