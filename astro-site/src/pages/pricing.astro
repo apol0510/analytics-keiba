@@ -687,6 +687,7 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
     var msg = document.getElementById('monthlyMessage');
     if (!msg) return;
     var busy = false;
+    var PENDING_KEY = 'ak:pending-checkout';
     // 押したボタンのすぐ下に出す（3 枚の下にまとめて出すと、画面の端に隠れて「押しても何も起きない」に見えた）
     function show(html, btn) {
       msg.innerHTML = html; msg.hidden = false;
@@ -736,6 +737,8 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
           var go = function () {
             // GA4 begin_checkout: サーバーが決済画面の URL を返した後だけ（閉じた語彙・個人情報なし）。金額はサーバーが返した初回の請求額
             try { if (window.AkFunnel && window.AkFunnel.checkoutStart) window.AkFunnel.checkoutStart(planId, provider, data.price && data.price.firstYen); } catch (_) {}
+            // 決済画面を閉じて戻ったとき、同じプランで続けられるように（このタブの中だけ・どこへも送らない）
+            try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ plan: planId, email: email || '', at: Date.now() })); } catch (_) {}
             leaving = true; location.href = data.url;
           };
           // 特別価格（2026-11-11）: カードに特別価格を見せていたのに、この方は対象外（過去にカード定期課金あり等）だった
@@ -791,6 +794,34 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         if (target) startMonthly(want, target);
       }
     } catch (_) { /* 自動で始めなくても、ボタンは押せる */ }
+    // 決済画面を完了せずに閉じて戻った（2026-12-05・?checkout=cancelled&provider=paddle&stage=<段>・PayPal は段なし）:
+    // 到達した段を GA4 へ（閉じた語彙だけ）、同じプランの下に「お申し込みを続ける」を出す。押すと同じ申込をそのまま始める
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('checkout') === 'cancelled') {
+        var stage = /^(form|customer|payment|failed)$/.test(q.get('stage') || '') ? q.get('stage') : '';
+        var pending = null;
+        try { pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch (_) { pending = null; }
+        var fresh = pending && /^[a-z-]{3,40}$/.test(String(pending.plan || '')) && Date.now() - Number(pending.at || 0) < 6 * 3600 * 1000;
+        var plan = fresh ? pending.plan : '';
+        step(plan, stage ? 'closed_' + stage : 'closed');
+        // 再読み込みで二重に数えない・共有された URL で案内を出さない
+        q.delete('checkout'); q.delete('provider'); q.delete('stage');
+        try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); } catch (_) {}
+        var resumeBtn = plan && Array.prototype.find.call(buttons, function (b) { return (b.getAttribute('data-monthly') || b.getAttribute('data-subscription')) === plan && b.offsetParent !== null; });
+        if (resumeBtn) {
+          var resumeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(pending.email || '')) ? pending.email : '';
+          show('お申し込みはまだ完了していません。選んだプランのまま、続きからお手続きいただけます。'
+            + '<button type="button" class="checkout-continue checkout-resume">お申し込みを続ける</button>', resumeBtn);
+          var rb = msg.querySelector('.checkout-resume');
+          if (rb) rb.addEventListener('click', function () {
+            rb.disabled = true;
+            step(plan, 'resume_click');
+            startMonthly(plan, resumeBtn, resumeEmail);
+          });
+        }
+      }
+    } catch (_) { /* 案内が出なくても、ボタンは押せる */ }
     // 閲覧傾向に合ったプランを先頭に（2026-11-11 MK）: 無料予想の案内から ?suggest=<プラン>、
     // または無料予想の閲覧記録（premium-campaign.js が localStorage に残す会場別の閲覧日）から決める。表示順だけで価格・申込は変えない
     try {
@@ -1499,7 +1530,8 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         border-color: rgba(167, 139, 250, 0.7);
         box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.35), 0 8px 28px rgba(139, 92, 246, 0.18);
     }
-    .checkout-continue {
+    /* 申込の案内（#monthlyMessage）は innerHTML で差し込むので scoped style が当たらない → :global（2026-12-05） */
+    :global(.checkout-continue) {
         display: block;
         margin: 0.75rem auto 0;
         padding: 0.6rem 1.2rem;
@@ -1510,6 +1542,16 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         font-weight: 700;
         cursor: pointer;
     }
+    :global(.checkout-continue.checkout-resume) {
+        width: 100%;
+        max-width: 320px;
+        padding: 0.8rem 1.2rem;
+        background: linear-gradient(135deg, #22d3ee, #8b5cf6);
+        border: none;
+        color: #fff;
+        font-size: 1rem;
+    }
+    :global(.checkout-continue:disabled) { opacity: 0.6; cursor: default; }
     .pricing-lead {
         color: #e2e8f0;
         font-size: 1.05rem;

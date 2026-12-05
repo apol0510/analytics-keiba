@@ -20,6 +20,7 @@ import { SUBSCRIPTION_SALES_OPEN, ACTIVE_SUBSCRIPTION_PROVIDER } from '../../ast
 import { SUBSCRIPTION_PLANS } from '../../astro-site/src/lib/billing/paypal/paypalSubscriptionCore.js';
 import { SUBSCRIPTION_PLAN_NAMES } from '../../astro-site/src/lib/billing/paymentDisplayNames.js';
 import { SERVICE_IDS, SERVICE_ROUTES, servicePaths } from './services.mjs';
+import { paddleCloseCallbackSource } from '../../astro-site/src/lib/billing/paddleCheckoutStage.js';
 
 export const BUSINESS = Object.freeze({
   name: 'TIROL DATA LABO',
@@ -403,6 +404,8 @@ const CLIENT_TOKEN_RE = /^live_[A-Za-z0-9]+$/;
  * - 開くのはカード受付中（CARD_PAYMENTS_AVAILABLE）かつ live の client token（公開してよい値）を build 時に渡したときだけ。
  *   それ以外は案内だけ（Paddle.js を読まない）。取引は会員サイトの申込 API（受付中だけ）でしか作られない。
  * - 完了後は /r/paddle/complete（→ 会員サイトの完了画面へ 302）。付与は Webhook が正本（このページは何も書かない）。
+ * - 完了せずに閉じたら /r/paddle/cancel?checkout=cancelled&provider=paddle&stage=<段>（→ 会員サイトの料金ページへ 302・2026-12-05）。
+ *   以前は閉じるとこのページに取り残されていた。段は paddleCheckoutStage.js の閉じた語彙だけ（個人情報は渡さない）。
  * - ナビ・sitemap に載せない（noindex）。
  * - KL・HIBI（2026-11-24・services.mjs）: `?_ptxn=…&svc=kl|hibi` のときは完了後 /r/<svc>/complete・閉じたら /r/<svc>/cancel
  *   （`_redirects` で各サービスへ 302）。各サービスの受付は各サービス側で開け閉めする（services=false で AK だけの版）。
@@ -446,6 +449,7 @@ export function renderPayPage({ paddleClientToken = '', subscriptions = SUBSCRIP
   window.Paddle.Initialize({
     token: ${JSON.stringify(token)},
     checkout: { settings: { displayMode: 'overlay', locale: 'ja', successUrl: location.origin + done + '?provider=paddle&order=' + encodeURIComponent(txn) } },
+    eventCallback: ${paddleCloseCallbackSource(NEUTRAL_PATHS.paddleCancel)},
   });
 })();
 </script>` : '';

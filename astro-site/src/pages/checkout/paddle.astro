@@ -7,6 +7,7 @@ export const prerender = false;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { clientTokenMode } from '../../lib/billing/paddle/paddleCore.js';
 import { resolveCardMode } from '../../lib/billing/cardSales.js';
+import { paddleCloseCallbackSource } from '../../lib/billing/paddleCheckoutStage.js';
 
 const token = String(process.env.PADDLE_CLIENT_TOKEN || '');
 const mode = resolveCardMode({ provider: 'paddle', keyMode: clientTokenMode(token), origin: Astro.url.origin });
@@ -41,6 +42,9 @@ const cfg = mode.ok && safeTxn ? { token, sandbox: mode.mode === 'test', txn: sa
   <script is:inline src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 )}
 {cfg && (
+  <script is:inline set:html={`window.__akPaddleOnEvent = ${paddleCloseCallbackSource('/pricing/')};`}></script>
+)}
+{cfg && (
   <script is:inline define:vars={{ cfg }}>
     (function () {
       if (!window.Paddle) return;
@@ -48,6 +52,8 @@ const cfg = mode.ok && safeTxn ? { token, sandbox: mode.mode === 'test', txn: sa
       window.Paddle.Initialize({
         token: cfg.token,
         checkout: { settings: { displayMode: 'overlay', locale: 'ja', successUrl: location.origin + cfg.done + '?provider=paddle&order=' + encodeURIComponent(cfg.txn) } },
+        // 完了せずに閉じたら料金ページへ戻す（本番の checkout.tirol.link/pay/ と同じ・paddleCheckoutStage.js）
+        eventCallback: window.__akPaddleOnEvent,
       });
     })();
   </script>

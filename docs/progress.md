@@ -1,3 +1,14 @@
+# 🛒 カード決済画面を閉じた人を料金ページへ戻す・段ごとの計測（2026-12-05 AI SALES ENGINE ase-20261204-0ba232dd・KAO 350bc962 / **PR 作成・merge 後に中立サイト deploy**）
+
+| 項目 | 状態 |
+|---|---|
+| 問題 | 28 日で `card_checkout_click` 8 → `begin_checkout` 5 → `purchase` 1。決済画面（`checkout.tirol.link/pay/`）に入った後どこで離れたかが見えず、**AK の決済画面は閉じるとそのページ（英語の「Opening the secure payment form…」）に取り残されていた**（KL・HIBI は閉じたら戻る）|
+| 変更 | ① 決済画面の eventCallback で到達した段（form / customer / payment / failed・個人情報なし）を覚え、閉じたら `/r/paddle/cancel?…&stage=` → `/pricing/`（302）② 料金ページが `card_checkout_closed_*` を送り、選んだプランのカードの下に「お申し込みを続ける」（押すと同じプラン・同じメールで申込をそのまま始める・プランとメールは決済画面へ移る直前にこのタブの sessionStorage へ）③ `.checkout-continue` が scoped style で当たっていなかったのを `:global` に（既存の「通常価格で決済へ進む」も）。価格・商品・権利は不変 |
+| 検証 | `test:billing`（新規 `paddleCheckoutStage.test.mjs`・guard・中継表。ローカルの既存 14 件の失敗は main と同一）・`test:analytics` 53 pass・build。実ブラウザ（Playwright・390px / 1280px）: 戻った料金ページで段のイベント 1 回・案内とボタン表示・横スクロールなし・押すと同じプランとメールで申込 API・再読み込みで二重に数えない・段が不正なら `card_checkout_closed` だけ。中立サイトの生成物 `/pay/`（Paddle.js はモック）: 閉じたら `/r/paddle/cancel?checkout=cancelled&provider=paddle&stage=payment`・完了なら移らない・HIBI は `/r/hibi/cancel` のまま |
+| 反映の順序 | どちらが先でも安全（料金ページは段の無い戻りも受ける・旧料金ページは未知のクエリを無視）。① PR merge（料金ページ）② 中立サイト `tirol-checkout` を main から live token 付きで再 deploy ③ 本番で `/r/paddle/cancel` の 302 とクエリ保持・`/pay/` の生成物を確認 |
+| 評価 | 判定日 2027-01-05: `begin_checkout` → `purchase` の通過率と `card_checkout_closed_*` の段ごとの内訳を baseline として記録し、`card_checkout_resume_click` からの購入を数える |
+| rollback | PR の revert と中立サイトの前の deploy を publish（データ・会員の変更なし）|
+
 # 🪙 ポイント制度の作り直し → KEIBA OWNER への導線（2026-12-02 MK 指示 / **PR 作成・merge 後に開始残高の取り込み**）
 
 - 正本: `docs/POINTS_V2.md`（KI も同じ規則・KO の割引コードの受け口だけ共通）。branch `feat/points-v2-ko`

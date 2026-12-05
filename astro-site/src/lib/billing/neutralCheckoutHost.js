@@ -26,6 +26,8 @@ export const NEUTRAL_PATHS = Object.freeze({
   paddleComplete: '/r/paddle/complete',
   // Paddle の定期課金（2026-11-02 MK 確定）: 決済完了 → 会員サイトの定期課金の戻り先（PayPal と同じ画面・?provider=paddle&order=txn_…）
   paddleSubscriptionComplete: '/r/paddle/subscription-complete',
+  // 決済画面を完了せずに閉じた（2026-12-05・paddleCheckoutStage.js）→ 会員サイトの料金ページ（?checkout=cancelled&provider=paddle&stage=…）
+  paddleCancel: '/r/paddle/cancel',
   paddleWebhook: '/hooks/paddle',
 });
 
@@ -37,6 +39,8 @@ export const NEUTRAL_ROUTES = Object.freeze([
   Object.freeze({ from: NEUTRAL_PATHS.paypalWebhook, to: `${PRODUCTION_ORIGIN}/.netlify/functions/paypal-order-webhook`, status: '200!' }),
   Object.freeze({ from: NEUTRAL_PATHS.paddleComplete, to: `${PRODUCTION_ORIGIN}/checkout/card-complete/`, status: '302!' }),
   Object.freeze({ from: NEUTRAL_PATHS.paddleSubscriptionComplete, to: `${PRODUCTION_ORIGIN}/checkout/paypal-subscription-return/`, status: '302!' }),
+  // 閉じた → 料金ページ。クエリ（checkout・provider・stage）は決済ページが付け、Netlify がそのまま渡す（to にクエリを書かない）
+  Object.freeze({ from: NEUTRAL_PATHS.paddleCancel, to: `${PRODUCTION_ORIGIN}/pricing/`, status: '302!' }),
   // Paddle webhook はこの中立サイト自身の modern function が受ける（4KB 回避・案 B）。
   // 検証は local（PADDLE_API_KEY を持つ）、会員付与だけ本番 internal-paddle-grant へ委譲する。
   Object.freeze({ from: NEUTRAL_PATHS.paddleWebhook, to: '/.netlify/functions/paddle-webhook', status: '200!' }),
