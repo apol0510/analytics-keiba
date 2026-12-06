@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { nextRaceAtText, buildFreeLiveBoard, dayPrefix, headline, hitMapFor, hitTallyText, jstToIso, nextRace, nextRacesByCat, raceStatus, ringModel, currentRace, applyLive, tallyOf, DUE_HOLD_SEC, RESULT_NOTE } from './freeLiveBoard.js';
+import { nextRaceAtText, buildFreeLiveBoard, dayPrefix, headline, hitMapFor, hitTallyText, jstToIso, nextRace, nextRacesByCat, raceStatus, ringModel, currentRace, applyLive, tallyOf, DUE_HOLD_SEC, RESULT_NOTE, LIVE_POLL_LEAD_MS, LIVE_POLL_MS, LIVE_URL, livePollDue, liveIsFinal, startLivePoll } from './freeLiveBoard.js';
 import { buildNextRaceFeed } from './nextRaceFeed.js';
 
 const model = {
@@ -267,4 +267,89 @@ test('guard: 無料予想に埋め込む実績バナーも的中だけ（分母�
   assert.ok(!markup.includes('totalRaces'), '分母（totalRaces）を出している');
   assert.ok(!/hitRaces\}\s*\//.test(markup), '的中数 / 総数 の形が残っている');
   assert.match(markup, /Number\(view\.hitRaces\) > 0 &&/, '的中 0 件でも件数を出している');
+});
+
+// ── ポーリングの間引き（Functions 起動の削減・2026-12-02）──────────────────
+
+test('livePollDue: 最初の発走 90 分前から・全レース確定済みなら読まない', () => {
+  const races = [{ startAt: '2026-11-03T05:10:00.000Z', hit: null }, { startAt: '2026-11-03T11:15:00.000Z', hit: null }];
+  const first = Date.parse(races[0].startAt);
+  assert.equal(LIVE_POLL_LEAD_MS, 90 * 60 * 1000);
+  assert.equal(livePollDue(races, first - LIVE_POLL_LEAD_MS - 1), false);
+  assert.equal(livePollDue(races, first - LIVE_POLL_LEAD_MS), true);
+  assert.equal(livePollDue([{ ...races[0], hit: true }, { ...races[1], hit: false }], first), false);
+  assert.equal(livePollDue([{ ...races[0], hit: true }, races[1]], first), true);
+  assert.equal(livePollDue([{ startAt: null }], first), false);
+  assert.equal(livePollDue([], first), false);
+});
+
+test('liveIsFinal: 同じ日の final だけで止める', () => {
+  assert.equal(liveIsFinal({ date: '2026-11-03', final: true }, '2026-11-03'), true);
+  assert.equal(liveIsFinal({ date: '2026-11-02', final: true }, '2026-11-03'), false);
+  assert.equal(liveIsFinal({ date: '2026-11-03', final: false }, '2026-11-03'), false);
+  assert.equal(liveIsFinal({ date: '2026-11-03' }, '2026-11-03'), false);
+  assert.equal(liveIsFinal(null, '2026-11-03'), false);
+});
+
+function harness({ races, date = '2026-11-03', nowMs, hidden = false, responses }) {
+  const calls = [];
+  const got = [];
+  const state = { nowMs, hidden, interval: null, cleared: false, intervalMs: null };
+  const queue = [...responses];
+  const poller = startLivePoll({
+    races,
+    date,
+    onLive: (live) => got.push(live),
+    fetchImpl: async (url) => {
+      calls.push(url);
+      const body = queue.shift();
+      if (body instanceof Error) throw body;
+      return { ok: body !== 'not-ok', json: async () => body };
+    },
+    now: () => state.nowMs,
+    isHidden: () => state.hidden,
+    setIntervalImpl: (fn, ms) => { state.interval = fn; state.intervalMs = ms; return 1; },
+    clearIntervalImpl: () => { state.cleared = true; },
+  });
+  return { calls, got, state, poller };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('startLivePoll: 発走 90 分前より前・タブ非表示では読まず、final を受けたら止める', async () => {
+  const races = [{ startAt: '2026-11-03T05:10:00.000Z', hit: null }];
+  const first = Date.parse(races[0].startAt);
+  const h = harness({ races, nowMs: first - LIVE_POLL_LEAD_MS - 60_000, responses: [
+    { date: '2026-11-03', hits: {}, times: {}, final: false },
+    { date: '2026-11-03', hits: { a: true }, times: {}, final: true },
+  ] });
+  await tick();
+  assert.equal(h.state.intervalMs, LIVE_POLL_MS);
+  assert.equal(h.calls.length, 0, '発走 90 分前より前は読まない');
+  h.state.nowMs = first - 1000;
+  h.state.hidden = true;
+  await h.state.interval();
+  assert.equal(h.calls.length, 0, 'タブ非表示では読まない');
+  h.state.hidden = false;
+  await h.state.interval();
+  assert.deepEqual(h.calls, [LIVE_URL]);
+  assert.equal(h.state.cleared, false);
+  await h.state.interval();
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.state.cleared, true, 'final で止める');
+  assert.equal(h.got.length, 2, 'final の応答も反映する');
+  await h.state.interval();
+  assert.equal(h.calls.length, 2, '止めた後は読まない');
+});
+
+test('startLivePoll: 読めない・別の日の final では止めない', async () => {
+  const races = [{ startAt: '2026-11-03T05:10:00.000Z', hit: null }];
+  const h = harness({ races, nowMs: Date.parse(races[0].startAt), responses: [
+    new Error('net'), 'not-ok', { date: '2026-11-02', hits: {}, times: {}, final: true },
+  ] });
+  await tick();
+  await h.state.interval();
+  await h.state.interval();
+  assert.equal(h.calls.length, 3);
+  assert.equal(h.got.length, 1);
+  assert.equal(h.state.cleared, false);
 });

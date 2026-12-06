@@ -251,6 +251,20 @@ export async function fetchPaddleSubscriptions({ key, nowMs, fetchImpl = fetch, 
   return normalizePaddle(transactions);
 }
 
+/**
+ * Transaction Search の窓（各 31 日以内）を「今」から過去へ向かって切る。
+ * PayPal は直近の取引を数時間遅れで載せ、開始時刻がその未反映の時間帯に入る窓は HTTP 404 を返す
+ * （実測 2026-12-01: 開始が 17 分前・81 分前の窓が 404、同じ窓が約 7 時間後は成功）。
+ * 過去へ切れば、最初の窓（PAYPAL_SEARCH_FROM 始まり）以外の開始は常に 31 日以上前になり、直近の取引も終わりの側で含まれる。
+ */
+export function paypalSearchWindows(nowMs) {
+  const windows = [];
+  for (let end = nowMs; end - 1000 > PAYPAL_SEARCH_FROM; end -= PAYPAL_WINDOW_MS) {
+    windows.unshift({ from: Math.max(end - PAYPAL_WINDOW_MS, PAYPAL_SEARCH_FROM), to: end - 1000 });
+  }
+  return windows;
+}
+
 export async function fetchPaypalSubscriptions({ clientId, clientSecret, nowMs, fetchImpl = fetch, apiBase = PAYPAL_API }) {
   const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
   const tok = await fetchImpl(`${apiBase}/v1/oauth2/token`, {
@@ -263,8 +277,7 @@ export async function fetchPaypalSubscriptions({ clientId, clientSecret, nowMs, 
   const ids = new Set();
   const seen = { payments: 0, refTypes: new Map() };
   const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  for (let from = PAYPAL_SEARCH_FROM; from < nowMs; from += PAYPAL_WINDOW_MS) {
-    const to = Math.min(from + PAYPAL_WINDOW_MS, nowMs) - 1000;
+  for (const { from, to } of paypalSearchWindows(nowMs)) {
     for (let page = 1; page <= MAX_PAGES; page += 1) {
       const q = new URLSearchParams({ start_date: iso(from), end_date: iso(to), fields: 'transaction_info', page_size: '500', page: String(page) });
       const res = await fetchImpl(`${apiBase}/v1/reporting/transactions?${q}`, { method: 'GET', headers: auth });

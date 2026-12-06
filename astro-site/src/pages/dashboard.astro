@@ -38,6 +38,7 @@ import { loadMemberAcquisitions, loadAcquiredResults } from '../lib/acquisition/
 import { summarizeUsage } from '../lib/acquisition/usageStats.js';
 import { MYPAGE_KEIBA_LIVE_URL } from '../lib/ailab/aiLabRedirect.js';
 import KeibaOwnerCard from '../components/KeibaOwnerCard.astro';
+import PointsCard from '../components/points/PointsCard.astro';
 
 // 判定が落ちても画面は出す（従来の localStorage 経路へフォールバックする）。
 let viewer = { state: VIEWER_STATE.UNKNOWN, reason: 'not_resolved', entitlements: null, profile: null, isMember: false };
@@ -189,6 +190,9 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                     </div>
                 </div>
             </div>
+
+            {/* ポイント（MK 2026-12-02・docs/POINTS_V2.md）。毎日の訪問の動機と KEIBA OWNER への導線 */}
+            <PointsCard />
 
             {rankInfo && <MemberRankCard rank={rankInfo} name={viewer.profile?.name || null} />}
             {viewer.isMember && (

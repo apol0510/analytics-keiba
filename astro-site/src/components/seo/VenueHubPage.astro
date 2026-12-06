@@ -1,0 +1,273 @@
+---
+/**
+ * VenueHubPage.astro — 南関 4 場の「今日の予想」入口ページ（/free/nankan/<venue>/）の本体
+ *
+ * 2026-12-05 MK「訪問者を増やして」: 「大井競馬予想」「川崎競馬 AI予想 無料」等の検索に恒久 URL で応える。
+ * 中身は毎開催日入れ替わる（今日の無料予想 → 最近の的中 → コースの特徴 → FAQ）。
+ *
+ * - 無料予想は /free/nankan/ と同じ単一源（buildNankanVenue・公開範囲は freePublicView.js）。買い目・pt・AI総合指数は出さない
+ * - 的中だけを出す（外れ・分母・的中率は出さない。全件は /archive/nankan/ にだけ置く・共通 A-2）
+ * - 開催の無い日は「次の開催の予想が出る時」と最近の的中・今日ほかの場で開催があればそこへの案内を出す
+ * - ページ側（src/pages/free/nankan/<venue>.astro）は SSR ＋ setPublicCdnCache。ここは Cookie・会員判定を使わない
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RaceViewpointsBoard from '../RaceViewpointsBoard.astro';
+import PremiumCampaignCard from '../PremiumCampaignCard.astro';
+import '../../styles/acquisitionGlass.css';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildNankanVenueViewpoints, nankanVenueDates, pickHubDate } from '../../lib/freeViewpoints/loadRaceViewpoints.js';
+import {
+  hubById, VENUE_HUBS, venueCourseLinks, venueRecentHits, venueFaq, faqPageLd, breadcrumbLd, ldJson, jpDate,
+} from '../../lib/seo/venueHubs.mjs';
+import { upcomingBigRaces, bigRacePath } from '../../lib/seo/bigRaces.mjs';
+import { jstDateString } from '../../lib/darkHorse/selectTodaysDarkHorses.js';
+
+interface Props { venueId: string }
+const hub = hubById(Astro.props.venueId);
+if (!hub) throw new Error(`unknown venue hub: ${Astro.props.venueId}`);
+
+const root = process.cwd();
+const today = jstDateString(new Date());
+
+let view: any = null;
+let hubDate: string | null = null;
+try {
+  hubDate = pickHubDate(nankanVenueDates(hub.id, root), today);
+  if (hubDate) view = buildNankanVenueViewpoints(hub.id, hubDate, root);
+} catch (error) {
+  console.error(`[venue-hub ${hub.id}] build error:`, error);
+}
+const raceCount = view ? view.venues[0].races.length : 0;
+const isToday = Boolean(view && hubDate === today);
+
+// 今日ほかの南関の競馬場で開催があれば案内する（「今日はやっていない」で終わらせない）
+let todayElsewhere: typeof VENUE_HUBS[number][] = [];
+try {
+  todayElsewhere = VENUE_HUBS.filter((h) => h.id !== hub.id && nankanVenueDates(h.id, root).includes(today));
+} catch {
+  todayElsewhere = [];
+}
+
+let recent: { hits: any[]; best: any } = { hits: [], best: null };
+try {
+  const p = join(root, 'src', 'data', 'archiveResults.json');
+  if (existsSync(p)) recent = venueRecentHits(JSON.parse(readFileSync(p, 'utf-8')), hub.name);
+} catch (error) {
+  console.error(`[venue-hub ${hub.id}] results error:`, error);
+}
+
+const courses = venueCourseLinks(hub.id);
+const bigRaces = upcomingBigRaces(hub.id, today);
+const others = VENUE_HUBS.filter((h) => h.id !== hub.id);
+const faq = venueFaq(hub);
+const crumbs = [
+  { name: 'ホーム', path: '/' },
+  { name: '無料予想', path: '/free/' },
+  { name: '南関競馬', path: '/free/nankan/' },
+  { name: `${hub.name}競馬予想`, path: hub.path },
+];
+
+const yen = (n: number) => `¥${Number(n).toLocaleString('ja-JP')}`;
+const title = `${hub.name}競馬予想｜今日の全レース無料AI予想と最近の的中`;
+const description = [
+  `${hub.name}競馬の今日の全レースをAIが予想し、印つきで無料公開。`,
+  recent.best ? `最近の的中は馬単${yen(recent.best.payout)}（${jpDate(recent.best.date, { weekday: false })} ${recent.best.raceNumber}）など。` : '',
+  `${hub.name}競馬場のコースの特徴（${hub.direction.replace(/（.*）/, '')}・直線${hub.straight}m）と距離別の傾向もまとめています。`,
+].join('');
+---
+
+<BaseLayout title={title} description={description}>
+  <script type="application/ld+json" slot="head" set:html={ldJson(breadcrumbLd(crumbs))} />
+  <script type="application/ld+json" slot="head" set:html={ldJson(faqPageLd(faq))} />
+
+  <div class="vh">
+    <nav class="vh-crumbs" aria-label="パンくずリスト">
+      <ol>
+        {crumbs.map((c, i) => (
+          <li>{i < crumbs.length - 1 ? <a href={c.path}>{c.name}</a> : <span aria-current="page">{c.name}</span>}</li>
+        ))}
+      </ol>
+    </nav>
+
+    <header class="ag-glass ag-tint-blue vh-head">
+      <p class="vh-kicker">南関東競馬・{hub.name}競馬場</p>
+      <h1 class="vh-title">{hub.name}競馬予想<span class="vh-title-sub">今日の全レース AI予想（無料）</span></h1>
+      {view ? (
+        <p class="vh-lead">
+          {isToday
+            ? <>今日 <strong>{jpDate(hubDate)}</strong> の{hub.name}競馬、<strong>全{raceCount}レース</strong>の無料予想を公開中です。</>
+            : <>次の{hub.name}開催は <strong>{jpDate(hubDate)}</strong>。<strong>全{raceCount}レース</strong>の無料予想をひと足先に公開しています。</>}
+        </p>
+      ) : (
+        <p class="vh-lead">
+          次の{hub.name}開催の無料予想は、出走表がそろいしだい（開催前日の夜〜当日の朝）このページに出ます。
+        </p>
+      )}
+      {!view && todayElsewhere.length > 0 && (
+        <p class="vh-elsewhere">
+          今日の南関は{todayElsewhere.map((h) => h.name).join('・')}で開催中です。
+          {todayElsewhere.map((h) => <a class="ag-cta vh-elsewhere-cta" href={h.path}>{h.name}競馬予想を見る →</a>)}
+        </p>
+      )}
+      <div class="vh-actions">
+        {view && <a class="ag-cta" href="#races">{hub.name}の全レースを見る ↓</a>}
+        <a class="vh-link" href="/free/nankan/">南関の無料予想トップへ →</a>
+      </div>
+    </header>
+
+    {recent.hits.length > 0 && (
+      <section class="ag-glass ag-tint-gold vh-hits" aria-labelledby="vh-hits-title">
+        <h2 id="vh-hits-title">{hub.name}競馬の最近の的中</h2>
+        {recent.best && (
+          <p class="vh-best">
+            <span class="vh-best-label">最高配当</span>
+            <strong class="vh-best-pay">{yen(recent.best.payout)}</strong>
+            <span class="vh-best-race">{jpDate(recent.best.date)} {recent.best.raceNumber} {recent.best.raceName}（{recent.best.betType}{recent.best.combination ? ` ${recent.best.combination}` : ''}）</span>
+          </p>
+        )}
+        <ul class="vh-hitlist">
+          {recent.hits.map((h) => (
+            <li class="vh-hit">
+              <span class="vh-hit-date">{jpDate(h.date, { weekday: false })}</span>
+              <span class="vh-hit-race"><b>{h.raceNumber}</b> {h.raceName}</span>
+              <span class="vh-hit-badge">✅ 的中</span>
+              <span class="vh-hit-bet">{h.betType}{h.combination ? ` ${h.combination}` : ''}</span>
+              <span class="vh-hit-pay">{yen(h.payout)}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="vh-more"><a href="/archive/nankan/">南関の予想と結果をすべて見る（実績アーカイブ）→</a></p>
+      </section>
+    )}
+
+    {view && (
+      <div id="races" class="vh-board">
+        <RaceViewpointsBoard view={view} categoryLabel={`${hub.name}競馬`} freeUrl="/free-prediction/nankan/" headingLevel={2} />
+      </div>
+    )}
+
+    <section class="ag-glass ag-tint-violet vh-premium" aria-labelledby="vh-premium-title">
+      <h2 id="vh-premium-title">{hub.name}競馬の買い目と AI 総合指数は有料版で</h2>
+      <p>無料予想と同じレースを、本命・対抗・買い目まで。有料版の中身はレースごとのプレビューで確かめられます。</p>
+      <div class="vh-actions">
+        <a class="ag-cta" href="/free-prediction/nankan/">有料版のプレビューを見る →</a>
+        <a class="vh-link" href="/pricing/">プランを見る →</a>
+      </div>
+    </section>
+
+    {bigRaces.length > 0 && (
+      <section class="ag-glass ag-tint-gold vh-big" aria-labelledby="vh-big-title">
+        <h2 id="vh-big-title">{hub.name}の大レース</h2>
+        <ul class="vh-biglist">
+          {bigRaces.map((r) => (
+            <li>
+              <a href={bigRacePath(r)}>
+                <b>{r.name}（{r.grade}）</b>
+                <span>{jpDate(r.date)}・{r.venueName}{r.surface}{r.distance}m — AI予想は当日の朝までに無料公開</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="ag-glass ag-tint-blue vh-course" aria-labelledby="vh-course-title">
+      <h2 id="vh-course-title">{hub.name}競馬場の特徴</h2>
+      <ul class="vh-facts">
+        <li><span>回り</span><b>{hub.direction}</b></li>
+        <li><span>直線</span><b>{hub.straight}m</b></li>
+        <li><span>ポイント</span><b>{hub.note}</b></li>
+      </ul>
+      <h3 class="vh-sub">距離ごとの傾向（コース記事）</h3>
+      <ul class="vh-courses">
+        {courses.map((c) => (
+          <li>
+            <a href={c.url}>
+              <b>{hub.name}{c.distance}m</b>
+              <span>{c.favorite ? `1番人気 勝率${c.favorite.win.toFixed(1)}%・複勝率${c.favorite.top3.toFixed(1)}%` : '傾向とデータを見る'}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="vh-more">
+        <a href={hub.courseGuide}>{hub.name}競馬場のコース攻略ガイド →</a>
+        <a href="/course/compare/">南関4場のコースを比べる →</a>
+      </p>
+    </section>
+
+    <section class="ag-glass ag-tint-blue vh-others" aria-labelledby="vh-others-title">
+      <h2 id="vh-others-title">ほかの南関の競馬場の予想</h2>
+      <ul class="vh-otherlist">
+        {others.map((h) => <li><a href={h.path}>{h.name}競馬予想 →</a></li>)}
+      </ul>
+      <p class="vh-more"><a href="/free/jra/">中央競馬（JRA）の無料予想 →</a></p>
+    </section>
+
+    <section class="ag-glass ag-tint-blue vh-faq" aria-labelledby="vh-faq-title">
+      <h2 id="vh-faq-title">{hub.name}競馬予想のよくある質問</h2>
+      {faq.map((f) => (
+        <details class="vh-qa">
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+  </div>
+
+  <PremiumCampaignCard venue="nankan" />
+</BaseLayout>
+
+<style>
+  .vh { max-width: 1040px; margin: 0 auto; padding: 16px 12px 56px; display: grid; gap: 16px; }
+  .vh-crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 0; font-size: .8rem; color: #94a3b8; }
+  .vh-crumbs li + li::before { content: '›'; margin-right: 8px; color: #64748b; }
+  .vh-crumbs a { color: #bae6fd; text-decoration: none; }
+  .vh-head, .vh-hits, .vh-premium, .vh-big, .vh-course, .vh-others, .vh-faq { padding: 18px 18px 20px; }
+  .vh-kicker { margin: 0 0 6px; font-size: .8rem; font-weight: 700; color: #7dd3fc; letter-spacing: .04em; }
+  .vh-title { margin: 0 0 10px; font-size: 1.6rem; font-weight: 700; color: #e0f2fe; line-height: 1.35; }
+  .vh-title-sub { display: block; font-size: 1rem; font-weight: 600; color: #bae6fd; margin-top: 4px; }
+  .vh-lead { margin: 0 0 12px; color: #e2e8f0; line-height: 1.8; }
+  .vh-lead strong { color: #f8fafc; }
+  .vh-elsewhere { margin: 0 0 12px; color: #e2e8f0; line-height: 1.8; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .vh-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .vh-link, .vh-more a { color: #bae6fd; font-weight: 700; text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; }
+  .vh-more { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  section h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 700; color: #e0f2fe; }
+  .vh-sub { margin: 16px 0 8px; font-size: 1rem; color: #bae6fd; }
+  .vh-best { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .vh-best-label { font-size: .8rem; font-weight: 700; color: #fcd34d; border: 1px solid rgba(252, 211, 77, .4); background: rgba(252, 211, 77, .08); border-radius: 999px; padding: 2px 10px; }
+  .vh-best-pay { font-size: 1.6rem; color: #fde68a; }
+  .vh-best-race { color: #e2e8f0; font-size: .9rem; }
+  .vh-hitlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .vh-hit { display: grid; grid-template-columns: 4.5em 1fr auto auto auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: rgba(252, 211, 77, .06); border: 1px solid rgba(252, 211, 77, .22); }
+  .vh-hit-date { color: #cbd5e1; font-size: .82rem; }
+  .vh-hit-race { color: #f1f5f9; font-size: .9rem; min-width: 0; overflow-wrap: anywhere; }
+  .vh-hit-race b { color: #fcd34d; }
+  .vh-hit-badge { color: #6ee7b7; font-size: .8rem; font-weight: 700; border: 1px solid rgba(110, 231, 183, .35); background: rgba(16, 185, 129, .1); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+  .vh-hit-bet { color: #c4b5fd; font-size: .82rem; white-space: nowrap; }
+  .vh-hit-pay { color: #fde68a; font-weight: 700; text-align: right; white-space: nowrap; }
+  .vh-premium p { margin: 0 0 12px; color: #e2e8f0; line-height: 1.8; }
+  .vh-biglist, .vh-courses, .vh-otherlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .vh-courses { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .vh-biglist a, .vh-courses a { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; text-decoration: none; background: rgba(56, 189, 248, .06); border: 1px solid rgba(56, 189, 248, .25); }
+  .vh-biglist a { background: rgba(252, 211, 77, .06); border-color: rgba(252, 211, 77, .3); }
+  .vh-biglist b { color: #fde68a; }
+  .vh-courses b { color: #e0f2fe; }
+  .vh-biglist span, .vh-courses span { color: #cbd5e1; font-size: .82rem; }
+  .vh-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+  .vh-facts li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: rgba(56, 189, 248, .06); border: 1px solid rgba(56, 189, 248, .2); }
+  .vh-facts span { color: #94a3b8; font-size: .78rem; }
+  .vh-facts b { color: #e0f2fe; }
+  .vh-otherlist { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .vh-otherlist a { color: #bae6fd; font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, .25); background: rgba(56, 189, 248, .06); }
+  .vh-qa { border-top: 1px solid rgba(148, 163, 184, .2); padding: 10px 0; }
+  .vh-qa summary { cursor: pointer; color: #e0f2fe; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+  .vh-qa p { margin: 8px 0 0; color: #cbd5e1; line-height: 1.8; }
+  @media (max-width: 640px) {
+    .vh-title { font-size: 1.3rem; }
+    .vh-hit { grid-template-columns: 1fr auto; }
+    .vh-hit-date { grid-column: 1 / -1; }
+    .vh-hit-badge { justify-self: end; }
+  }
+</style>

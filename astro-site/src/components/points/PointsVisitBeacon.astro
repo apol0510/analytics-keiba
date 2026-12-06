@@ -1,0 +1,84 @@
+---
+/**
+ * PointsVisitBeacon — ログイン中の会員がページを開いたら、その時間帯のログインポイントを受け取る（docs/POINTS_V2.md §3）。
+ * 端末は「今の時間帯で受け取り済み」を覚え、時間帯ごとに 1 回だけ /api/points/visit（Edge）を呼ぶ。
+ * 二重付与の防止はサーバー側（会員×日付×時間帯）。ここは呼び出し回数を減らすためだけ。
+ */
+---
+<div id="ak-pts-toast" class="ak-pts-toast" role="status" aria-live="polite" hidden>
+  <div class="ak-pts-toast-coin" aria-hidden="true">P</div>
+  <div class="ak-pts-toast-body">
+    <strong id="ak-pts-toast-title"></strong>
+    <span id="ak-pts-toast-sub"></span>
+  </div>
+  <a class="ak-pts-toast-go" href="/dashboard/#points">見る</a>
+</div>
+
+<script>
+  import { readNavAuthState } from '../../lib/navigation/navAuthState.js';
+  import { jstDateKey, slotOf } from '../../lib/points/pointsRules.js';
+
+  const SLOT_KEY = 'ak_pts_slot';
+  const NOLINK_KEY = 'ak_pts_nolink';
+
+  function showToast(b: any) {
+    const el = document.getElementById('ak-pts-toast');
+    if (!el) return;
+    const parts = [] as string[];
+    if (b.slotPoints) parts.push(`${b.slotLabel}のログイン +${b.slotPoints}pt`);
+    if (b.completePoints) parts.push(`コンプリート +${b.completePoints}pt`);
+    if (b.streakBonus) parts.push(`${b.streakCount}日連続 +${b.streakBonus}pt`);
+    if (b.campaignPoints) parts.push(`${(b.campaignNames || []).join('・') || 'キャンペーン'} +${b.campaignPoints}pt`);
+    (document.getElementById('ak-pts-toast-title') as HTMLElement).textContent = `+${b.granted.toLocaleString('ja-JP')}pt 獲得！`;
+    (document.getElementById('ak-pts-toast-sub') as HTMLElement).textContent = parts.join(' / ');
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => { el.hidden = true; }, 400); }, 6500);
+  }
+
+  function run() {
+    try {
+      if (!readNavAuthState().loggedIn) return;
+      const now = Date.now();
+      const today = jstDateKey(now);
+      const key = `${today}:${slotOf(now)}`;
+      if (localStorage.getItem(SLOT_KEY) === key || localStorage.getItem(NOLINK_KEY) === today) return;
+      fetch('/api/points/visit', { method: 'POST', credentials: 'same-origin' })
+        .then(async (r) => {
+          const b = await r.json().catch(() => ({}));
+          if (r.status === 401) { localStorage.setItem(NOLINK_KEY, today); return; }
+          if (!r.ok || !b.ok) return;
+          localStorage.setItem(SLOT_KEY, key);
+          if (b.granted > 0) showToast(b);
+          window.dispatchEvent(new CustomEvent('ak-points-updated', { detail: b }));
+        })
+        .catch(() => {});
+    } catch { /* 表示は止めない */ }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  // 開いたままのタブが次の時間帯に入ったとき（戻ってきたとき）にも受け取る
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(); });
+</script>
+
+<style>
+  .ak-pts-toast {
+    position: fixed; left: 50%; bottom: 18px; z-index: 9999; display: flex; align-items: center; gap: 12px;
+    width: min(92vw, 420px); padding: 12px 14px; border-radius: 16px; color: #fff;
+    background: linear-gradient(135deg, #f59e0b, #ea580c); box-shadow: 0 12px 30px rgba(234, 88, 12, .35);
+    transform: translate(-50%, 140%); transition: transform .35s cubic-bezier(.2, .9, .3, 1.2);
+  }
+  .ak-pts-toast.show { transform: translate(-50%, 0); }
+  .ak-pts-toast-coin {
+    flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 900; color: #b45309; background: radial-gradient(circle at 35% 30%, #fff7d6, #fcd34d 60%, #f59e0b);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15);
+  }
+  .ak-pts-toast-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .ak-pts-toast-body strong { font-size: 17px; line-height: 1.3; }
+  .ak-pts-toast-body span { font-size: 12.5px; opacity: .95; line-height: 1.4; }
+  .ak-pts-toast-go {
+    flex: none; color: #ea580c; background: #fff; font-weight: 700; font-size: 13px; padding: 7px 12px;
+    border-radius: 999px; text-decoration: none;
+  }
+</style>

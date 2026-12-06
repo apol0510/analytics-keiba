@@ -1,0 +1,161 @@
+---
+export const prerender = true;
+/**
+ * /admin/points — ポイントキャンペーンの企画・予約・変更と、運営の調整（docs/POINTS_V2.md §5）。
+ * /admin/* は Edge の Basic 認証の内側。操作は admin-points Function（同じ認証）。
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CAMPAIGN_THEMES } from '../../lib/points/pointsCampaigns.js';
+---
+<BaseLayout title="ポイント 管理" noindex={true}>
+  <main class="ap">
+    <h1>ポイント 管理</h1>
+    <p class="ap-sum" id="ap-sum">読み込み中…</p>
+
+    <section>
+      <h2>キャンペーン</h2>
+      <table class="ap-table"><thead><tr><th>名前</th><th>期間</th><th>種類</th><th>対象</th><th>内容</th><th></th></tr></thead><tbody id="ap-list"></tbody></table>
+    </section>
+
+    <section>
+      <h2 id="ap-form-title">キャンペーンを作る・変更する</h2>
+      <form id="ap-form" class="ap-form">
+        <label>テンプレート
+          <select id="ap-theme"><option value="">（選ぶと名前と告知文の下書きが入ります）</option>{CAMPAIGN_THEMES.map((t) => <option value={t}>{t}</option>)}</select>
+        </label>
+        <label>ID（英小文字・数字・ハイフン。同じ ID で保存すると上書き）<input name="id" required pattern="[a-z0-9][a-z0-9\-]{2,40}" /></label>
+        <label>名前<input name="name" required maxlength="60" /></label>
+        <div class="ap-row">
+          <label>開始日<input type="date" name="startDate" required /></label>
+          <label>終了日<input type="date" name="endDate" required /></label>
+        </div>
+        <div class="ap-row">
+          <label>種類<select name="kind"><option value="login_multiplier">ログインポイント倍率</option><option value="visit_bonus">期間中の訪問で付与</option></select></label>
+          <label>対象<select name="target">
+            <option value="all">全会員</option><option value="free">無料会員</option><option value="paid">有料会員</option>
+            <option value="new_paid">期間中に有料会員になった方</option><option value="dormant">休眠会員</option>
+          </select></label>
+        </div>
+        <div class="ap-row">
+          <label>倍率（倍率キャンペーン）<select name="multiplier"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <label>付与 pt（訪問で付与）<input type="number" name="points" min="1" max="100000" value="500" /></label>
+          <label>休眠の日数（休眠会員）<input type="number" name="dormantDays" min="7" max="3650" value="60" /></label>
+        </div>
+        <label>告知文（マイページに表示・300 文字まで）<textarea name="announcement" maxlength="300" rows="3"></textarea></label>
+        <label class="ap-check"><input type="checkbox" name="enabled" checked /> 有効</label>
+        <button type="submit">保存する</button>
+        <p id="ap-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section>
+      <h2>運営の調整</h2>
+      <form id="ap-adj" class="ap-form">
+        <div class="ap-row">
+          <label>会員のメールアドレス<input type="email" name="email" required /></label>
+          <label>増減 pt（減らすときはマイナス）<input type="number" name="delta" required /></label>
+        </div>
+        <label>理由（40 文字まで）<input name="reason" maxlength="40" required /></label>
+        <button type="submit">調整する</button>
+        <p id="ap-adj-msg" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const API = '/.netlify/functions/admin-points';
+    const KIND: Record<string, string> = { login_multiplier: '倍率', visit_bonus: '訪問で付与' };
+    const TARGET: Record<string, string> = { all: '全会員', free: '無料', paid: '有料', new_paid: '有料登録', dormant: '休眠' };
+    const DRAFTS: Record<string, any> = {
+      'ログインポイント2倍': { kind: 'login_multiplier', multiplier: 2, announcement: '期間中はログインポイントが2倍！朝・昼・夜に開いて、まとめて貯めましょう。' },
+      'ログインポイント3倍': { kind: 'login_multiplier', multiplier: 3, announcement: '期間中はログインポイントが3倍！毎日のログインでぐんぐん貯まります。' },
+      '重賞開催記念': { kind: 'visit_bonus', points: 300, announcement: '重賞の開催を記念して、期間中にログインした方へポイントをプレゼント！' },
+      '期間限定ポイントプレゼント': { kind: 'visit_bonus', points: 200, announcement: '期間中にログインするだけで、ポイントをプレゼント！' },
+      '年末年始': { kind: 'login_multiplier', multiplier: 2, announcement: '年末年始はログインポイント2倍！' },
+      'お客様感謝': { kind: 'visit_bonus', points: 500, announcement: 'いつもありがとうございます。感謝の気持ちを込めて、ポイントをプレゼントします。' },
+      '有料会員登録': { kind: 'visit_bonus', target: 'new_paid', points: 3000, announcement: '期間中に有料会員になると、ポイントをプレゼント！' },
+      '休眠会員復活': { kind: 'visit_bonus', target: 'dormant', points: 500, announcement: 'おかえりなさい！久しぶりのログインでポイントをプレゼント。' },
+    };
+    const form = document.getElementById('ap-form') as HTMLFormElement;
+    const el = (id: string) => document.getElementById(id) as HTMLElement;
+    let campaigns: any[] = [];
+
+    async function load() {
+      const r = await fetch(API, { credentials: 'same-origin' });
+      const b = await r.json();
+      el('ap-sum').textContent = `台帳の会員 ${b.summary.members.toLocaleString()} 人・使用中のコード ${b.summary.openCodes} 件・開始日 ${b.summary.start || '未実施'}`;
+      campaigns = b.campaigns || [];
+      const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      el('ap-list').innerHTML = '';
+      for (const c of campaigns) {
+        const tr = document.createElement('tr');
+        const state = !c.enabled ? '停止' : c.endDate < today ? '終了' : c.startDate > today ? '予約' : '開催中';
+        const cells = [`${c.name}（${state}）`, `${c.startDate}〜${c.endDate}`, KIND[c.kind], TARGET[c.target] + (c.dormantDays ? `（${c.dormantDays}日）` : ''),
+          c.kind === 'login_multiplier' ? `${c.multiplier}倍` : `${c.points}pt`];
+        for (const v of cells) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }
+        const td = document.createElement('td');
+        const edit = document.createElement('button'); edit.textContent = '変更'; edit.onclick = () => fill(c);
+        const del = document.createElement('button'); del.textContent = '削除'; del.onclick = () => remove(c.id);
+        td.append(edit, del); tr.appendChild(td);
+        el('ap-list').appendChild(tr);
+      }
+    }
+
+    function fill(c: any) {
+      for (const [k, v] of Object.entries(c)) {
+        const f = form.elements.namedItem(k) as any;
+        if (!f) continue;
+        if (f.type === 'checkbox') f.checked = Boolean(v); else if (v !== null) f.value = String(v);
+      }
+      form.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function remove(id: string) {
+      await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'delete', id }) });
+      load();
+    }
+
+    (document.getElementById('ap-theme') as HTMLSelectElement).addEventListener('change', (e) => {
+      const t = (e.target as HTMLSelectElement).value;
+      if (!t) return;
+      fill({ name: `${t}キャンペーン`, target: 'all', ...DRAFTS[t] });
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const campaign: any = Object.fromEntries(fd.entries());
+      campaign.enabled = (form.elements.namedItem('enabled') as HTMLInputElement).checked;
+      for (const k of ['multiplier', 'points', 'dormantDays']) campaign[k] = Number(campaign[k]);
+      const r = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'save', campaign }) });
+      const b = await r.json();
+      el('ap-msg').textContent = b.ok ? '保存しました' : (b.errors || ['保存できませんでした']).join(' / ');
+      load();
+    });
+
+    (document.getElementById('ap-adj') as HTMLFormElement).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries());
+      const r = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'adjust', email: fd.email, delta: Number(fd.delta), reason: fd.reason, idemKey: crypto.randomUUID() }) });
+      const b = await r.json();
+      el('ap-adj-msg').textContent = b.ok ? `${b.applied}pt を反映しました` : (b.error === 'not_found' ? '会員が見つかりません' : '反映できませんでした');
+    });
+
+    load();
+  </script>
+  <style>
+    .ap { max-width: 980px; margin: 0 auto; padding: 24px 16px 60px; }
+    .ap h1 { font-size: 24px; } .ap h2 { font-size: 18px; margin-top: 28px; }
+    .ap-sum { color: #475569; }
+    .ap-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .ap-table th, .ap-table td { border-bottom: 1px solid #e2e8f0; padding: 8px 6px; text-align: left; }
+    .ap-table button { margin-right: 6px; }
+    .ap-form { display: grid; gap: 10px; background: #fff; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; }
+    .ap-form label { display: grid; gap: 4px; font-size: 13px; color: #334155; }
+    .ap-form input, .ap-form select, .ap-form textarea { padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .ap-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .ap-check { display: flex !important; align-items: center; gap: 6px; }
+    .ap-form button[type=submit] { justify-self: start; padding: 10px 20px; border: 0; border-radius: 8px; background: #ea580c; color: #fff; font-weight: 700; cursor: pointer; }
+  </style>
+</BaseLayout>

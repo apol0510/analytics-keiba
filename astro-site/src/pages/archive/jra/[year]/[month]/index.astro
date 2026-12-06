@@ -2,6 +2,7 @@
 import { publicRate } from '../../../../../lib/results/recoveryVisibility.js';
 import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
+import ArchiveStickyCta from '../../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { summarizeAiDay, summarizeAiDays, AI_POINTS_NOTE, AI_RECOVERY_DISCLOSURE } from '../../../../../lib/results/aiBetPoints.js';
@@ -60,7 +61,7 @@ const pageDescription = monthData.length > 0
   ? `${year}年${parseInt(month)}月の中央競馬的中実績。開催日数${monthStats.totalDays}日、月間的中率${monthStats.hitRate}%、${publicRate(monthStats.returnRate) != null ? `月間回収率${monthStats.returnRate}%、` : ''}月間合計配当¥${monthStats.totalPayout.toLocaleString()}`
   : '中央競馬（JRA）の的中実績アーカイブ';
 
-// 【2026-08-31】公開ページなのでエッジに 5 分だけ載せる（Function 実行回数の削減）。
+// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
 // ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
 // ⚠️ このページは Cookie も会員判定も使っていないことが前提
 //    （check-cdn-cache-safety.mjs が CI で検査する）。
@@ -87,6 +88,10 @@ const simulatedMonth = simulatedMonthRate(monthData);
           {/* 月間サマリー */}
           <section class="month-stats">
             <div class="stat-card">
+              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
+              <div class="stat-label">月間合計配当</div>
+            </div>
+            <div class="stat-card">
               <div class="stat-value">{monthStats.totalDays}日</div>
               <div class="stat-label">開催日数</div>
             </div>
@@ -97,7 +102,7 @@ const simulatedMonth = simulatedMonthRate(monthData);
             {simulatedMonth != null && (
               <div class="stat-card">
                 <div class="stat-value">{simulatedMonth}%</div>
-                <div class="stat-label">回収率<span class="sim-suffix">（Sim）</span></div>
+                <div class="stat-label">回収率</div>
               </div>
             )}
             {publicRate(monthStats.returnRate) != null && (
@@ -108,10 +113,6 @@ const simulatedMonth = simulatedMonthRate(monthData);
                 <div class="stat-label">月間回収率</div>
               </div>
             )}
-            <div class="stat-card">
-              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
-              <div class="stat-label">月間合計配当</div>
-            </div>
             <div class="stat-card">
               <div class="stat-value">{monthStats.totalHitRaces}/{monthStats.totalRaces}</div>
               <div class="stat-label">的中レース数</div>
@@ -140,7 +141,11 @@ const simulatedMonth = simulatedMonthRate(monthData);
                   <div class="perfect-badge">🏆 {dayData.hitRaces}/{dayData.totalRaces} 的中</div>
                 </div>
 
+                {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
                 <div class="day-summary">
+                  <div class="summary-item">
+                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
+                  </div>
                   <div class="summary-item">
                     📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
                   </div>
@@ -149,14 +154,6 @@ const simulatedMonth = simulatedMonthRate(monthData);
                       📈 回収率: <span class={`summary-value ${dayAi.recoveryRate >= 100 ? 'profit' : ''}`}>{dayAi.recoveryRate}%</span>
                     </div>
                   )}
-                  {dayAi.points != null && (
-                    <div class="summary-item">
-                      🎫 合計購入点数: <span class="summary-value">{dayAi.points.toLocaleString()}点</span>
-                    </div>
-                  )}
-                  <div class="summary-item">
-                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
-                  </div>
                 </div>
 
                 <div class="races-grid">
@@ -197,6 +194,7 @@ const simulatedMonth = simulatedMonthRate(monthData);
       )}
     </div>
   </main>
+  <ArchiveStickyCta market="jra" />
 </BaseLayout>
 
 <style lang="scss">
@@ -513,5 +511,4 @@ const simulatedMonth = simulatedMonthRate(monthData);
       .payout { min-width: auto; }
     }
   }
-  .sim-suffix { font-size: 0.72em; }
 </style>

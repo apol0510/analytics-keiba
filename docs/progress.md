@@ -1,3 +1,22 @@
+# 🔎 検索からの訪問者を増やす: 南関 4 場の入口・東京大賞典・CTR（2026-12-05 MK「訪問者を増やして」/ **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 根拠（GSC 28 日・11-06〜12-03） | 全体 クリック 704・表示 1.26 万・平均 11.9 位。日付ごとのページは index されにくい → 毎日中身が入れ替わる恒久 URL を作る。「中央地方南関競馬予想」系は `/`・`/free/` が 4〜5 位なのに CTR 0.6〜1.1% |
+| 作った | `/free/nankan/{ooi,kawasaki,funabashi,urawa}/`（今日の無料予想＝/free/nankan と同じ単一源・最近の的中だけ・コースの特徴と距離別記事・FAQPage / BreadcrumbList。開催の無い日は次の開催の公開時期・今日ほかの場の案内・最近の的中）。SSR ＋ `setPublicCdnCache`（1 ページ最大 1 時間 1 回）／ `/jushou/tokyo-daishoten/`（prerender・2026-12-29 大井ダ2000・第72回 GI は南関公式の開催日程で確認。当日の予想は取込ビルドで自動掲載・前年の的中 馬単 ¥17,890・三連複 ¥2,750 は archive から） |
+| title・description | `/`・`/free/`・`/free/nankan/`・`/free-prediction/nankan/`・`/course/kawasaki/`・コース記事 大井1200m・1800m・川崎1400m。大井1650m は CTR 22.8% のため据え置き（入口へのリンクだけ追加） |
+| 内部リンク | トップ（南関カード）・`/free/`・`/free/nankan/`・`/free-prediction/nankan/`・フッター・`/course/<venue>/`・コース記事 29 本 → 入口。旧 `/free-prediction-{urawa,funabashi}/`（noindex）の canonical を入口へ |
+| 単一源・test | `src/lib/seo/venueHubs.mjs`・`bigRaces.mjs`・`venueHubs.test.mjs`（`test:seo`） |
+| 残り | merge → 本番で 5 URL の表示・構造化データ → Search Console で URL 検査（index 登録のリクエスト）→ 28 日後に GSC で表示・CTR を比較 |
+
+# 🪙 ポイント制度の作り直し → KEIBA OWNER への導線（2026-12-02 MK 指示 / **PR 作成・merge 後に開始残高の取り込み**）
+
+- 正本: `docs/POINTS_V2.md`（KI も同じ規則・KO の割引コードの受け口だけ共通）。branch `feat/points-v2-ko`
+- 完了（PR）: 台帳（Redis・Lua）・ログインポイント・キャンペーン・本人確認（`ak_pts`）・マイページ・管理画面・毎日の処理・KO 向け API・テスト `test:points`
+- 残り（順に）: merge → 本番で Lua の確認（`admin-points` の `selftest`）→ 開始残高の取り込み（`admin-points` の `opening`）→ 画面の本番確認 →
+  `KO_SETTLE_SECRET` を AK と KO に設定 → KO の `/ak/<code>`（keiba-yosou-saas・KI #41 を土台）→ `POINTS_OWNER_CODE_ENABLED=true`
+- KI 側: keiba-intelligence #217（別セッション・同じ §2〜§7）
+
 # 🧹 公開ページの注意書き・不的中表示の走査（2026-11-25 MK 指示 / **PR 作成・merge 待ち**）
 
 | 項目 | 状態 |
@@ -94,8 +113,8 @@
 | 目的 | 旧 4 段階方式を基礎に、希望水準 150% 前後の再現可能な算定を作る。実際の購入の回収率とは別管理 |
 | 完了 | `simulatedRecoveryV2.js`（`ak-sim-v2`）、レポート、テスト、正本 |
 | 結果 | 南関 146.2%・中央 156.9%・合算加重 153.2%・日別平均 150.1%（旧 175.2%・235.8%・211.5%・193.7%） |
-| 公開 | 月別の「回収率（Sim）」カードのみ。トップ・ショーケース・無料ページ・索引・年別の表示は撤去（MK 指示）。止めるのは `SIMULATED_RATE_PUBLIC`。`RECOVERY_RATE_PUBLIC=false` のまま |
-| 月別カード | 「回収率（Sim）」を的中率の隣へ追加（2026-11-06 MK 確定）。注記と「算定方法を見る」はページ最下部に 1 回だけ。算定方法は `/archive/simulation-method/` |
+| 公開 | 月別の「回収率」カードのみ。トップ・ショーケース・無料ページ・索引・年別の表示は撤去（MK 指示）。止めるのは `SIMULATED_RATE_PUBLIC`。`RECOVERY_RATE_PUBLIC=false` のまま |
+| 月別カード | 「回収率」を的中率の隣に（2026-12-02 MK: 「（Sim）」を外す・数値とカード数は 11-06 のまま）。算定条件の注記と「算定方法を見る」はページ最下部に 1 回だけ。算定方法は `/archive/simulation-method/` |
 | 法務確認 | MK 判断で不要としてクローズ（2026-11-06） |
 
 # 🧾 回収率関連の記載の棚卸し（2026-11-06 MK 指示）

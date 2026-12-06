@@ -3,7 +3,7 @@
   "repo": "analytics-keiba",
   "month": "2026-11",
   "currency": "JPY",
-  "generatedAt": "2026-11-30T00:50:58.391Z",
+  "generatedAt": "2026-12-01T21:50:37.749Z",
   "target_jpy": 1000000,
   "gross_jpy": 14920,
   "refunds_jpy": 0,
@@ -37,12 +37,9 @@
   "achieved": false,
   "sustained_months": 0,
   "data_quality": [
-    "月途中の速報値（2026-11-30 まで）— 月末の確定値ではない",
     "銀行振込: 返金は記録が無く差し引いていない"
   ],
   "next_tasks": [],
-  "partial": true,
-  "period_end": "2026-11-30",
   "subscriptions": {
     "definition": "docs/decisions.md 2026-11-24",
     "new_subscriptions": 3,
@@ -87,7 +84,6 @@
       }
     },
     "data_quality": [
-      "月途中の速報値 — 継続・解約・MRR は集計時点まで",
       "再開は同じ会員 ID の過去の購読（決済会社をまたいで）で判定 — 会員 ID の無い購読は新規に数える",
       "PayPal: 入金 3 件（T0002/RP=3）・購読 ID 2 件・AK の Plan 2 件・支払い済み 2 件"
     ]

@@ -130,6 +130,10 @@ jobs:
         working-directory: astro-site
         run: npm ci
 
+      # ポイント台帳の Lua（二重付与・二重利用・ポイントの消失）を本物の Redis で確かめる（test:points・docs/POINTS_V2.md）
+      - name: Install redis-server（ポイント台帳のテスト用）
+        run: sudo apt-get install -y --no-install-recommends redis-server >/dev/null && redis-server --version
+
       # import し忘れた 1 語は build もテストも通り、**その行を通った本番でだけ 500** になる。
       # 2026-08-12 に 3 件（うち 1 件は 2 週間以上気づかれず）見つかったのでここで止める。
       - name: Verify Functions に未定義の識別子が無い（import 漏れ = 本番 500）

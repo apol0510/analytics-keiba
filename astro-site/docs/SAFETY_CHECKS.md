@@ -120,12 +120,18 @@ Customers は 15,962 件。先頭 N 件だけ読んで黙って打ち切ると**
 `Netlify-CDN-Cache-Control` を付けていたが `durable` が無く、キャッシュがエッジ拠点ごとに分かれて
 本番でも `cache-status: "Netlify Durable"; fwd=bypass` だった（2026-10-01 実測）。
 
-- CDN キャッシュは `src/lib/cdnCache.mjs` の `setPublicCdnCache()` だけで付ける。
-  Cookie・会員判定を使うページには付けない（別の利用者へ HTML を配信し得る）
-- `PUBLIC_CDN_CACHE` から `durable` を外さない
+- CDN キャッシュは `src/lib/cdnCache.mjs` の `setPublicCdnCache()`（ページ）と `publicLiveJsonHeaders()`（`/api/free-board/live.json`）だけで付ける。
+  Cookie・会員判定を使うページ・API には付けない（別の利用者へ HTML を配信し得る）。`.astro` だけでなく `.js` / `.ts` の API も検査対象
+- `durable` を外さない（`PUBLIC_CDN_CACHE` と helper が実際に付ける値の両方を検査）
+- 保持は 1 時間＋stale 1 時間・**次の JST 0 時を越えない**（`cdnCacheWithinJstDay`）。対象ページの中身はデータ（deploy で入れ替わる）と JST の日付だけで決まること。
+  時・分で中身が変わるページには使わない（カウントダウン等の時刻で動く部分はブラウザ側で描き直す）
+- ページが読むクエリは `setPublicCdnCache(Astro, { query: ['date'] })` のように列挙する（`Netlify-Vary: query=…`）。
+  列挙しないクエリ（`utm_*` 等）はキャッシュを分けない。読むのに列挙していないクエリ・名前を決めずに読むクエリは検査で落ちる
+- `/api/free-board/live.json` は 60 秒（当日確定後 10 分）・`durable`。ブラウザは `startLivePoll`（`src/lib/freeLiveBoard.js`）だけで読む:
+  タブ非表示・最初の発走 90 分前まで・当日確定（`final`）後・全レースの ✅/✗ が揃った後は読まない
 - 内容がリクエストに依存しない応答（例: `rss.xml`）は SSR にせず `prerender = true`
 
-検証: `npm run check:cdn-cache`
+検証: `npm run check:cdn-cache`（`src/lib/cdnCache.test.mjs` ＋ 検査）・`npm run test:free-live-board`
 
 ## ルール 9: 全ページ共通の処理で、結果の決まっている API を叩かない・存在しないパスを SSR に渡さない
 
@@ -145,6 +151,9 @@ CDN から返る静的ページでも、ナビのお知らせ（`BaseLayout`）�
 - `getUpsellDecision()` の memo を省略側で作らない（同じページのマイページ等の判定を毒さない）
 - AK 自身が参照するファイル（manifest・アイコン）は `public/` に実在させる
 - 明らかなボットの探索は `public/_redirects` で `static-404.html` を 404 で返す。**AK の実ルートと重なるパスは書かない**
+- 例外は「ログインの Cookie が無いと必ず 404」の API だけ（いまは `/api/upsell.json`）。`Cookie=ak_session` の行で SSR へ渡し、
+  その次の行で Cookie の無い要求を静的 404 にする（2026-12-02 実測で 1 日 約 267 回の SSR 404・無料ログインの 30 分ごとの確認とボット）。
+  2 行の順・`/api/*` より前・Cookie 名がセッションと同じことは `functionBudget.test.mjs` が検査する
 - 会員ごとに結果が変わる 404（`/api/upsell.json`・`/api/premium-plus-delivery.json`・`/premium-plus/` の存在秘匿）は
   CDN に載せない（キャッシュ鍵は Cookie を見ないため、権利のある会員にも 404 が返る）
 
@@ -160,8 +169,8 @@ CDN から返る静的ページでも、ナビのお知らせ（`BaseLayout`）�
   新しい 5 分毎の処理は個別の `schedule` を作らず `CRON_TICK_JOBS` へ足す（`cronTick.test.mjs` がまとめ漏れを検知）。
   🛑 決済メール（`payment-email-dispatcher`・`cron-payment-email-reconciler`）と重い `cron-campaign-sequence` はまとめない
   （1 起動 = 30 秒の予算で件数上限・deadline を設計してある）。Airtable 呼び出しはまとめた分を `cron-tick` として数える
-- `/dark-horse-picks/` は「当日」をリクエストごとに決めるため、stale-while-revalidate 付きの CDN キャッシュを掛けない
-  （日付が変わった直後の 1 回目に前日の HTML が返り得る。2026-08-30 の不具合と同じ型）
+- `/dark-horse-picks/` は「当日」をリクエストごとに決める。CDN キャッシュは JST 0 時を越えない `setPublicCdnCache()` だけで掛ける
+  （0 時をまたぐ stale 配信は前日の HTML を返す。2026-08-30 の不具合と同じ型）
 
 検証: `npm run test:upsell`（`src/lib/upsell/functionBudget.test.mjs`）・`npm run test:ops`（`src/lib/ops/ssrPathLog.test.mjs`・`src/lib/ops/cronTick.test.mjs`）
 
