@@ -209,8 +209,8 @@ node scripts/check-free-prediction-horse-sections.mjs 2026-05-19 ooi
 11. `npm run test:email-identity` — 旧メールアドレスの再混入検知＋ support / noreply の役割固定
 
 実行エントリの正本は `astro-site/package.json` の `check:safety` / `verify:safety`。
-**新しい guard を足すときは `check:safety` と `safety-check.yml` の `paths` と
-`jobs.safety.steps` の 3 箇所すべてに追加する**（paths だけでは CI 実行されない）。
+**新しい guard を足すときは `check:safety` と `jobs.safety.steps` の 2 箇所に追加し、
+guard の対象が main への push の `paths` に無ければ push の `paths` にも足す**（PR は 2026-11-29 から paths で絞らず全 PR で走る）。
 
 ### CI が失敗する条件
 
