@@ -79,3 +79,21 @@ test('コース記事に古い「【2025年最新版】」表記を残さない'
   }
   assert.equal(read('src/pages/blog.astro').includes('2025年最新版'), false, 'blog.astro');
 });
+
+test('競馬場ページ・コース記事に書いた直線の長さは比較表の直線と一致する（大井は内回り 286m も可）', () => {
+  const allowed = { ooi: [386, 286] };
+  const files = (v) => [
+    `src/pages/course/${v}.astro`,
+    ...readdirSync(`${ROOT}${ARTICLE_DIR}`).filter((f) => f.startsWith(`${v}-`) && f.endsWith('.astro')).map((f) => `${ARTICLE_DIR}${f}`),
+  ];
+  const re = /直線[：:\s]{0,2}([0-9]{3})m|([0-9]{3})m(?:の[^<"]{0,6})?直線/g;
+  for (const v of VENUES) {
+    const ok = allowed[v.id] ?? [v.straight];
+    for (const f of files(v.id)) {
+      for (const m of read(f).matchAll(re)) {
+        const n = Number(m[1] ?? m[2]);
+        assert.ok(ok.includes(n), `${f}: 「${m[0]}」は ${v.name} の直線 ${v.straight}m と食い違う`);
+      }
+    }
+  }
+});
