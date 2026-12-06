@@ -2,6 +2,7 @@
 import { publicRate } from '../../../../lib/results/recoveryVisibility.js';
 import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import ArchiveStickyCta from '../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { summarizeAiDays, AI_POINTS_NOTE, AI_RECOVERY_DISCLOSURE } from '../../../../lib/results/aiBetPoints.js';
@@ -79,7 +80,7 @@ const pageDescription = hasData
   ? `${year}年の中央競馬（JRA）全的中実績。年間的中率${yearHitRate}%・${publicRate(yearReturnRate) != null ? `年間回収率${yearReturnRate}%・` : ''}年間合計配当¥${yTotalPayout.toLocaleString()}の実績データ。`
   : `${year}年の中央競馬（JRA）の的中実績アーカイブ。`;
 
-// 【2026-08-31】公開ページなのでエッジに 5 分だけ載せる（Function 実行回数の削減）。
+// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
 // ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
 // ⚠️ このページは Cookie も会員判定も使っていないことが前提
 //    （check-cdn-cache-safety.mjs が CI で検査する）。
@@ -152,7 +153,7 @@ setPublicCdnCache(Astro);
                   {m.simulatedRate != null && (
                     <div class="month-stat">
                       <div class="month-stat-value">{m.simulatedRate}%</div>
-                      <div class="month-stat-label">回収率<span class="sim-suffix">（Sim）</span></div>
+                      <div class="month-stat-label">回収率</div>
                     </div>
                   )}
                   {publicRate(m.returnRate) != null && (
@@ -190,6 +191,7 @@ setPublicCdnCache(Astro);
       )}
     </div>
   </main>
+  <ArchiveStickyCta market="jra" />
 </BaseLayout>
 
 <style lang="scss">
@@ -349,7 +351,6 @@ setPublicCdnCache(Astro);
     .month-stats-grid { grid-template-columns: repeat(2, 1fr); }
     .page-footer { flex-direction: column; }
   }
-  .sim-suffix { font-size: 0.72em; }
   @media (max-width: 768px) {
     .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }

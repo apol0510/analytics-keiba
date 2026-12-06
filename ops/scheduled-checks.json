@@ -152,6 +152,21 @@
       "onFailure": "送信 0 件・結論前は待機中（翌日再確認）。トークン異常は赤＋最小作業。2026-12-31 まで結論が出なければ期限切れを追記"
     },
     {
+      "id": "premium-annual-renewal-outcomes-2027",
+      "title": "銀行振込の Premium 年払い 期限前リマインドの成果（更新率・復帰率）",
+      "kind": "airtable-premium-annual-renewal-outcomes",
+      "runFrom": "2027-07-01",
+      "runUntil": "2027-12-31",
+      "trigger": "毎日 10:00 JST（scheduled-checks.yml）。年払いの最初の期限（2027-07 頃）の前に送る期限前リマインドから失効後 30 日が経ち、結論が出た周期が 1 つ以上になった日に記録して完了",
+      "compare": {
+        "since": "2026-10-22",
+        "requireDecided": true,
+        "baseline": "期限前リマインド導入前の年払い更新の記録なし（年払いの最初の期限は 2027-07 頃）。月払いの成果は premium-renewal-outcomes-2026"
+      },
+      "record": "GitHub Issue「[自動測定] premium-annual-renewal-outcomes-2027」に更新率・復帰率の表",
+      "onFailure": "送信 0 件・結論前は待機中（翌日再確認）。トークン異常は赤＋最小作業。2027-12-31 まで結論が出なければ期限切れを追記"
+    },
+    {
       "id": "stripe-live-activation-2026",
       "title": "AK 用 Stripe アカウントの本番決済が有効になったか（Stripe 定期購読の本番公開の前提）",
       "kind": "stripe-live-activation",

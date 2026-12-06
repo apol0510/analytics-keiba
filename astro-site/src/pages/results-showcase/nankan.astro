@@ -5,7 +5,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { buildLatestShowcase } from '../../lib/resultsShowcase.js';
-import { AI_POINTS_NOTE } from '../../lib/results/aiBetPoints.js';
 
 export const prerender = false;
 
@@ -38,7 +37,7 @@ const pageDescription = view
   ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}${publicRate(view.recoveryRate) != null ? `・回収率${view.recoveryRate}%` : ''}。毎日自動更新。`
   : `${CATEGORY_LABEL}の有料版で配信したメインレース買い目の結果を毎日公開。`;
 
-// 【2026-08-31】公開ページなのでエッジに 5 分だけ載せる（Function 実行回数の削減）。
+// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
 // ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
 // ⚠️ このページは Cookie も会員判定も使っていないことが前提
 //    （check-cdn-cache-safety.mjs が CI で検査する）。
@@ -75,7 +74,14 @@ setPublicCdnCache(Astro);
             <span class="sc-date">🗓 {dateLabel}</span>
             <span class="sc-venue">{view.venueLabel}</span>
           </div>
+          {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
           <div class="sc-summary-stats">
+            {view.totalPayout > 0 && (
+              <div class="sc-stat">
+                <div class="sc-stat-value profit">¥{view.totalPayout.toLocaleString()}</div>
+                <div class="sc-stat-label">合計配当</div>
+              </div>
+            )}
             <div class="sc-stat">
               <div class="sc-stat-value">{view.hitRaces}/{view.totalRaces}</div>
               <div class="sc-stat-label">的中レース</div>
@@ -84,12 +90,6 @@ setPublicCdnCache(Astro);
               <div class="sc-stat">
                 <div class="sc-stat-value">{view.hitRate}%</div>
                 <div class="sc-stat-label">的中率</div>
-              </div>
-            )}
-            {view.totalBetPoints != null && (
-              <div class="sc-stat">
-                <div class="sc-stat-value">{view.totalBetPoints}点</div>
-                <div class="sc-stat-label">購入点数</div>
               </div>
             )}
             {publicRate(view.recoveryRate) != null && (
@@ -101,7 +101,6 @@ setPublicCdnCache(Astro);
               </div>
             )}
           </div>
-          {view.totalBetPoints != null && <p class="sc-ai-note">※ {AI_POINTS_NOTE}</p>}
         </section>
 
         {/* 会場ごと */}

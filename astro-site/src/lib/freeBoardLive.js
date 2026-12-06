@@ -138,14 +138,39 @@ const parseState = (raw) => {
 /** ブラウザへ返す形（🛑 hits と times だけ） */
 export const publicView = (state) => ({ hits: { ...(state.hits || {}) }, times: { ...(state.times || {}) } });
 
-/** Redis の状態を返す。ロックを取れたときだけ公式を読みに行く */
+/** 最終発走からこれだけ過ぎたら、読めないレースが残っていても当日は確定扱い（公式が出さない・拒否中など） */
+export const FINAL_AFTER_LAST_MS = 3 * 3600 * 1000;
+
+/**
+ * 当日の LIVE が確定したか（これ以上 ✅/✗ も発走時刻も変わらない）。ブラウザはこれを見てポーリングを止める（2026-12-02）。
+ * 全レースが「判定済み」「買い目が無く発走済み」「読みに行く上限に達した」のどれかなら true。
+ * 最終発走から FINAL_AFTER_LAST_MS 過ぎたら true。レースが無い日は true。
+ */
+export function liveFinal({ state = {}, races = [], nowMs }) {
+  const hits = state.hits || {};
+  const times = state.times || {};
+  const tries = state.tries || {};
+  const at = (r) => Date.parse(times[raceKey(r)] || r.startAt);
+  const live = races.filter((r) => Number.isFinite(at(r)));
+  if (!live.length) return true;
+  if (nowMs >= Math.max(...live.map(at)) + FINAL_AFTER_LAST_MS) return true;
+  return live.every((r) => {
+    const k = raceKey(r);
+    if (k in hits) return true;
+    if ((tries[k] || 0) >= MAX_TRIES) return true;
+    return !r.lines?.length && at(r) + RESULT_MIN_DELAY_MS <= nowMs;
+  });
+}
+
+/** Redis の状態を返す。ロックを取れたときだけ公式を読みに行く。`final` は liveFinal（✅/✗ と時刻のほかに返すのはこの真偽値だけ） */
 export async function loadLive({ redis, races, date, nowMs, fetchImpl = fetch }) {
-  if (!redis || !races.length) return publicView({});
+  if (!races.length) return { ...publicView({}), final: true };
+  if (!redis) return { ...publicView({}), final: false };
   const key = stateKey(date);
   const state = parseState(await redis(['GET', key]));
   const locked = await redis(['SET', `${key}:lock`, '1', 'NX', 'EX', String(LOCK_SEC)]);
-  if (locked !== 'OK') return publicView(state);
+  if (locked !== 'OK') return { ...publicView(state), final: liveFinal({ state, races, nowMs }) };
   const next = await advanceState({ state, races, date, nowMs, fetchImpl });
   await redis(['SET', key, JSON.stringify(next), 'EX', String(STATE_TTL_SEC)]);
-  return publicView(next);
+  return { ...publicView(next), final: liveFinal({ state: next, races, nowMs }) };
 }

@@ -2,34 +2,19 @@
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
-const title = "川崎競馬場900m攻略ガイド【2025年最新版】超短距離戦 | KEIBA Analytics";
+const title = "川崎競馬場900m攻略ガイド 超短距離戦 | KEIBA Analytics";
 const description = "川崎競馬場900m超短距離スプリントレースの馬番別・人気別成績を徹底分析。1番人気複勝率80.0%、4番枠勝率14.1%の内枠有利データを詳しく解説。";
-const keywords = "川崎競馬,900m,超短距離,スプリント,馬番,人気,勝率,データ分析,南関東,地方競馬,予想,攻略";
 const canonical = "https://analytics.keiba.link/blog/course/kawasaki-900m/";
 ---
 
-<BaseLayout title={title} description={description}>
-    <!-- SEO メタタグ -->
-    <meta slot="head" name="keywords" content={keywords} />
-    <meta slot="head" property="og:title" content={title} />
-    <meta slot="head" property="og:description" content={description} />
-    <meta slot="head" property="og:type" content="article" />
-    <meta slot="head" property="og:url" content={canonical} />
-    <meta slot="head" property="og:image" content="/course_data/kawasaki_900m.png" />
-    <meta slot="head" name="twitter:card" content="summary_large_image" />
-    <meta slot="head" name="twitter:title" content={title} />
-    <meta slot="head" name="twitter:description" content={description} />
-    <meta slot="head" name="twitter:image" content="/course_data/kawasaki_900m.png" />
-    <meta slot="head" name="robots" content="index, follow" />
-    <meta slot="head" name="author" content="KEIBA Analytics" />
-    <link slot="head" rel="canonical" href={canonical} />
+<BaseLayout title={title} description={description} canonical={canonical} image="/course_data/kawasaki_900m.png" type="article">
 
     <!-- 構造化データ (JSON-LD) -->
     <script slot="head" type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "川崎競馬場900m攻略ガイド【2025年最新版】超短距離戦",
+      "headline": "川崎競馬場900m攻略ガイド 超短距離戦",
       "description": "川崎競馬場900m超短距離スプリントレースの馬番別・人気別成績を徹底分析。1番人気複勝率80.0%、4番枠勝率14.1%の内枠有利データを詳しく解説。",
       "author": {
         "@type": "Organization",
@@ -1021,7 +1006,9 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-900m/";
             <span>900m攻略ガイド</span>
         </nav>
 
-        <h1>川崎競馬場900m完全攻略ガイド 【2025年最新版】超短距離戦</h1>
+        <h1>川崎競馬場900m完全攻略ガイド 超短距離戦</h1>
+<p class="ak-course-compare-link" style="margin: 12px 0; font-size: 15px;"><a href="/course/compare/" style="color: #2563eb; font-weight: bold;">📊 南関4場のコースを一覧で比べる（直線・1番人気の成績・勝率の高い馬番）</a></p>
+<p class="ak-venue-hub-link" style="margin: 12px 0; font-size: 15px;"><a href="/free/nankan/kawasaki/" style="color: #2563eb; font-weight: bold;">🏇 今日の川崎競馬の無料予想と最近の的中を見る →</a></p>
 
         <div class="highlight-box">
             <strong>📊 川崎900m超短距離スプリント戦の詳細データ分析</strong><br>
@@ -1399,7 +1386,7 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-900m/";
             </div>
 
             <div class="cta-buttons">
-                <a href="/free/nankan/" class="cta-button cta-button-primary">
+                <a href="/free/nankan/kawasaki/" class="cta-button cta-button-primary">
                     まずは無料予想を試す
                 </a>
                 <a href="/pricing/" class="cta-button cta-button-secondary">

@@ -1,6 +1,7 @@
 ---
 import { publicRate } from '../../../lib/results/recoveryVisibility.js';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ArchiveStickyCta from '../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import CumulativeRecovery from '../../../components/CumulativeRecovery.astro';
@@ -106,8 +107,8 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
       <h1 class="title">🏆 的中実績アーカイブ</h1>
       <p class="subtitle">中央競馬（JRA）すべての的中記録を完全公開</p>
       <p class="description">
-        パーフェクト的中の日も、不的中の日も、すべて公開。<br>
-        透明性と信頼性を最優先にしています。
+        開催日ごとの的中レースと配当を、月別・日別にご覧いただけます。<br>
+        有料版で配信した予想が、どのレースで的中したかを確かめてください。
       </p>
     </div>
 
@@ -152,7 +153,7 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
               {monthData.simulatedRate != null && (
                 <div class="month-stat">
                   <div class="month-stat-value">{monthData.simulatedRate}%</div>
-                  <div class="month-stat-label">回収率<span class="sim-suffix">（Sim）</span></div>
+                  <div class="month-stat-label">回収率</div>
                 </div>
               )}
               {publicRate(monthData.returnRate) != null && (
@@ -194,11 +195,11 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
       <p>※ {AI_POINTS_NOTE}です。</p>
       <p>※ 掲載されている的中率・収支データは、AIモデルが算出した買い目パターンに基づく理論値です。実際の収支はお客様の購入点数・金額配分により異なります。</p>
       <p>※ 本サービスで提示する買い目は複数パターンの候補を含むため、表示点数と集計上の基準点数が異なる場合があります。</p>
-      <p>※ 過去の実績は将来の結果を保証するものではありません。馬券購入は自己責任でお願いいたします。</p>
     </div>
 
     {allMonths.some((m) => m.simulatedRate != null) && <SimulatedCardNote />}
   </div>
+  <ArchiveStickyCta market="jra" />
 </BaseLayout>
 
 <style>
@@ -383,7 +384,6 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
     .month-title { font-size: 2rem; }
     .month-stats-grid { grid-template-columns: repeat(2, 1fr); }
   }
-  .sim-suffix { font-size: 0.72em; }
   @media (max-width: 768px) {
     .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   }

@@ -24,8 +24,10 @@ import {
 } from '../lib/freeViewpoints/copy.js';
 import { headlineMarksOf, isMainRaceIn, raceRangeLabel } from '../lib/freeViewpoints/listView.js';
 
-interface Props { view: any; categoryLabel: string; freeUrl: string; }
-const { view, categoryLabel, freeUrl } = Astro.props;
+// headingLevel … 競馬場の入口・重賞ページはページ側に H1 があるので 2 を渡す（H1 を 2 つにしない）
+// showFreshness … 「今日ぶんではない」注記。日付をページ側で言い切る静的ページ（重賞）は false
+interface Props { view: any; categoryLabel: string; freeUrl: string; headingLevel?: 1 | 2; showFreshness?: boolean; }
+const { view, categoryLabel, freeUrl, headingLevel = 1, showFreshness = true } = Astro.props;
 // Premium 画面の見本（終了したレース・/free-prediction/sample/）。会場は freeUrl から決める（ページ側の props は変えない）
 const sampleCat = /jra/.test(String(freeUrl)) ? 'jra' : 'nankan';
 const sampleUrl = `/free-prediction/sample/?cat=${sampleCat}`;
@@ -101,10 +103,12 @@ const LEGEND = [
            必ずカード内に一緒に出すこと。単独で置かない。 */}
     <div class="rvb-headcard">
       <div class="rvb-headtop">
-        <h1 class="rvb-title"><span class="rvb-title-badge">無料予想</span><span class="rvb-cat">{categoryLabel}</span></h1>
+        {headingLevel === 2
+          ? <h2 class="rvb-title"><span class="rvb-title-badge">無料予想</span><span class="rvb-cat">{categoryLabel}</span></h2>
+          : <h1 class="rvb-title"><span class="rvb-title-badge">無料予想</span><span class="rvb-cat">{categoryLabel}</span></h1>}
         <p class="rvb-date"><span class="rvb-date-ic" aria-hidden="true">📅</span>{fmtDate(view.date)}</p>
       </div>
-      {freshness !== 'today' && (
+      {showFreshness && freshness !== 'today' && (
         <p class={`rvb-freshness rvb-freshness-${freshness}`}>
           <span class="rvb-freshness-ic" aria-hidden="true">{freshness === 'past' ? '⚠️' : '⏩'}</span>
           {freshness === 'past'

@@ -26,7 +26,7 @@ if (p && p.product === 'premium') {
   }
 }
 if (!c) Astro.response.status = 404;
-setPublicCdnCache(Astro);
+setPublicCdnCache(Astro, { query: ['key'] });
 const listPath = p ? `/free-prediction/${p.cat}/?date=${p.date}` : '/free-prediction/all/';
 const wd = ['日', '月', '火', '水', '木', '金', '土'];
 const dateBlock = (ymd) => { const t = new Date(`${ymd}T00:00:00Z`); return Number.isNaN(t.getTime()) ? { md: '', wd: '' } : { md: `${t.getUTCMonth() + 1}/${t.getUTCDate()}`, wd: wd[t.getUTCDay()] }; };

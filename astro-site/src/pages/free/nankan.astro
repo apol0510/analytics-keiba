@@ -14,7 +14,11 @@ import PremiumCampaignCard from '../../components/PremiumCampaignCard.astro';
 import NextRaceStrip from '../../components/NextRaceStrip.astro';
 import RaceViewpointsBoard from '../../components/RaceViewpointsBoard.astro';
 import ResultsShowcaseBanner from '../../components/ResultsShowcaseBanner.astro';
+import KeibaOwnerCard from '../../components/KeibaOwnerCard.astro';
 import { buildViewpoints } from '../../lib/freeViewpoints/loadRaceViewpoints.js';
+import { VENUE_HUBS } from '../../lib/seo/venueHubs.mjs';
+import { BIG_RACES, bigRacePath } from '../../lib/seo/bigRaces.mjs';
+import { jstDateString } from '../../lib/darkHorse/selectTodaysDarkHorses.js';
 
 export const prerender = false;
 
@@ -25,18 +29,25 @@ try {
   console.error('[free/nankan] build error:', error);
 }
 
-// 【2026-08-31】公開ページなのでエッジに 5 分だけ載せる（Function 実行回数の削減）。
+// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
 // ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
 // ⚠️ このページは Cookie も会員判定も使っていないことが前提
 //    （check-cdn-cache-safety.mjs が CI で検査する）。
 setPublicCdnCache(Astro);
+// 開催前の重賞だけ案内する（JST の日付だけで決まる＝CDN 保持の前提どおり）
+const upcomingBig = BIG_RACES.filter((r) => r.date >= jstDateString(new Date()));
 ---
 
 <BaseLayout
-  title={`無料予想（南関東競馬）| 大井・船橋・川崎・浦和 今日のレースの見どころ`}
-  description="大井・船橋・川崎・浦和の出走馬の近走から、レースごとの条件の替わり方と近走の比べやすさを無料で公開しています。買い目や評価数値は含みません。"
+  title={`無料予想（南関東競馬）｜今日の大井・船橋・川崎・浦和 全レースのAI印`}
+  description="大井・船橋・川崎・浦和の南関東競馬、今日の全レースをAIの印つきで無料公開。距離・騎手・コースの替わりと近走もレースごとにひと目で分かります。競馬場別の予想と最近の的中もこちら。"
 >
   <NextRaceStrip base="/free-prediction/" cats={['nankan']} />
+  {/* 競馬場別の入口（2026-12-05 MK「訪問者を増やして」・lib/seo/venueHubs.mjs） */}
+  <nav class="fn-hubs" aria-label="競馬場別の無料予想">
+    {VENUE_HUBS.map((h) => <a href={h.path}>{h.name}競馬予想</a>)}
+    {upcomingBig.map((r) => <a class="fn-hubs-big" href={bigRacePath(r)}>{r.name}</a>)}
+  </nav>
   {view
     ? <RaceViewpointsBoard view={view} categoryLabel="南関競馬" freeUrl="/free-prediction/nankan/">
         <ResultsShowcaseBanner slot="results" category="nankan" />
@@ -50,9 +61,14 @@ setPublicCdnCache(Astro);
     )}
   {/* 特別価格の案内（1 日 1 回・2026-11-11 MK）。判定は dailyCampaignCard.js */}
   <PremiumCampaignCard venue="nankan" />
+  {/* 姉妹事業 KEIBA OWNER のチャンス（2026-11-30 MK・YS-018） */}
+  <KeibaOwnerCard placement="free-nankan" />
 </BaseLayout>
 
 <style>
+  .fn-hubs { max-width: 1240px; margin: 12px auto 0; padding: 0 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .fn-hubs a { color: #bae6fd; font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid rgba(56,189,248,.3); background: rgba(56,189,248,.07); }
+  .fn-hubs .fn-hubs-big { color: #fde68a; border-color: rgba(252,211,77,.35); background: rgba(252,211,77,.07); }
   .rvb-empty { max-width: 640px; margin: 0 auto; padding: 64px 16px; text-align: center; color: #cbd5e1; }
   .rvb-empty h1 { color: #38bdf8; font-size: 1.4rem; margin-bottom: 12px; }
   .rvb-empty a { color: #38bdf8; }

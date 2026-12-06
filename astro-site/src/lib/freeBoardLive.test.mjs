@@ -1,7 +1,7 @@
 /** freeBoardLive.test.mjs — レース単位の結果と発走時刻の変更。ページは合成（実データを repo に入れない） */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceState, judgeHit, loadLive, parseRaceListTimes, parseResultTop2, publicView } from './freeBoardLive.js';
+import { advanceState, FINAL_AFTER_LAST_MS, judgeHit, liveFinal, loadLive, parseRaceListTimes, parseResultTop2, publicView } from './freeBoardLive.js';
 
 const result = (rows, n = 10) => `<title>レース成績表</title><a href="x?k_raceNo=${n}">r</a><section class="gradeTable"><table><tr><th class="a">着順</th></tr>${
   rows.map(([rank, num]) => `<tr><td class="a">${rank}</td><td class="b">1</td><td class="c">${num}</td></tr>`).join('')}</table></section>`;
@@ -73,7 +73,29 @@ test('🛑 公開は ✅/✗ と時刻だけ・ロックが無ければ公式を
   const store = new Map([['ak:freeboard:v1:nankan:2026-11-04', JSON.stringify({ hits: { '船橋|1': false } })]]);
   const redis = async ([cmd, key]) => (cmd === 'GET' ? store.get(key) ?? null : null);
   const v = await loadLive({ redis, races: [race(1, '14:40')], date, nowMs: at('16:00'), fetchImpl: async () => { fetched += 1; return res(200); } });
-  assert.deepEqual(v, { hits: { '船橋|1': false }, times: {} });
+  assert.deepEqual(v, { hits: { '船橋|1': false }, times: {}, final: true });
   assert.equal(fetched, 0);
-  assert.deepEqual(await loadLive({ redis: null, races: [race(1, '14:40')], date, nowMs: 0 }), { hits: {}, times: {} });
+  assert.deepEqual(await loadLive({ redis: null, races: [race(1, '14:40')], date, nowMs: 0 }), { hits: {}, times: {}, final: false });
+  assert.deepEqual(await loadLive({ redis, races: [], date, nowMs: 0 }), { hits: {}, times: {}, final: true });
+});
+
+test('liveFinal: 全レースが判定済み・買い目なしで発走済み・上限到達のどれかで確定（ブラウザのポーリング停止に使う）', () => {
+  const races = [race(1, '14:40'), race(2, '15:15'), race(3, '15:50', [])];
+  // 発走前・判定前は確定しない
+  assert.equal(liveFinal({ state: {}, races, nowMs: at('14:00') }), false);
+  // 1R だけ判定済み → まだ
+  assert.equal(liveFinal({ state: { hits: { '船橋|1': true } }, races, nowMs: at('15:30') }), false);
+  // 1R・2R 判定済み、3R（買い目なし）は発走前 → まだ
+  assert.equal(liveFinal({ state: { hits: { '船橋|1': true, '船橋|2': false } }, races, nowMs: at('15:45') }), false);
+  // 3R も発走から結果待ちの時間を過ぎた → 確定
+  assert.equal(liveFinal({ state: { hits: { '船橋|1': true, '船橋|2': false } }, races, nowMs: at('16:00') }), true);
+  // 読みに行く上限に達したレースは確定扱い
+  assert.equal(liveFinal({ state: { hits: { '船橋|1': true }, tries: { '船橋|2': 30 } }, races, nowMs: at('16:00') }), true);
+  // 発走時刻が後ろへ変わったレースは、変更後の時刻で待つ
+  assert.equal(liveFinal({ state: { hits: { '船橋|1': true, '船橋|2': false }, times: { '船橋|3': `${date}T16:30:00+09:00` } }, races, nowMs: at('16:00') }), false);
+  // 最終発走から 3 時間過ぎたら、読めないレースが残っていても確定
+  assert.equal(liveFinal({ state: {}, races, nowMs: at('15:50') + FINAL_AFTER_LAST_MS }), true);
+  assert.equal(liveFinal({ state: {}, races, nowMs: at('15:50') + FINAL_AFTER_LAST_MS - 1 }), false);
+  // レースが無い日は確定
+  assert.equal(liveFinal({ state: {}, races: [], nowMs: at('12:00') }), true);
 });

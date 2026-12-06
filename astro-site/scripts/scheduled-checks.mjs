@@ -16,7 +16,7 @@ import { runGscDateArchive, renderMarkdown } from '../src/lib/ops/gscDateArchive
 import { runPremiumConversionCheck, renderConversionMarkdown } from '../src/lib/ops/premiumConversionCheck.js';
 import { runStripeActivationCheck, renderStripeActivationMarkdown } from '../src/lib/ops/stripeActivationCheck.js';
 import { runPaymentFunnelCheck, renderPaymentFunnelMarkdown } from '../src/lib/ops/paymentFunnelCheck.js';
-import { runPremiumRenewalOutcomesCheck, renderPremiumRenewalOutcomesMarkdown } from '../src/lib/ops/premiumRenewalOutcomesCheck.js';
+import { runPremiumRenewalOutcomesCheck, runPremiumAnnualRenewalOutcomesCheck, renderPremiumRenewalOutcomesMarkdown } from '../src/lib/ops/premiumRenewalOutcomesCheck.js';
 import {
   runPlusFirstOrderCheck, renderPlusFirstOrderMarkdown, runPlusOfferOutcomeCheck, renderPlusOfferOutcomeMarkdown,
 } from '../src/lib/ops/plusOrderCheck.js';
@@ -56,7 +56,7 @@ function humanActionFor(code, check) {
     case 'airtable_auth_failed':
       return 'Airtable トークンが無効（削除・権限不足）の可能性。読み取り専用トークンを作り直して secret を更新する。';
     case 'no_reminder_sent_yet':
-      return 'なし（まだ Light 月払いリマインドを送っていない）。翌日の定期実行で自動的に再確認する。';
+      return 'なし（まだこのリマインドの送信記録が無い）。翌日の定期実行で自動的に再確認する。';
     case 'stripe_charges_not_enabled':
       return 'なし（Stripe 側で決済が無効＝審査中・停止中）。有効になれば翌日の定期実行で自動的に完了を記録する（その後の作業は登録簿の record）。';
     case 'stripe_key_missing':
@@ -145,6 +145,9 @@ if (cmd === 'run') {
       md = renderPlusOfferOutcomeMarkdown({ check, result });
     } else if (check.kind === 'airtable-premium-renewal-outcomes') {
       result = await runPremiumRenewalOutcomesCheck({ check, token: process.env.AIRTABLE_READONLY_TOKEN });
+      md = renderPremiumRenewalOutcomesMarkdown({ check, result });
+    } else if (check.kind === 'airtable-premium-annual-renewal-outcomes') {
+      result = await runPremiumAnnualRenewalOutcomesCheck({ check, token: process.env.AIRTABLE_READONLY_TOKEN });
       md = renderPremiumRenewalOutcomesMarkdown({ check, result });
     } else if (check.kind === 'gsc-date-archive') {
       const client = createGscClient({ credentials: process.env.GSC_SERVICE_ACCOUNT_JSON, siteUrl: check.compare.siteUrl });

@@ -8,7 +8,8 @@
  * 別の利用者へ配信し得る**。対象は人が選ぶので、条件を機械で固定する。
  *
  * ── 何を検査するか ────────────────────────────────────────────
- * 1. `setPublicCdnCache(` を呼ぶ `src/pages` 配下のページが、
+ * 1. `setPublicCdnCache(` / `publicLiveJsonHeaders(` を呼ぶ `src/pages` 配下の
+ *    ページ・API（.astro / .js / .mjs / .ts）が、
  *    `Astro.cookies` / `ak_session` / `gatePaidPage` / `verifyPlanAccess` /
  *    `requireAuth` / `AccessControl` / `SessionKeepAlive` / `credentials: 'include'`
  *    を**1つも使っていない**こと。
@@ -41,7 +42,16 @@ const PERSONALIZED = [
   'AccessControl',
   'SessionKeepAlive',
   "credentials: 'include'",
+  // API ルート（2026-12-02 追加）: context.cookies / Cookie ヘッダの直読み
+  'cookies.get',
+  'cookies.has',
+  "get('cookie')",
+  'get("cookie")',
 ];
+
+/** CDN に載せる helper の呼び出し（いずれかがあれば検査対象） */
+const CACHE_CALLS = ['setPublicCdnCache(', 'publicLiveJsonHeaders('];
+const SOURCE_EXTS = ['.astro', '.js', '.mjs', '.ts'];
 
 let failed = false;
 function fail(msg) {
@@ -50,18 +60,22 @@ function fail(msg) {
 }
 
 function walk(dir, ext) {
+  const exts = Array.isArray(ext) ? ext : [ext];
   const out = [];
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...walk(p, ext));
-    else if (name.endsWith(ext)) out.push(p);
+    if (statSync(p).isDirectory()) out.push(...walk(p, exts));
+    else if (exts.some((e) => name.endsWith(e)) && !/\.test\.m?[jt]s$/.test(name)) out.push(p);
   }
   return out;
 }
 
 // ── 1. helper を呼ぶページが個人化されていないか ──────────────────
-const pages = existsSync(PAGES) ? walk(PAGES, '.astro') : [];
-const cached = pages.filter((p) => readFileSync(p, 'utf-8').includes('setPublicCdnCache('));
+const pages = existsSync(PAGES) ? walk(PAGES, SOURCE_EXTS) : [];
+const cached = pages.filter((p) => {
+  const src = readFileSync(p, 'utf-8');
+  return CACHE_CALLS.some((c) => src.includes(c));
+});
 
 console.log(`🔍 CDN キャッシュを掛けているページ: ${cached.length} 件`);
 if (cached.length === 0) {
@@ -71,12 +85,27 @@ for (const f of cached) {
   const src = readFileSync(f, 'utf-8');
   const hits = PERSONALIZED.filter((k) => src.includes(k));
   const rel = relative(PAGES, f).replace(/\\/g, '/');
-  if (hits.length) fail(`${rel} は個人化されているので CDN キャッシュ禁止 → ${hits.join(', ')}`);
-  else console.log(`✅ ${rel}`);
+  if (hits.length) {
+    fail(`${rel} は個人化されているので CDN キャッシュ禁止 → ${hits.join(', ')}`);
+    continue;
+  }
+  // 1b. ページが読むクエリは、すべてキャッシュの鍵（Netlify-Vary の query）に入れる（2026-12-02）。
+  //     入れ忘れると ?date=A の応答が ?date=B にも返る。
+  const read = [...src.matchAll(/searchParams\.get\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]);
+  const declared = [...src.matchAll(/query:\s*\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]));
+  const missing = [...new Set(read.filter((q) => !declared.includes(q)))];
+  if (/searchParams\.(getAll|entries|keys|values|forEach|toString)\b|Astro\.url\.search\b|url\.search\b/.test(src)) {
+    fail(`${rel} がクエリを名前を決めずに読んでいる。CDN キャッシュの鍵を決められないので、名前を決めて searchParams.get('x') と query: ['x'] で読むこと`);
+  } else if (missing.length) {
+    fail(`${rel} が読むクエリ ${missing.join(', ')} を setPublicCdnCache の query に入れていない（別のクエリの応答を返し得る）`);
+  } else {
+    console.log(`✅ ${rel}${read.length ? `（query: ${[...new Set(read)].join(', ')}）` : ''}`);
+  }
 }
 
 // ── 2. helper を経由しない直書きを禁止 ────────────────────────────
-const sources = [...walk(join(ASTRO_SITE, 'src'), '.astro'), ...walk(join(ASTRO_SITE, 'src'), '.mjs')];
+// 2026-12-02: .js / .ts も対象に（/api/free-board/live.json.js が直書きしていて検査を素通りしていた）
+const sources = walk(join(ASTRO_SITE, 'src'), SOURCE_EXTS);
 for (const f of sources) {
   if (f === HELPER) continue;
   if (readFileSync(f, 'utf-8').includes('Netlify-CDN-Cache-Control')) {
@@ -105,12 +134,26 @@ if (existsSync(tomlPath)) {
 // ── 4. 全エッジ共有（durable）を外さない ────────────────────────
 // 無いとエッジ拠点ごとに SSR Function が起動し、Functions 無料枠 125,000/月 を超えて
 // 請求に $25 が乗る（2026-08・09 に発生。2026-10-01 に durable を追加して対策）。
-const { PUBLIC_CDN_CACHE } = await import(pathToFileURL(HELPER).href);
-if (!/(^|,\s*)durable(\s*,|$)/.test(PUBLIC_CDN_CACHE)) {
+const helper = await import(pathToFileURL(HELPER).href);
+const isDurable = (v) => /(^|,\s*)durable(\s*,|$)/.test(String(v || ''));
+const { PUBLIC_CDN_CACHE } = helper;
+if (!isDurable(PUBLIC_CDN_CACHE)) {
   fail(`PUBLIC_CDN_CACHE に durable が無い（"${PUBLIC_CDN_CACHE}"）。拠点ごとに Function が起動し請求が増える`);
 } else {
   console.log('✅ PUBLIC_CDN_CACHE は durable（全エッジで共有）');
 }
+// 実際に付ける値（日中・0 時直前）も durable（JST 12:00 / 23:30 の値で確かめる）
+for (const at of ['2026-12-02T12:00:00+09:00', '2026-12-02T23:30:00+09:00']) {
+  const t = Date.parse(at);
+  for (const [name, v] of [
+    ['setPublicCdnCache', helper.cdnCacheWithinJstDay(t, helper.PUBLIC_PAGE_CACHE)],
+    ['publicLiveJsonHeaders', helper.publicLiveJsonHeaders(t)['Netlify-CDN-Cache-Control']],
+    ['publicLiveJsonHeaders(final)', helper.publicLiveJsonHeaders(t, { final: true })['Netlify-CDN-Cache-Control']],
+  ]) {
+    if (!isDurable(v)) fail(`${name} の値に durable が無い（${at}: "${v}"）`);
+  }
+}
+console.log('✅ setPublicCdnCache / publicLiveJsonHeaders の値は durable');
 
 if (failed) {
   console.error('\n❌ CDN キャッシュの安全条件を満たしていない');
