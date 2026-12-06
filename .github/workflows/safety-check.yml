@@ -8,52 +8,11 @@ name: Safety Check (display index / 不要馬分類)
 #      → astro-site/scripts/check-free-prediction-horse-sections.mjs
 
 on:
+  # pull_request は paths で絞らない（2026-11-29）。どの PR でも同じ check が merge ref（base と合わせた状態）で走り、
+  # base が動いた後も再実行で同じ組み合わせを確かめ直せる（KAO の MEDIUM verifier・D-164 の ci_fresher_than_base）。
+  # Netlify の deploy-preview は PR の head だけを build し、再実行もできないため、この check を必須の CI にする。
+  # public repo のため Actions 分は掛からない。main への push は従来どおり paths で絞る。
   pull_request:
-    paths:
-      - 'astro-site/src/**'
-      - 'astro-site/scripts/check-display-computer-index.mjs'
-      - 'astro-site/scripts/check-free-prediction-horse-sections.mjs'
-      - 'astro-site/scripts/check-free-mask-effective.mjs'
-      - 'astro-site/scripts/check-no-raw-computer-index-display.mjs'
-      - 'astro-site/scripts/check-no-ki-relics-premium-jra.mjs'
-      - 'astro-site/scripts/check-no-ki-relics-free-jra-date.mjs'
-      - 'astro-site/scripts/check-no-ki-relics-free-jra.mjs'
-      # Functions の未定義識別子（本番 500 になる import 漏れ）を静的に検出する
-      - 'astro-site/scripts/check-functions-no-undef.mjs'
-      - 'astro-site/scripts/check-no-unbounded-customer-scan.mjs'
-      # CDN キャッシュを個人化ページへ掛けていないか（他人の HTML をエッジ配信しない）
-      - 'astro-site/scripts/check-cdn-cache-safety.mjs'
-      - 'netlify.toml'
-      # SSR 関数へ残す実行時データの間引き。ここが壊れると認可後・当日表示が静かに空になる
-      # （2026-08-30: /dark-horse-picks/ の SSR 化で src/data/computer も実行時データになった）
-      - 'astro-site/scripts/prune-ssr-function-data.mjs'
-      - 'astro-site/scripts/check-ssr-runtime-data.mjs'
-      - 'astro-site/netlify/functions/**'
-      - 'astro-site/src/lib/webhooks/**'
-      - 'astro-site/public/robots.txt'
-      # 有料化ファネルの計測本体（src/** に入らないので明示する）
-      - 'astro-site/public/js/funnel-analytics.js'
-      # 決済の中立サイト（checkout.tirol.link）の関数・ページは test:billing が検査する（2026-11-11 特別価格）
-      - 'ops/checkout-site/**'
-      - 'astro-site/package.json'
-      - 'astro-site/scripts/e2e-admin-plus.mjs'
-      - 'astro-site/scripts/e2e-magic-link-verify.mjs'
-      - 'astro-site/package-lock.json'
-      - '.github/workflows/**'
-      - 'astro-site/scripts/lib/workflowTransientContract.mjs'
-      - 'astro-site/scripts/lib/workflowTransientContract.test.mjs'
-      # 本番 Customers を削除する運用スクリプト（安全条件はテストで固定する）
-      - 'astro-site/scripts/dedupe-customers.mjs'
-      - 'astro-site/scripts/dedupeCustomers.test.mjs'
-      # 予想・結果データの正本を作る取込スクリプト。
-      # ここが壊れると全ページの表示が壊れるのに、paths に無いため
-      # 変更しても safety check が起動していなかった（2026-08-21 に判明）。
-      - 'astro-site/scripts/importPrediction.js'
-      - 'astro-site/scripts/importPredictionJra.js'
-      - 'astro-site/scripts/importComputer.js'
-      - 'astro-site/scripts/importComputer.test.mjs'
-      - 'astro-site/scripts/importResults.js'
-      - 'astro-site/scripts/importResultsJra.js'
   push:
     branches:
       - main
