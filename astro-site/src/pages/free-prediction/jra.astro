@@ -6,7 +6,7 @@
  *   /free/ = 無料の日常利用 ／ /free-prediction/ = Premium 体験 ／ /predictions/ = Premium 本利用
  *   Premium と同一デザイン・同一部品（PremiumRaceBoard mode="preview"）。違いは権限状態と CTA だけ。
  *   一覧には出走情報しか渡さない（買い目・AI 総合指数・役割は描画しない）。
- *   公開ページ（Cookie・会員判定を使わない）なので SSR ＋ CDN 5 分キャッシュ（/free/ と同じ）。
+ *   公開ページ（Cookie・会員判定を使わない）なので SSR ＋ CDN キャッシュ（/free/ と同じ・lib/cdnCache.mjs）。
  */
 export const prerender = false;
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -24,7 +24,7 @@ try {
 } catch (error) {
   console.error('[free-prediction/jra] build error:', error);
 }
-setPublicCdnCache(Astro);
+setPublicCdnCache(Astro, { query: ['date'] });
 ---
 <BaseLayout
   title="中央競馬 AI予想プレビュー - KEIBA Analytics"

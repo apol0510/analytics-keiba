@@ -88,3 +88,27 @@ test('loadJockeyStats: 開催日より前の開催（予想と結果の両方が
   const s = await loadJockeyStats(client, 'nankan', '2026-11-22');
   assert.deepEqual(s.get('森泰斗'), { rides: 1, wins: 1 }); // 11-21 は結果が無い・11-22 は当日
 });
+
+test('applyOwnIndex: 評価対象外（指数 45 未満）の馬も AI総合指数を出す・評価対象の役割・pt・指数は変わらない', () => {
+  const comp = computer();
+  comp.races[0].horses[10].computerIndex = 44; // 11 番（評価馬として残る・rawScore > 0）
+  comp.races[0].horses[11].computerIndex = 40; // 12 番（役割「無」・rawScore 0）
+  comp.races[0].horses[11].pastRaces = [run(6, 6, 39), run(1, 1, 36)];
+  const base = adjusted();
+  const withLow = adjusted();
+  for (const a of [base, withLow]) {
+    const h11 = a.races[0].horses.find((x) => x.number === 11); h11.rawScore = 44; h11.sourceComputerIndex = 44; h11.displayScore = 114;
+    const h12 = a.races[0].horses.find((x) => x.number === 12); h12.rawScore = 0; h12.sourceComputerIndex = 40; h12.displayScore = 0;
+  }
+  applyOwnIndex(withLow, computerHorseIndex({ venues: [comp] }), stats);
+  const h = withLow.races[0].horses;
+  // 全頭に AI総合指数
+  assert.ok(h.every((x) => getHorseAiIndex(x) != null), JSON.stringify(h.map((x) => [x.number, x.ownIndex])));
+  // 評価対象外の pt（displayScore）は従来のまま・役割も独自指数の後ろ
+  assert.equal(h.find((x) => x.number === 11).displayScore, 114);
+  assert.equal(h.find((x) => x.number === 12).displayScore, 0);
+  // 前走 1 着・上がり最速の 12 番は、指数 40 をそのまま変換した値より上（指数の加工値ではない）
+  assert.ok(h.find((x) => x.number === 12).ownIndex > Math.round(1.15 * 40 - 20));
+  // 評価対象の馬は pt = AI総合指数 + 70 のまま
+  for (const x of h.filter((y) => (y.sourceComputerIndex ?? 0) >= 45)) assert.equal(x.displayScore, x.ownIndex + 70);
+});

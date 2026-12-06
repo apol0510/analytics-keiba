@@ -522,7 +522,7 @@ test('Preview と Premium の画面は同じ部品（違いは mode・CTA・権�
   // Preview は公開ページ（会員判定・Cookie を使わない）。Premium は認可あり
   for (const p of ['src/pages/free-prediction/jra.astro', 'src/pages/free-prediction/nankan.astro', 'src/pages/free-prediction/all.astro', 'src/pages/free-prediction/view.astro']) {
     const s = read(p);
-    assert.match(s, /setPublicCdnCache\(Astro\)/, p);
+    assert.match(s, /setPublicCdnCache\(Astro[,)]/, p);
     for (const w of ['gatePaidPage', 'ak_session', 'Astro.cookies', 'loadMemberAcquisitions']) assert.equal(s.includes(w), false, `${p}: ${w}`);
   }
   assert.match(read('src/pages/predictions/index.astro'), /gatePaidPage\(/);

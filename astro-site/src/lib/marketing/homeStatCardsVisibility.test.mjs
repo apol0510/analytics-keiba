@@ -1,4 +1,4 @@
-// homeStatCardsVisibility.test.mjs — トップの 4 つの実績カード（70% / 73% / 10,000+ / 50+）が JS に依存せず見えること
+// homeStatCardsVisibility.test.mjs — トップの 4 つの実績カード（70% / 照合レース数 / 独自評価 4 項目）が JS に依存せず見えること
 // 原因: BaseLayout が DOMContentLoaded で .stats-card を opacity:0 にし、IntersectionObserver でだけ 1 に戻していた。
 //       非表示タブ・prerender・クローラ・スクリプト失敗では IO / rAF が走らず、カードが opacity:0・「0%」のまま残った。
 import { test } from 'node:test';
@@ -19,9 +19,11 @@ test('BaseLayout のフェードイン（opacity:0 で隠す対象）に .stats-
 
 test('トップの実績カードは SSR で最終値を出す（JS 前・JS 失敗時も 0% にならない）', () => {
   const s = read('src/pages/index.astro');
-  for (const [t, suf, v] of [['70', '%', '70%'], ['10000', '\\+', '10,000\\+'], ['50', '\\+', '50\\+']]) {
+  // 2026-12-05: 10,000+ / 50+ は実際の指数と合わないため、照合レース数（アーカイブから数える）と独自評価 4 項目へ（modelClaims.test.mjs）
+  for (const [t, suf, v] of [['70', '%', '70%'], ['4', '項目', '4項目']]) {
     assert.match(s, new RegExp(`data-target="${t}" data-suffix="${suf}"[^>]*>\\s*${v}\\s*</div>`), `${t}: SSR 値`);
   }
+  assert.match(s, /data-target=\{verifiedRaces\} data-suffix="R"[^>]*>\s*\{verifiedRaces\.toLocaleString\('ja-JP'\)\}R\s*<\/div>/, '照合レース数: SSR 値');
   assert.doesNotMatch(s, /class="stats-number"[^>]*>\s*0[%+]\s*</);
 });
 

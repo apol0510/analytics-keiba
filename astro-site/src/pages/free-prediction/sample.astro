@@ -6,7 +6,7 @@
  *          的中したレースだけを選んで強調しない」。
  * - レースの選び方は premiumSample.pickSampleRace（今日より前の直近の開催日のメインレース・結果を見ない）だけ。
  * - 本文は Premium の取得後と同じ部品（AcquiredPredictionBody）と同じ組み立て（buildPredictionContent）。結果欄は出さない。
- * - 当日（発走前）のレースは出さない。公開ページ（Cookie・会員判定を使わない）→ SSR ＋ CDN 5 分。検索対象にしない。
+ * - 当日（発走前）のレースは出さない。公開ページ（Cookie・会員判定を使わない）→ SSR ＋ CDN キャッシュ（lib/cdnCache.mjs）。検索対象にしない。
  * 正本: docs/PREDICTION_ACQUISITION.md §2-6。
  */
 export const prerender = false;
@@ -31,7 +31,7 @@ try {
   console.error('[free-prediction/sample] build error:', error);
 }
 if (!c) Astro.response.status = 404;
-setPublicCdnCache(Astro);
+setPublicCdnCache(Astro, { query: ['cat'] });
 const suggest = cat === 'jra' ? 'premium-jra' : 'premium-nankan';
 const pricingHref = `/pricing/?suggest=${suggest}#credit-payment`;
 const wd = ['日', '月', '火', '水', '木', '金', '土'];

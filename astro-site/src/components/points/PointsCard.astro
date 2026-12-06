@@ -1,0 +1,298 @@
+---
+/**
+ * PointsCard — マイページのポイント（docs/POINTS_V2.md §6）。
+ * 保有ポイント・朝昼夜とコンプリート・連続日数・キャンペーン・KEIBA OWNER の割引額と割引後の価格・「KEIBA OWNER で使う」・有効期限・履歴。
+ * 表示は /api/points/status（Edge）の値だけを使う（ここで数字を作らない）。
+ */
+import { OWNER_BUYOUT_PRICE_YEN } from '../../lib/points/pointsRules.js';
+---
+<section id="points" class="pts" aria-label="ポイント">
+  <div class="pts-loading" data-pts-state="loading">ポイントを読み込んでいます…</div>
+
+  <!-- 本人確認の前（無料会員）: 受け取りを始める -->
+  <div class="pts-start" data-pts-state="start" hidden>
+    <div class="pts-start-badge">毎日 最大 40pt</div>
+    <h2>ログインするだけで、ポイントが貯まる</h2>
+    <p>朝・昼・夜にサイトを開くと 10pt ずつ。3 回そろえば +10pt、7 日連続で +100pt、30 日連続で +500pt。</p>
+    <p class="pts-start-owner">貯めたポイントは <b>1pt＝1円</b>で KEIBA OWNER のご購入にお使いいただけます。</p>
+    <button type="button" class="pts-btn pts-btn-main" id="pts-start-btn">ポイントの受け取りを始める</button>
+    <p class="pts-start-note" id="pts-start-msg" role="status"></p>
+  </div>
+
+  <!-- 本体 -->
+  <div class="pts-main" data-pts-state="ready" hidden>
+    <div class="pts-hero">
+      <div class="pts-hero-label">保有ポイント</div>
+      <div class="pts-hero-value"><span id="pts-balance">0</span><small>pt</small></div>
+      <div class="pts-hero-yen">KEIBA OWNER が <b id="pts-hero-discount">0</b> 円引きに</div>
+      <div class="pts-mult" id="pts-mult" hidden></div>
+    </div>
+
+    <div class="pts-today">
+      <div class="pts-sec-title">今日のログインポイント</div>
+      <div class="pts-slots" id="pts-slots"></div>
+      <div class="pts-complete" id="pts-complete"></div>
+    </div>
+
+    <div class="pts-streak">
+      <div class="pts-streak-count"><span class="pts-fire" aria-hidden="true">🔥</span><b id="pts-streak">0</b>日連続</div>
+      <div class="pts-streak-bars">
+        <div class="pts-bar"><span>7日で +100pt</span><i><em id="pts-bar7"></em></i><small id="pts-left7"></small></div>
+        <div class="pts-bar"><span>30日で +500pt</span><i><em id="pts-bar30"></em></i><small id="pts-left30"></small></div>
+      </div>
+      <p class="pts-paid" id="pts-paid" hidden>有料会員は毎月 1,000pt</p>
+    </div>
+
+    <div class="pts-camps" id="pts-camps" hidden>
+      <div class="pts-sec-title">開催中のキャンペーン</div>
+      <ul id="pts-camp-list"></ul>
+    </div>
+
+    <div class="pts-owner">
+      <div class="pts-owner-kicker">KEIBA OWNER — 競馬情報ビジネスのオーナーに</div>
+      <div class="pts-owner-price">
+        <div><span>通常価格（買い切り）</span><s>{OWNER_BUYOUT_PRICE_YEN.toLocaleString('ja-JP')}円</s></div>
+        <div><span>ポイント割引</span><b class="pts-minus">−<span id="pts-owner-discount">0</span>円</b></div>
+        <div class="pts-owner-after"><span>あなたの価格</span><b><span id="pts-owner-after">{OWNER_BUYOUT_PRICE_YEN.toLocaleString('ja-JP')}</span>円</b></div>
+      </div>
+      <div class="pts-code" id="pts-code" hidden>
+        <div class="pts-code-label">あなたの割引コード</div>
+        <div class="pts-code-value" id="pts-code-value"></div>
+        <div class="pts-code-exp" id="pts-code-exp"></div>
+        <a class="pts-btn pts-btn-main" id="pts-code-link" href="#">KEIBA OWNER で申し込む</a>
+      </div>
+      <button type="button" class="pts-btn pts-btn-main" id="pts-use-btn">KEIBA OWNER で使う</button>
+      <a class="pts-owner-more" id="pts-owner-more" href="https://keiba.ai-membership-cloud.com/" target="_blank" rel="noopener">KEIBA OWNER を見る ›</a>
+      <p class="pts-start-note" id="pts-use-msg" role="status"></p>
+    </div>
+
+    <div class="pts-expiry">
+      <div class="pts-sec-title">有効期限</div>
+      <p class="pts-soon" id="pts-soon" hidden></p>
+      <ul id="pts-exp-list"></ul>
+      <p class="pts-exp-rule">ポイントは獲得日から 365 日間有効です。期限の近いポイントから使われます。</p>
+    </div>
+
+    <details class="pts-history">
+      <summary>獲得・利用の履歴</summary>
+      <ul id="pts-hist"></ul>
+    </details>
+  </div>
+</section>
+
+<script>
+  type Status = any;
+  const $ = (id: string) => document.getElementById(id) as HTMLElement;
+  const yen = (n: number) => Number(n || 0).toLocaleString('ja-JP');
+  const md = (d: string) => { const [, m, dd] = d.split('-').map(Number); return `${m}月${dd}日`; };
+  const ymd = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return `${y}年${m}月${dd}日`; };
+
+  function show(state: string) {
+    document.querySelectorAll('#points [data-pts-state]').forEach((el) => {
+      (el as HTMLElement).hidden = (el as HTMLElement).dataset.ptsState !== state;
+    });
+  }
+
+  function renderCode(code: any) {
+    if (!code) { $('pts-code').hidden = true; $('pts-use-btn').hidden = false; return; }
+    $('pts-code').hidden = false;
+    $('pts-use-btn').hidden = true;
+    $('pts-code-value').textContent = code.code;
+    const exp = new Date(code.expiresAt);
+    $('pts-code-exp').textContent = `${yen(code.points)}pt 分（${exp.getMonth() + 1}月${exp.getDate()}日まで有効）`;
+    ($('pts-code-link') as HTMLAnchorElement).href = code.url;
+  }
+
+  function render(s: Status) {
+    $('pts-balance').textContent = yen(s.balance + (s.owner.reservedCode ? s.owner.reservedCode.points : 0));
+    const disc = s.owner.reservedCode ? s.owner.reservedCode.points : s.owner.discountYen;
+    $('pts-hero-discount').textContent = yen(disc);
+    $('pts-owner-discount').textContent = yen(disc);
+    $('pts-owner-after').textContent = yen(s.owner.reservedCode ? s.owner.reservedCode.priceAfterYen : s.owner.priceAfterYen);
+    const mult = $('pts-mult');
+    mult.hidden = s.today.multiplier <= 1;
+    mult.textContent = `今日はログインポイント ${s.today.multiplier}倍`;
+
+    $('pts-slots').innerHTML = s.today.slots.map((x: any) => `
+      <div class="pts-slot ${x.done ? 'done' : ''} ${x.key === s.today.currentSlot ? 'now' : ''}">
+        <span class="pts-slot-name">${x.label}</span>
+        <span class="pts-slot-pt">${x.done ? '✓ 獲得' : `+${x.points}pt`}</span>
+        <span class="pts-slot-hours">${x.hours}</span>
+      </div>`).join('');
+    const doneCount = s.today.slots.filter((x: any) => x.done).length;
+    $('pts-complete').className = `pts-complete ${s.today.complete.done ? 'done' : ''}`;
+    $('pts-complete').textContent = s.today.complete.done
+      ? `🎉 コンプリート達成 +${s.today.complete.points}pt`
+      : `コンプリートボーナス +${s.today.complete.points}pt（あと ${3 - doneCount} 回）`;
+
+    $('pts-streak').textContent = String(s.streak.count);
+    const c7 = s.streak.count % 7, c30 = s.streak.count % 30;
+    $('pts-bar7').style.width = `${(c7 / 7) * 100}%`;
+    $('pts-bar30').style.width = `${(c30 / 30) * 100}%`;
+    $('pts-left7').textContent = `あと${s.streak.next7}日`;
+    $('pts-left30').textContent = `あと${s.streak.next30}日`;
+    $('pts-paid').hidden = s.memberType !== 'paid';
+
+    const camps = s.campaigns || [];
+    $('pts-camps').hidden = camps.length === 0;
+    $('pts-camp-list').innerHTML = camps.map((c: any) => {
+      const head = c.kind === 'login_multiplier' ? `ログインポイント ${c.multiplier}倍` : `+${yen(c.points)}pt`;
+      const el = document.createElement('li');
+      el.innerHTML = `<b></b><span class="pts-camp-tag"></span><p></p><small></small>`;
+      (el.children[0] as HTMLElement).textContent = c.name;
+      (el.children[1] as HTMLElement).textContent = head;
+      (el.children[2] as HTMLElement).textContent = c.announcement || '';
+      (el.children[3] as HTMLElement).textContent = `${md(c.endDate)}まで`;
+      return el.outerHTML;
+    }).join('');
+
+    renderCode(s.owner.reservedCode);
+    const use = $('pts-use-btn') as HTMLButtonElement;
+    use.disabled = s.balance <= 0;
+    if (!s.owner.enabled) use.hidden = true; // KEIBA OWNER 側の受け口が開くまでは出さない（env POINTS_OWNER_CODE_ENABLED）
+
+    const soon = $('pts-soon');
+    soon.hidden = !s.expiry.soonPoints;
+    soon.textContent = s.expiry.soonPoints ? `⏳ ${yen(s.expiry.soonPoints)}pt が ${md(s.expiry.soonDate)}から順に失効します` : '';
+    $('pts-exp-list').innerHTML = s.expiry.lots.map((l: any) => `<li><span>${ymd(l.date)}まで</span><b>${yen(l.points)}pt</b></li>`).join('')
+      || (s.owner.reservedCode
+        ? `<li class="pts-empty">${yen(s.owner.reservedCode.points)}pt は割引コード（${new Date(s.owner.reservedCode.expiresAt).getMonth() + 1}月${new Date(s.owner.reservedCode.expiresAt).getDate()}日まで）で取り置き中です</li>`
+        : '<li class="pts-empty">まだポイントはありません</li>');
+
+    $('pts-hist').innerHTML = (s.history || []).map((h: any) => {
+      const d = new Date(h.at);
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="pts-h-date"></span><span class="pts-h-label"></span><b></b>`;
+      (li.children[0] as HTMLElement).textContent = `${d.getMonth() + 1}/${d.getDate()}`;
+      (li.children[1] as HTMLElement).textContent = h.label;
+      (li.children[2] as HTMLElement).textContent = h.points === 0 ? '—' : `${h.points > 0 ? '+' : ''}${yen(h.points)}pt`;
+      if (h.points < 0) li.classList.add('minus');
+      return li.outerHTML;
+    }).join('') || '<li class="pts-empty">まだ履歴はありません</li>';
+    show('ready');
+  }
+
+  async function load() {
+    try {
+      const r = await fetch('/api/points/status', { credentials: 'same-origin', cache: 'no-store' });
+      if (r.status === 401) { show('start'); return; }
+      const s = await r.json();
+      if (s.ok) render(s); else show('start');
+    } catch { show('start'); }
+  }
+
+  function storedEmail() {
+    try { return String(JSON.parse(localStorage.getItem('user-plan') || '{}').email || ''); } catch { return ''; }
+  }
+
+  $('pts-start-btn')?.addEventListener('click', async () => {
+    const btn = $('pts-start-btn') as HTMLButtonElement;
+    const msg = $('pts-start-msg');
+    const email = storedEmail();
+    if (!email) { msg.textContent = 'マイページにログインしてから、もう一度お試しください。'; return; }
+    btn.disabled = true;
+    try {
+      const r = await fetch('/.netlify/functions/points-link-request', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+      });
+      const b = await r.json().catch(() => ({}));
+      msg.textContent = b.message || '送信できませんでした。時間をおいてお試しください。';
+    } catch { msg.textContent = '送信できませんでした。時間をおいてお試しください。'; }
+    setTimeout(() => { btn.disabled = false; }, 30000);
+  });
+
+  $('pts-use-btn')?.addEventListener('click', async () => {
+    const btn = $('pts-use-btn') as HTMLButtonElement;
+    const msg = $('pts-use-msg');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/.netlify/functions/points-owner-code', { method: 'POST', credentials: 'same-origin' });
+      const b = await r.json().catch(() => ({}));
+      if (b.ok) {
+        renderCode({ code: b.code, points: b.points, url: b.url, expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() });
+        await load();
+        return;
+      }
+      msg.textContent = b.error === 'no_points' ? 'お使いいただけるポイントがありません。' : 'コードを発行できませんでした。時間をおいてお試しください。';
+    } catch { msg.textContent = 'コードを発行できませんでした。時間をおいてお試しください。'; }
+    btn.disabled = false;
+  });
+
+  window.addEventListener('ak-points-updated', () => load());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
+</script>
+
+<style>
+  .pts { margin: 0 0 20px; font-family: inherit; color: #0f172a; }
+  .pts [hidden] { display: none !important; }
+  .pts-loading { padding: 18px; text-align: center; color: #64748b; font-size: 14px; }
+  .pts-start, .pts-main > div, .pts-history { background: #fff; border-radius: 18px; padding: 18px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
+  .pts-start { background: linear-gradient(160deg, #fff7ed, #fffbeb); border: 1px solid #fde68a; text-align: center; }
+  .pts-start-badge { display: inline-block; background: #f59e0b; color: #fff; font-weight: 800; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
+  .pts-start h2 { margin: 10px 0 8px; font-size: 20px; line-height: 1.4; }
+  .pts-start p { margin: 6px 0; font-size: 14px; line-height: 1.7; color: #334155; }
+  .pts-start-owner b { color: #c2410c; }
+  .pts-start-note { font-size: 13px; color: #475569; min-height: 1em; }
+  .pts-btn { display: block; width: 100%; border: 0; border-radius: 999px; padding: 15px 18px; font-size: 16px; font-weight: 800; cursor: pointer; text-align: center; text-decoration: none; margin-top: 12px; }
+  .pts-btn-main { color: #fff; background: linear-gradient(135deg, #f59e0b, #ea580c); box-shadow: 0 8px 18px rgba(234, 88, 12, .28); }
+  .pts-btn:disabled { opacity: .55; cursor: default; box-shadow: none; }
+  .pts-hero { background: linear-gradient(140deg, #1e293b, #0f172a) !important; color: #fff; text-align: center; position: relative; overflow: hidden; }
+  .pts-hero::after { content: ''; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(251, 191, 36, .35), transparent 70%); }
+  .pts-hero-label { font-size: 13px; opacity: .8; letter-spacing: .08em; }
+  .pts-hero-value { font-size: 44px; font-weight: 900; line-height: 1.15; color: #fcd34d; font-variant-numeric: tabular-nums; }
+  .pts-hero-value small { font-size: 18px; margin-left: 4px; color: #fde68a; }
+  .pts-hero-yen { font-size: 14px; opacity: .92; }
+  .pts-hero-yen b { color: #fcd34d; font-size: 16px; }
+  .pts-mult { display: inline-block; margin-top: 10px; background: #ef4444; color: #fff; font-weight: 800; font-size: 13px; padding: 4px 12px; border-radius: 999px; }
+  .pts-sec-title { font-weight: 800; font-size: 15px; margin-bottom: 10px; }
+  .pts-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pts-slot { border: 2px dashed #e2e8f0; border-radius: 14px; padding: 10px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+  .pts-slot.now { border-color: #f59e0b; border-style: solid; background: #fffbeb; }
+  .pts-slot.done { border: 2px solid #22c55e; background: #f0fdf4; }
+  .pts-slot-name { font-weight: 800; font-size: 16px; }
+  .pts-slot-pt { font-weight: 700; font-size: 13px; color: #c2410c; }
+  .pts-slot.done .pts-slot-pt { color: #15803d; }
+  .pts-slot-hours { font-size: 11px; color: #64748b; }
+  .pts-complete { margin-top: 10px; padding: 10px; border-radius: 12px; background: #f8fafc; font-size: 14px; font-weight: 700; text-align: center; color: #475569; }
+  .pts-complete.done { background: linear-gradient(135deg, #fef3c7, #fde68a); color: #92400e; }
+  .pts-streak-count { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+  .pts-streak-count b { font-size: 30px; color: #ea580c; margin: 0 4px; }
+  .pts-streak-bars { display: grid; gap: 8px; }
+  .pts-bar { display: grid; grid-template-columns: 100px 1fr 56px; align-items: center; gap: 8px; font-size: 12.5px; }
+  .pts-bar i { display: block; height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+  .pts-bar em { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #ea580c); border-radius: 999px; transition: width .6s; }
+  .pts-bar small { color: #64748b; text-align: right; }
+  .pts-paid { margin: 10px 0 0; font-size: 13px; color: #1d4ed8; font-weight: 700; }
+  .pts-camps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .pts-camps li { border-radius: 14px; padding: 12px; background: linear-gradient(135deg, #fdf2f8, #fff7ed); border: 1px solid #fbcfe8; }
+  .pts-camps li b { font-size: 15px; }
+  .pts-camp-tag { float: right; background: #db2777; color: #fff; font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; }
+  .pts-camps li p { margin: 6px 0 2px; font-size: 13.5px; color: #334155; }
+  .pts-camps li small { color: #64748b; font-size: 12px; }
+  .pts-owner { border: 2px solid #fcd34d; background: linear-gradient(170deg, #fffbeb, #fff) !important; }
+  .pts-owner-kicker { font-weight: 800; font-size: 14px; color: #92400e; margin-bottom: 10px; }
+  .pts-owner-price > div { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 14px; border-bottom: 1px dashed #fde68a; }
+  .pts-owner-price s { color: #64748b; }
+  .pts-minus { color: #dc2626; }
+  .pts-owner-after { border-bottom: 0 !important; }
+  .pts-owner-after b { font-size: 24px; color: #c2410c; }
+  .pts-code { text-align: center; margin-top: 10px; padding: 14px; border-radius: 14px; background: #0f172a; color: #fff; }
+  .pts-code-label { font-size: 12px; opacity: .8; }
+  .pts-code-value { font-size: 24px; font-weight: 900; letter-spacing: .08em; color: #fcd34d; font-family: ui-monospace, Menlo, monospace; user-select: all; }
+  .pts-code-exp { font-size: 12.5px; opacity: .85; }
+  .pts-owner-more { display: block; text-align: center; margin-top: 10px; font-size: 13.5px; color: #b45309; font-weight: 700; text-decoration: none; }
+  .pts-soon { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: #fef2f2; color: #b91c1c; font-size: 13.5px; font-weight: 700; }
+  .pts-expiry ul, .pts-history ul { list-style: none; margin: 0; padding: 0; }
+  .pts-expiry li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+  .pts-exp-rule { margin: 8px 0 0; font-size: 12px; color: #64748b; }
+  .pts-history summary { font-weight: 800; font-size: 15px; cursor: pointer; }
+  .pts-history li { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; }
+  .pts-history li b { color: #15803d; }
+  .pts-history li.minus b { color: #64748b; }
+  .pts-h-date { color: #64748b; }
+  .pts-empty { color: #94a3b8; font-size: 13px; display: block !important; }
+  @media (min-width: 720px) {
+    .pts-main { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .pts-hero, .pts-owner, .pts-history, .pts-camps { grid-column: 1 / -1; }
+  }
+</style>

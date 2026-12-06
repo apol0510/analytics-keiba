@@ -95,6 +95,41 @@ export function computeExpiration(planType, confirmedAt) {
   return null;
 }
 
+/**
+ * 有効期限の起点（更新時の残日数の繰り越し）。
+ *
+ * /pricing・更新案内メールの約束「再度お振込みいただくことで延長できます」に合わせ、
+ * **同じプランを継続中の会員**が期限前に振り込んだ場合は、入金確認日ではなく
+ * 現在の有効期限から延長する（期限 7 日前の更新で 7 日を失わない）。
+ *
+ * 繰り越す条件（すべて満たすときだけ。どれかが欠ければ入金確認日起点＝従来どおり）:
+ *   - 現在の Status が active
+ *   - 現在のプランと申込プランの正規値が同じ（Light→Premium 等の切替は繰り越さない）
+ *   - 現在の有効期限が YYYY-MM-DD で、永久（2099-12-31）ではなく、入金確認日（JST）より後
+ *
+ * @param {object} p
+ * @param {Date} p.confirmedAt 入金確認日時
+ * @param {string|null} [p.requestedPlan]
+ * @param {string|null} [p.currentStatus]
+ * @param {string|null} [p.currentPlan]
+ * @param {string|null} [p.currentExpiration] 現在の 有効期限（'YYYY-MM-DD'）
+ * @returns {{ base: Date, carriedFrom: string|null }}
+ */
+export function renewalBaseDate({ confirmedAt, requestedPlan, currentStatus, currentPlan, currentExpiration }) {
+  const fallback = { base: confirmedAt, carriedFrom: null };
+  if (!isActiveStatus(currentStatus)) return fallback;
+  const requested = normalizePlan(String(requestedPlan || '').trim());
+  if (!requested || requested !== normalizePlan(String(currentPlan || '').trim())) return fallback;
+  const exp = String(currentExpiration || '').trim().slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(exp);
+  if (!m || exp === LIFETIME_EXPIRATION) return fallback;
+  if (exp <= jstDateString(confirmedAt)) return fallback;
+  // 有効期限日の JST 00:00（toJstParts で読み戻すと同じ暦日になる）
+  const base = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - 9 * 60 * 60 * 1000);
+  if (Number.isNaN(base.getTime()) || jstDateString(base) !== exp) return fallback;
+  return { base, carriedFrom: exp };
+}
+
 /** Airtable の Status が「有料稼働中」か。 */
 export function isActiveStatus(status) {
   return String(status || '').trim().toLowerCase() === 'active';
@@ -190,9 +225,11 @@ export function buildApplicationFields({
  * @param {string|null} input.requestedPlan
  * @param {string|null} input.requestedPlanType
  * @param {Date} input.confirmedAt 入金確認日時（有効期限の基準）
- * @returns {{fields: Record<string, unknown>, expiration: string}|null}
+ * @param {{status?: string|null, plan?: string|null, expiration?: string|null}|null} [input.current]
+ *   承認前のレコードの Status / プラン / 有効期限。同じプランの継続なら残日数を繰り越す
+ * @returns {{fields: Record<string, unknown>, expiration: string, carriedFrom?: string|null}|null}
  */
-export function buildConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt }) {
+export function buildConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, current = null }) {
   const plan = String(requestedPlan || '').trim();
   if (!plan) return null; // plan は必須（fail closed）
 
@@ -227,11 +264,21 @@ export function buildConfirmationFields({ requestedPlan, requestedPlanType, conf
   if (!planType) return null;  // 通常購入は PlanType 必須
   if (!canonical) return null; // 不明プランは fail closed（旧: verbatim 書込のリスクを排除）
 
-  const expiration = computeExpiration(planType, confirmedAt);
+  // 同じプランの継続なら現在の有効期限から延長する（残日数の繰り越し・renewalBaseDate）。
+  // PaidAt は実際の入金確認日時のまま。
+  const { base: expirationBase, carriedFrom } = renewalBaseDate({
+    confirmedAt,
+    requestedPlan: plan,
+    currentStatus: current?.status,
+    currentPlan: current?.plan,
+    currentExpiration: current?.expiration,
+  });
+  const expiration = computeExpiration(planType, expirationBase);
   if (!expiration) return null; // PlanType が判定不能 → 昇格しない
 
   return {
     expiration,
+    carriedFrom,
     fields: {
       'プラン': plan,
       'PlanType': planType,

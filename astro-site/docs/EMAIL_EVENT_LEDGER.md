@@ -248,6 +248,28 @@ Phase 0 の `sendgridSignature.js` をそのまま使う（再実装しない）
 
 台帳への書き込みは**検証成功後にのみ**発生する。
 
+## 4-2. Edge 前段（2026-12-02 / Functions の起動回数を減らす）
+
+Event Webhook の POST は 1 日 約 1,300 回で、99% は open / delivered だけのバッチ（大半は AK の顧客以外の宛先）。
+これらに対して Function がするのは台帳（Blob）への追記と Redis の集計だけなので、
+`netlify/edge-functions/sendgrid-webhook-edge.ts` が **同じ URL（`/.netlify/functions/sendgrid-webhook`）の前**で処理する。
+Netlify Functions（サイト単位で月 125,000 回）ではなく Edge Functions（別枠）で数えられる。
+
+- 判定と書き込みの単一源は `src/lib/webhooks/sendgridEdgeLedger.js`。署名検証は WebCrypto 版
+  `sendgridSignatureWebCrypto.js`（Node 版と同じ規則・同じベクタで一致を test で固定）
+- Edge が処理するのは次を**すべて**満たすバッチだけ。1 つでも外れれば raw body・ヘッダを変えずに Function へ渡す:
+  - 全イベントが `open` / `delivered`、アドレスがある、台帳が取り込める（reject 0）
+  - `purpose`（決済メール）・`delivery_key` / `campaign_delivery_id` / `customer_record_id`（配信台帳との突合）を持たない
+  - 宛先に prospect（`ak:prospect:p:<sha256>`）が 1 人もいない（MGET で確認・引けなければ渡す）
+  - `EMAIL_EVENT_LEDGER_ENABLED=true` かつ `MARKETING_EVENT_SINK=blob`、Upstash が設定済み
+- blob のキー・本文、Redis への書き込み（`ak:mkt:events:*` のカウンタ・`ak:mkt:eng:v1:*`・`ak:mkt:events:sink`）は
+  Function と同じ。`sendgridEdgeLedger.equivalence.test.mjs` が実物の Function と突き合わせる
+  （Function が open / delivered に別の副作用を足したら落ちる）
+- Edge で処理した回数は `ak:mkt:events:sink` の `edge_ledger` に数える。応答ヘッダ `x-ak-sg-edge` は `ledger` / `forward` / `reject`（Edge が動いた目印・理由は Edge のログにだけ出す）
+- **Blob に書けたときだけ 200**。書けなければ（Blob を最初に書くので Redis は未記入）そのまま Function へ渡す
+- 署名が無い・違うものは Edge で 403。検証鍵が Edge から読めないときだけは Function へ渡す（Function が fail closed で判定）
+- rollback: `netlify.toml` の `sendgrid-webhook-edge` の宣言を消して deploy すれば、全件が従来どおり Function へ戻る
+
 ## 5. 有効化の段取り（すべてユーザー操作・未実施）
 
 | Phase | 内容 | リスク |

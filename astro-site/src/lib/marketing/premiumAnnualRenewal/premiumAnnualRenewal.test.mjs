@@ -292,3 +292,56 @@ test('cron: 専用の env・時刻（Light 10:00・月払い 10:05 とずらす�
   assert.match(monthly, /schedule: '5 1 \* \* \*'/);
   assert.match(monthly, /runPremiumRenewal\(/);
 });
+
+test('集計（年払い）: 期限内更新・失効後の復帰・失効・結論前を分け、月払い・買い切り等への切替を内訳に出す。月払いの送信行は数えない', async () => {
+  const { summarizePremiumAnnualRenewalOutcomes } = await import('./premiumAnnualRenewalReport.js');
+  const sent = (rid, cycle, type = PREMIUM_ANNUAL_RENEWAL_CAMPAIGN_TYPE) => ({ fields: { CampaignType: type, Status: 'sent', CustomerRecordId: rid, SentAt: '2026-09-01T01:00:00Z', Metadata: JSON.stringify({ cycle, stage: 'pre' }) } });
+  const deliveries = [
+    sent('recR', '2026-09-10'), sent('recR', '2026-09-10'),   // 1 周期として数える
+    sent('recT', '2026-09-10'),
+    sent('recS', '2026-09-10'),
+    sent('recL', '2026-08-20'),
+    sent('recO', '2026-09-25'),
+    sent('recM', '2026-09-10', PREMIUM_RENEWAL_CAMPAIGN_TYPE), // 月払いの送信行は対象外
+    { fields: { CampaignType: PREMIUM_ANNUAL_RENEWAL_CAMPAIGN_TYPE, Status: 'skipped', CustomerRecordId: 'recK', Metadata: JSON.stringify({ cycle: '2026-09-10' }) } },
+  ];
+  const customersById = new Map([
+    ['recR', { 'プラン': 'Premium', PlanType: 'Annual', '有効期限': '2027-09-10', PaidAt: '2026-09-08T02:00:00Z' }],   // 期限内に更新
+    ['recT', { 'プラン': 'Premium', PlanType: 'Annual', '有効期限': '2027-09-20', PaidAt: '2026-09-20T02:00:00Z' }],   // 失効後に復帰
+    ['recS', { 'プラン': 'Premium', PlanType: 'Lifetime', '有効期限': '2099-12-31', PaidAt: '2026-09-05T02:00:00Z' }], // 買い切りへ切替
+    ['recL', { 'プラン': 'Premium', PlanType: 'Annual', '有効期限': '2026-08-20' }],                                    // 失効
+    ['recO', { 'プラン': 'Premium', PlanType: 'Annual', '有効期限': '2026-09-25' }],                                    // 結論前
+    ['recM', { 'プラン': 'Premium', PlanType: 'Monthly', '有効期限': '2026-10-10', PaidAt: '2026-09-09T02:00:00Z' }],
+  ]);
+  const s = summarizePremiumAnnualRenewalOutcomes({ deliveries, customersById, nowMs: NOW });
+  assert.equal(s.cycles, 5);
+  assert.equal(s.renewed, 2);
+  assert.equal(s.returned, 1);
+  assert.equal(s.switchedPlanType, 1);
+  assert.equal(s.lapsed, 1);
+  assert.equal(s.open, 1);
+  assert.equal(s.decided, 4);
+  assert.equal(s.renewalRatePct, 50);
+  assert.equal(s.returnRatePct, 25);
+});
+
+test('集計（年払い）: 読み取りは年払いの送信行だけ・メール / 氏名を読まない。管理 API と定期確認につながっている', async () => {
+  const { loadPremiumAnnualRenewalReportData } = await import('./premiumAnnualRenewalReport.js');
+  const urls = [];
+  const fetchImpl = async (u) => { urls.push(String(u)); return { ok: true, json: async () => ({ records: [] }) }; };
+  const data = await loadPremiumAnnualRenewalReportData({ token: 't', fetchImpl });
+  assert.equal(data.deliveries.length, 0);
+  const q = decodeURIComponent(urls[0]);
+  assert.match(q, new RegExp(`\\{CampaignType\\}='${PREMIUM_ANNUAL_RENEWAL_CAMPAIGN_TYPE}'`));
+  assert.equal(/Email|氏名/.test(q), false);
+  const admin = readFileSync(`${ROOT}netlify/functions/admin-premium-renewal.js`, 'utf8');
+  assert.match(admin, /req\.action === 'annualReport'/);
+  assert.match(admin, /summarizePremiumAnnualRenewalOutcomes/);
+  const { KNOWN_KINDS } = await import('../../ops/scheduledChecks.js');
+  assert.ok(KNOWN_KINDS.includes('airtable-premium-annual-renewal-outcomes'));
+  const { runPremiumAnnualRenewalOutcomesCheck } = await import('../../ops/premiumRenewalOutcomesCheck.js');
+  await assert.rejects(
+    runPremiumAnnualRenewalOutcomesCheck({ check: { compare: {} }, token: 't', fetchImpl, nowIso: '2027-07-01T01:00:00Z' }),
+    (e) => e.code === 'no_reminder_sent_yet',
+  );
+});

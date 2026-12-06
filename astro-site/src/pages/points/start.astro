@@ -1,0 +1,58 @@
+---
+/**
+ * /points/start/ — メールのリンクから開く画面。本人が「受け取りを始める」を押したときだけ ak_pts を発行する
+ * （リンク検査の先読みで使えなくならないよう、開いただけでは何もしない）。docs/POINTS_V2.md §3
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="ログインポイントの受け取りを始める" noindex={true}>
+  <main class="pst">
+    <div class="pst-card">
+      <div class="pst-coin" aria-hidden="true">P</div>
+      <h1>ログインポイントの受け取りを始める</h1>
+      <p>ボタンを押すと、この端末で朝・昼・夜のログインポイントが毎日貯まるようになります。</p>
+      <button type="button" id="pst-btn" class="pst-btn">受け取りを始める</button>
+      <p id="pst-msg" class="pst-msg" role="status"></p>
+      <a id="pst-go" class="pst-go" href="/dashboard/#points" hidden>マイページでポイントを見る</a>
+    </div>
+  </main>
+  <script>
+    const btn = document.getElementById('pst-btn') as HTMLButtonElement;
+    const msg = document.getElementById('pst-msg') as HTMLElement;
+    const go = document.getElementById('pst-go') as HTMLElement;
+    const t = new URLSearchParams(location.search).get('t') || '';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const r = await fetch('/.netlify/functions/points-link-verify', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t }),
+        });
+        if (r.ok) {
+          localStorage.removeItem('ak_pts_nolink');
+          localStorage.removeItem('ak_pts_slot');
+          msg.textContent = '受け取りを始めました。今の時間帯のポイントをお受け取りください。';
+          btn.hidden = true;
+          go.hidden = false;
+          return;
+        }
+        msg.textContent = r.status === 410
+          ? 'このリンクは使用済みか、有効期限が切れています。マイページからもう一度お送りください。'
+          : 'うまくいきませんでした。マイページからもう一度お試しください。';
+        go.hidden = false;
+      } catch {
+        msg.textContent = 'うまくいきませんでした。時間をおいてお試しください。';
+        btn.disabled = false;
+      }
+    });
+  </script>
+  <style>
+    .pst { min-height: 60vh; display: grid; place-items: center; padding: 32px 16px; }
+    .pst-card { width: min(100%, 440px); background: #fff; border-radius: 20px; padding: 28px 22px; text-align: center; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
+    .pst-coin { width: 60px; height: 60px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: #b45309; background: radial-gradient(circle at 35% 30%, #fff7d6, #fcd34d 60%, #f59e0b); }
+    .pst h1 { font-size: 20px; margin: 0 0 10px; color: #0f172a; }
+    .pst p { font-size: 14.5px; line-height: 1.7; color: #334155; }
+    .pst-btn, .pst-go { display: block; width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 15px; font-size: 16px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #f59e0b, #ea580c); cursor: pointer; text-decoration: none; }
+    .pst-btn:disabled { opacity: .6; }
+    .pst-msg { min-height: 1.2em; }
+  </style>
+</BaseLayout>

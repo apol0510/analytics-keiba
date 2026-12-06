@@ -152,6 +152,71 @@ export const LIVE_URL = '/api/free-board/live.json';
 export const LIVE_POLL_MS = 60 * 1000;
 
 /**
+ * 最初の発走のこれだけ前からポーリングする（2026-12-02）。サーバーが公式のレース一覧を読み始めるのも
+ * 発走 90 分前から（lib/freeBoardLive.js の LIST_AHEAD_MS）なので、それより前に読んでも内容は変わらない。
+ */
+export const LIVE_POLL_LEAD_MS = 90 * 60 * 1000;
+
+/**
+ * いまポーリングする意味があるか。どれかのレースが発走 LIVE_POLL_LEAD_MS 前を過ぎていて、
+ * かつ全レースの ✅/✗ がまだ揃っていない（archive で確定済みの日は読まない）。
+ */
+export function livePollDue(races, nowMs) {
+  const list = races || [];
+  if (list.length && list.every((r) => r?.hit === true || r?.hit === false)) return false;
+  return list.some((r) => {
+    const t = Date.parse(r?.startAt || '');
+    return Number.isFinite(t) && t - LIVE_POLL_LEAD_MS <= nowMs;
+  });
+}
+
+/** 当日の LIVE が確定した応答か（以後 ✅/✗ も発走時刻も変わらないので、ポーリングを止めてよい）。date が違う応答では止めない */
+export function liveIsFinal(live, date) {
+  return Boolean(live) && live.date === date && live.final === true;
+}
+
+/**
+ * 無料 LIVE のポーリング（ブラウザ専用・NextRaceStrip / FreeLiveRaceBoard 共通）。
+ * - タブが隠れている間は読まない
+ * - 最初の発走の LIVE_POLL_LEAD_MS 前までは読まない
+ * - 当日が確定（final）したら止める
+ * onLive(live) は読めた応答ごとに呼ぶ。依存（fetch・時刻・タイマー・可視判定）は差し替え可能（test 用）。
+ */
+export function startLivePoll({
+  races,
+  date,
+  onLive,
+  fetchImpl = (url) => globalThis.fetch(url),
+  now = () => Date.now(),
+  isHidden = () => Boolean(globalThis.document?.hidden),
+  setIntervalImpl = (fn, ms) => globalThis.setInterval(fn, ms),
+  clearIntervalImpl = (id) => globalThis.clearInterval(id),
+}) {
+  let timer = null;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    if (timer !== null) clearIntervalImpl(timer);
+  };
+  const poll = async () => {
+    if (stopped || isHidden() || !livePollDue(races, now())) return;
+    let live;
+    try {
+      const res = await fetchImpl(LIVE_URL);
+      if (!res.ok) return;
+      live = await res.json();
+    } catch {
+      return; // 読めなくても表示はそのまま動かす
+    }
+    if (liveIsFinal(live, date)) stop();
+    onLive(live);
+  };
+  timer = setIntervalImpl(poll, LIVE_POLL_MS);
+  poll();
+  return { poll, stop };
+}
+
+/**
  * /api/free-board/live.json の値を races へ反映する（ブラウザ専用の入口・races を書き換える）。
  * 🛑 archive から入った hit は上書きしない（確定値が勝つ）。date が違う応答は使わない。
  */

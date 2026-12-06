@@ -4,6 +4,7 @@ import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 import '../styles/global.css';
 import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 import StaleFreeSessionCheck from '../components/StaleFreeSessionCheck.astro';
+import PointsVisitBeacon from '../components/points/PointsVisitBeacon.astro';
 import { buildFullTitle } from '../lib/seo/pageTitle.mjs';
 
 export const prerender = true;
@@ -21,7 +22,7 @@ export interface Props {
 const SITE_BRAND = 'KEIBA Analytics';
 const SITE_BRAND_JA = '競馬アナリティクス';
 const SITE_TAGLINE = '中央競馬・地方競馬をAIで分析';
-const DEFAULT_DESCRIPTION = `${SITE_BRAND_JA}（${SITE_BRAND}）— ${SITE_TAGLINE}。XGBoost・LSTMによる予想は的中率70%（全レース実測）。`;
+const DEFAULT_DESCRIPTION = `${SITE_BRAND_JA}（${SITE_BRAND}）— ${SITE_TAGLINE}。独自のAI総合指数による予想は的中率70%（全レース実測）。`;
 
 const { title, description = DEFAULT_DESCRIPTION, image, type = 'website', canonical, noindex = false, heroPreload } = Astro.props;
 const canonicalURL = new URL(canonical ?? Astro.url.pathname, Astro.site);
@@ -892,6 +893,7 @@ const fullTitle = buildFullTitle(title);
 </head>
 <body>
     <StaleFreeSessionCheck />
+    <PointsVisitBeacon />
     <!-- Header -->
     <header class="header">
         <div class="container">
@@ -1075,6 +1077,11 @@ const fullTitle = buildFullTitle(title);
                             ここだけ「AI予想プレビュー」という旧名称が残っていた。
                             並び順も nav と揃える（無料 → 有料）。 */}
                         <li><a href="/free/">無料予想</a></li>
+                        {/* 2026-12-05: 南関 4 場の「今日の予想」入口（lib/seo/venueHubs.mjs）。全ページから辿れるようにする */}
+                        <li><a href="/free/nankan/ooi/">大井競馬予想</a></li>
+                        <li><a href="/free/nankan/kawasaki/">川崎競馬予想</a></li>
+                        <li><a href="/free/nankan/funabashi/">船橋競馬予想</a></li>
+                        <li><a href="/free/nankan/urawa/">浦和競馬予想</a></li>
                         <li><a href="/free-prediction/nankan/">有料版プレビュー</a></li>
                         <li><a href="/pricing/">料金プラン</a></li>
                         <li><a href="/archive/">実績アーカイブ</a></li>
@@ -1095,6 +1102,8 @@ const fullTitle = buildFullTitle(title);
                         <li><a href="/dashboard/">マイページ</a></li>
                         {/* 2026-11-23: 姉妹サイト（HIBI）への送客。KI #192 と同じ形の UTM 付き外部リンク。 */}
                         <li><a href="https://apolon.keibanahibi.com/yosou?utm_source=analytics-keiba&amp;utm_medium=referral&amp;utm_campaign=footer" target="_blank" rel="noopener noreferrer" data-hibi-link="footer">上部 圭の競馬な日々（南関・中央 全レースの本命◎を無料公開）</a></li>
+                        {/* 2026-11-30: 姉妹事業 KEIBA OWNER の紹介サイト（MK・YS-018）。 */}
+                        <li><a href="https://start.keiba.ai-membership-cloud.com/?utm_source=analytics-keiba&amp;utm_medium=site&amp;utm_campaign=keiba-owner&amp;utm_content=footer" target="_blank" rel="noopener" data-owner-link="footer">競馬好きが自分の予想サイトを持つ — 競馬ビジネスのはじめ方（KEIBA OWNER）</a></li>
                     </ul>
                 </div>
             </div>

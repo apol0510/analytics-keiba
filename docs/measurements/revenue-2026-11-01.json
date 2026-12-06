@@ -1,0 +1,91 @@
+{
+  "schema": "kao.revenue-month/v1",
+  "repo": "analytics-keiba",
+  "month": "2026-11",
+  "currency": "JPY",
+  "generatedAt": "2026-12-01T21:50:37.749Z",
+  "target_jpy": 1000000,
+  "gross_jpy": 14920,
+  "refunds_jpy": 0,
+  "net_jpy": 14920,
+  "by_channel": {
+    "bank_transfer": {
+      "gross_jpy": 0,
+      "refunds_jpy": 0,
+      "net_jpy": 0,
+      "payments": 0
+    },
+    "stripe": {
+      "gross_jpy": 0,
+      "refunds_jpy": 0,
+      "net_jpy": 0,
+      "payments": 0
+    },
+    "paypal": {
+      "gross_jpy": 7960,
+      "refunds_jpy": 0,
+      "net_jpy": 7960,
+      "payments": 2
+    },
+    "paddle": {
+      "gross_jpy": 6960,
+      "refunds_jpy": 0,
+      "net_jpy": 6960,
+      "payments": 2
+    }
+  },
+  "achieved": false,
+  "sustained_months": 0,
+  "data_quality": [
+    "銀行振込: 返金は記録が無く差し引いていない"
+  ],
+  "next_tasks": [],
+  "subscriptions": {
+    "definition": "docs/decisions.md 2026-11-24",
+    "new_subscriptions": 3,
+    "new_reactivations": 1,
+    "renewals_due": 4,
+    "renewed": 1,
+    "churned": 3,
+    "renewal_pending": 0,
+    "retention_rate": 0.25,
+    "churn_rate": 0.75,
+    "active_at_start": 4,
+    "churn_rate_of_start_active": 0.75,
+    "active_at_end": 4,
+    "mrr_jpy": 15920,
+    "by_provider": {
+      "paddle": {
+        "measured": true,
+        "new_subscriptions": 2,
+        "renewals_due": 0,
+        "renewed": 0,
+        "churned": 0,
+        "active_at_end": 2,
+        "mrr_jpy": 7960
+      },
+      "paypal": {
+        "measured": true,
+        "new_subscriptions": 1,
+        "renewals_due": 1,
+        "renewed": 1,
+        "churned": 0,
+        "active_at_end": 2,
+        "mrr_jpy": 7960
+      },
+      "stripe": {
+        "measured": true,
+        "new_subscriptions": 0,
+        "renewals_due": 3,
+        "renewed": 0,
+        "churned": 3,
+        "active_at_end": 0,
+        "mrr_jpy": 0
+      }
+    },
+    "data_quality": [
+      "再開は同じ会員 ID の過去の購読（決済会社をまたいで）で判定 — 会員 ID の無い購読は新規に数える",
+      "PayPal: 入金 3 件（T0002/RP=3）・購読 ID 2 件・AK の Plan 2 件・支払い済み 2 件"
+    ]
+  }
+}
