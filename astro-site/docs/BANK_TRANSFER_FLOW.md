@@ -12,7 +12,7 @@
 |---|---|
 | **申込フォーム送信** | `bank-transfer-application.js` が `氏名` / `PaymentMethod` / `RequestedPlan` / `RequestedPlanType` / `RequestedAmount` / `PaymentConfirmed=false` のみ書く |
 | **入金確認（MK）** | Airtable で `PaymentConfirmed` にチェック |
-| **昇格（自動）** | Automation → `confirm-bank-payment.js` が `プラン` / `PlanType` / `Status='active'` / `有効期限`（**入金確認日 JST + 1年**）/ `PaidAt` / `PaymentEmailSent=true` を 1 回の PATCH で確定し、確認メールを送信 |
+| **昇格（自動）** | Automation → `confirm-bank-payment.js` が `プラン` / `PlanType` / `Status='active'` / `有効期限`（**入金確認日 JST + 1年**。同じプランを継続中の active 会員が期限前に振り込んだ場合は**現在の有効期限 + 1年**＝残日数を繰り越す・`renewalBaseDate`）/ `PaidAt` / `PaymentEmailSent=true` を 1 回の PATCH で確定し、確認メールを送信 |
 
 - **申込時に有料権限を付与しない**。`プラン` / `PlanType` / `有効期限` / `Status='active'` は書かない
 - **既存 active Light 会員はフォーム送信だけでは昇格しない**（Light active のまま維持）

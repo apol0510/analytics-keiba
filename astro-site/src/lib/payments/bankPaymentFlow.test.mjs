@@ -9,6 +9,7 @@ import {
   computeExpiration,
   isActiveStatus,
   LIFETIME_EXPIRATION,
+  renewalBaseDate,
 } from './bankPaymentFlow.js';
 
 const PREMIUM_ANNUAL = { planName: 'Premium', planType: 'Annual', amount: 44820 };
@@ -279,4 +280,96 @@ test('銀行振込の Light / Premium 承認は VenueAccess を空（=両会場�
   // 三連複（追加の買い切り権）は会場を触らない
   const s = buildConfirmationFields({ requestedPlan: 'Premium Sanrenpuku', requestedPlanType: 'Lifetime', confirmedAt: at });
   assert.equal('VenueAccess' in s.fields, false);
+});
+
+// ─── 更新時の残日数の繰り越し（/pricing「再度お振込みいただくことで延長できます」）───
+
+const CONFIRMED_JST_1205 = new Date('2026-12-05T03:00:00Z'); // JST 12:00
+
+test('年払いの期限前更新: 現在の有効期限から 1 年延長する（残日数を失わない）', () => {
+  const r = buildConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt: CONFIRMED_JST_1205,
+    current: { status: 'active', plan: 'Premium', expiration: '2026-12-12' },
+  });
+  assert.equal(r.fields['有効期限'], '2027-12-12');
+  assert.equal(r.expiration, '2027-12-12');
+  assert.equal(r.carriedFrom, '2026-12-12');
+  // PaidAt は実際の入金確認日時のまま
+  assert.equal(r.fields['PaidAt'], CONFIRMED_JST_1205.toISOString());
+});
+
+test('繰り越し: プランの表記揺れ（大小・別名）でも同じプランなら繰り越す', () => {
+  const r = buildConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt: CONFIRMED_JST_1205,
+    current: { status: ' Active ', plan: 'premium', expiration: '2027-01-31' },
+  });
+  assert.equal(r.fields['有効期限'], '2028-01-31');
+});
+
+test('繰り越さない: 期限切れ・当日期限・非 active・別プラン・永久・不正な日付は入金確認日起点（従来どおり）', () => {
+  const cases = [
+    { status: 'active', plan: 'Premium', expiration: '2026-12-01' }, // 期限切れ
+    { status: 'active', plan: 'Premium', expiration: '2026-12-05' }, // 当日（JST）
+    { status: 'pending', plan: 'Premium', expiration: '2026-12-20' }, // 非 active
+    { status: 'expired', plan: 'Premium', expiration: '2026-12-20' },
+    { status: 'active', plan: 'Light', expiration: '2026-12-20' }, // Light → Premium の切替
+    { status: 'active', plan: 'Premium', expiration: LIFETIME_EXPIRATION },
+    { status: 'active', plan: 'Premium', expiration: '2026-02-30' }, // 実在しない日付
+    { status: 'active', plan: 'Premium', expiration: 'not-a-date' },
+    { status: 'active', plan: 'Premium', expiration: null },
+    null,
+  ];
+  for (const current of cases) {
+    const r = buildConfirmationFields({
+      requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt: CONFIRMED_JST_1205, current,
+    });
+    assert.equal(r.fields['有効期限'], '2027-12-05', JSON.stringify(current));
+    assert.equal(r.carriedFrom, null, JSON.stringify(current));
+  }
+});
+
+test('繰り越し: 月払いの同プラン更新も現在の期限から 1 ヶ月（月末は丸める）', () => {
+  const r = buildConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Monthly', confirmedAt: CONFIRMED_JST_1205,
+    current: { status: 'active', plan: 'Premium', expiration: '2027-01-31' },
+  });
+  assert.equal(r.fields['有効期限'], '2027-02-28');
+});
+
+test('繰り越し: Lifetime の申込は常に永久（繰り越しの影響を受けない）', () => {
+  const r = buildConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Lifetime', confirmedAt: CONFIRMED_JST_1205,
+    current: { status: 'active', plan: 'Premium', expiration: '2027-03-01' },
+  });
+  assert.equal(r.fields['有効期限'], LIFETIME_EXPIRATION);
+});
+
+test('繰り越し: 入金確認が JST 早朝（UTC 前日）でも JST の暦日で比較する', () => {
+  // JST 12-05 00:30 = UTC 12-04 15:30。期限 12-05 は「当日」なので繰り越さない
+  const early = new Date('2026-12-04T15:30:00Z');
+  const same = renewalBaseDate({
+    confirmedAt: early, requestedPlan: 'Premium',
+    currentStatus: 'active', currentPlan: 'Premium', currentExpiration: '2026-12-05',
+  });
+  assert.equal(same.carriedFrom, null);
+  // 期限 12-06 は翌日なので繰り越し、起点の暦日は 12-06（JST）
+  const next = renewalBaseDate({
+    confirmedAt: early, requestedPlan: 'Premium',
+    currentStatus: 'active', currentPlan: 'Premium', currentExpiration: '2026-12-06',
+  });
+  assert.equal(next.carriedFrom, '2026-12-06');
+  assert.equal(addOneYearJst(next.base), '2027-12-06');
+});
+
+test('繰り越し: 二重実行しても再延長しない（承認で Requested* を空にする既存の冪等性を保つ）', () => {
+  const first = buildConfirmationFields({
+    requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt: CONFIRMED_JST_1205,
+    current: { status: 'active', plan: 'Premium', expiration: '2026-12-12' },
+  });
+  const second = buildConfirmationFields({
+    requestedPlan: first.fields['RequestedPlan'], requestedPlanType: first.fields['RequestedPlanType'],
+    confirmedAt: CONFIRMED_JST_1205,
+    current: { status: 'active', plan: 'Premium', expiration: first.fields['有効期限'] },
+  });
+  assert.equal(second, null);
 });

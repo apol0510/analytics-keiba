@@ -19,6 +19,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PremiumCampaignCard from '../../components/PremiumCampaignCard.astro';
 import NextRaceStrip from '../../components/NextRaceStrip.astro';
 import { buildViewpoints } from '../../lib/freeViewpoints/loadRaceViewpoints.js';
+import { VENUE_HUBS } from '../../lib/seo/venueHubs.mjs';
 
 export const prerender = false;
 
@@ -78,8 +79,8 @@ setPublicCdnCache(Astro);
 ---
 
 <BaseLayout
-  title="無料予想 | 中央競馬・南関競馬"
-  description="出走馬の近走から、レースごとの条件の替わり方と近走の比べやすさを毎日無料で公開しています。中央競馬・南関競馬から選べます。買い目や評価数値は含みません。"
+  title="中央・南関競馬の今日の無料予想｜全レースのAI印と的中実績"
+  description="中央競馬と地方・南関東競馬（大井・船橋・川崎・浦和）の今日の全レースを、AIの印つきで無料公開。登録なしで全レース見られます。的中レースと配当も毎日更新。"
 >
   <section class="rvi">
     <h1 class="rvi-title">無料予想</h1>
@@ -112,6 +113,12 @@ setPublicCdnCache(Astro);
       ))}
     </div>
 
+    {/* 南関の競馬場別の入口（2026-12-05 MK「訪問者を増やして」・lib/seo/venueHubs.mjs） */}
+    <nav class="rvi-hubs" aria-label="南関の競馬場別の無料予想">
+      <span class="rvi-hubs-label">南関の競馬場別</span>
+      {VENUE_HUBS.map((h) => <a href={h.path}>{h.name}競馬予想</a>)}
+    </nav>
+
     <p class="rvi-note">
       ※ 中央競馬は平日の開催が無いため、南関競馬と表示日がズレることがあります。
     </p>
@@ -139,6 +146,9 @@ setPublicCdnCache(Astro);
   .rvi-lead strong { color: #f8fafc; }
 
   .rvi-next { margin: 0 0 16px; }
+  .rvi-hubs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 16px 0 0; }
+  .rvi-hubs-label { color: #94a3b8; font-size: .82rem; font-weight: 700; }
+  .rvi-hubs a { color: #bae6fd; font-weight: 700; text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(56,189,248,.3); background: rgba(56,189,248,.07); }
   .rvi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
   .rvi-card {
     display: flex; flex-direction: column; gap: 8px;

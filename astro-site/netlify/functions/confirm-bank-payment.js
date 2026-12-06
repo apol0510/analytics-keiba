@@ -112,19 +112,19 @@ function confirmationEmailHtml({ fullName, plan, planType, expiration }) {
   const periodLabel = planType === 'Lifetime' ? '永久アクセス' : `${expiration} まで`;
   return `<!DOCTYPE html>
 <html lang="ja"><body style="margin:0;padding:24px;background:#0f172a;font-family:sans-serif;color:#e2e8f0;">
-  <div style="max-width:560px;margin:0 auto;background:#1e293b;border-radius:12px;padding:28px;">
+  <div style="max-width:560px;margin:0 auto;background:#1e293b;border-radius:12px;padding:28px;color:#e2e8f0;">
     <h1 style="margin:0 0 16px;font-size:20px;color:#f1f5f9;">ご入金を確認いたしました</h1>
-    <p style="line-height:1.7;">${fullName} 様</p>
-    <p style="line-height:1.7;">
+    <p style="line-height:1.7;color:#e2e8f0;">${fullName} 様</p>
+    <p style="line-height:1.7;color:#e2e8f0;">
       お振込みの確認が取れましたので、下記のプランでのご利用を開始いただけます。<br>
       いつもご利用いただきありがとうございます。
     </p>
     <table style="width:100%;margin:20px 0;border-collapse:collapse;">
-      <tr><td style="padding:8px 0;color:#94a3b8;">プラン</td><td style="padding:8px 0;font-weight:700;">${plan}</td></tr>
-      <tr><td style="padding:8px 0;color:#94a3b8;">お支払い区分</td><td style="padding:8px 0;">${planType}</td></tr>
-      <tr><td style="padding:8px 0;color:#94a3b8;">ご利用期間</td><td style="padding:8px 0;font-weight:700;">${periodLabel}</td></tr>
+      <tr><td style="padding:8px 0;color:#94a3b8;">プラン</td><td style="padding:8px 0;font-weight:700;color:#e2e8f0;">${plan}</td></tr>
+      <tr><td style="padding:8px 0;color:#94a3b8;">お支払い区分</td><td style="padding:8px 0;color:#e2e8f0;">${planType}</td></tr>
+      <tr><td style="padding:8px 0;color:#94a3b8;">ご利用期間</td><td style="padding:8px 0;font-weight:700;color:#e2e8f0;">${periodLabel}</td></tr>
     </table>
-    <p style="line-height:1.7;">
+    <p style="line-height:1.7;color:#e2e8f0;">
       <a href="https://analytics.keiba.link/dashboard/" style="color:#60a5fa;">マイページはこちら</a>
     </p>
     <p style="line-height:1.7;font-size:13px;color:#94a3b8;margin-top:24px;">
@@ -214,11 +214,21 @@ exports.handler = async (event) => {
           requestedPlanType: fields['RequestedPlanType'],
           confirmedAt,
           recordId,
+          current: {
+            status: fields['Status'],
+            plan: fields['プラン'],
+            expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
+          },
         })
       : buildConfirmationFields({
           requestedPlan: fields['RequestedPlan'],
           requestedPlanType: fields['RequestedPlanType'],
-          confirmedAt
+          confirmedAt,
+          current: {
+            status: fields['Status'],
+            plan: fields['プラン'],
+            expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
+          },
         });
 
     if (!confirmation) {

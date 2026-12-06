@@ -1,3 +1,14 @@
+# 🔎 検索からの訪問者を増やす: 南関 4 場の入口・東京大賞典・CTR（2026-12-05 MK「訪問者を増やして」/ **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 根拠（GSC 28 日・11-06〜12-03） | 全体 クリック 704・表示 1.26 万・平均 11.9 位。日付ごとのページは index されにくい → 毎日中身が入れ替わる恒久 URL を作る。「中央地方南関競馬予想」系は `/`・`/free/` が 4〜5 位なのに CTR 0.6〜1.1% |
+| 作った | `/free/nankan/{ooi,kawasaki,funabashi,urawa}/`（今日の無料予想＝/free/nankan と同じ単一源・最近の的中だけ・コースの特徴と距離別記事・FAQPage / BreadcrumbList。開催の無い日は次の開催の公開時期・今日ほかの場の案内・最近の的中）。SSR ＋ `setPublicCdnCache`（1 ページ最大 1 時間 1 回）／ `/jushou/tokyo-daishoten/`（prerender・2026-12-29 大井ダ2000・第72回 GI は南関公式の開催日程で確認。当日の予想は取込ビルドで自動掲載・前年の的中 馬単 ¥17,890・三連複 ¥2,750 は archive から） |
+| title・description | `/`・`/free/`・`/free/nankan/`・`/free-prediction/nankan/`・`/course/kawasaki/`・コース記事 大井1200m・1800m・川崎1400m。大井1650m は CTR 22.8% のため据え置き（入口へのリンクだけ追加） |
+| 内部リンク | トップ（南関カード）・`/free/`・`/free/nankan/`・`/free-prediction/nankan/`・フッター・`/course/<venue>/`・コース記事 29 本 → 入口。旧 `/free-prediction-{urawa,funabashi}/`（noindex）の canonical を入口へ |
+| 単一源・test | `src/lib/seo/venueHubs.mjs`・`bigRaces.mjs`・`venueHubs.test.mjs`（`test:seo`） |
+| 残り | merge → 本番で 5 URL の表示・構造化データ → Search Console で URL 検査（index 登録のリクエスト）→ 28 日後に GSC で表示・CTR を比較 |
+
 # 🪙 ポイント制度の作り直し → KEIBA OWNER への導線（2026-12-02 MK 指示 / **PR 作成・merge 後に開始残高の取り込み**）
 
 - 正本: `docs/POINTS_V2.md`（KI も同じ規則・KO の割引コードの受け口だけ共通）。branch `feat/points-v2-ko`

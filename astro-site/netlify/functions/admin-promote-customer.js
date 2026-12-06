@@ -48,6 +48,11 @@ exports.handler = async (event) => {
       recordId,
       operator,
       reason,
+      current: {
+        status: f['Status'],
+        plan: f['プラン'],
+        expiration: f['有効期限'] || f['ExpiryDate'] || null,
+      },
     });
     if (!promotion) {
       return json(422, { error: 'RequestedPlan/PlanType 不足で昇格できない（fail closed）', recordId });
