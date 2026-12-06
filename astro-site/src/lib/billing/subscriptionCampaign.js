@@ -20,6 +20,10 @@
  *     銀行振込（年払い・買い切り）は従来の価格のまま（この特別価格を出さない）。
  *   - Light 会員の乗り換え特典（Premium 年額 ¥44,820・毎年同額）とは**重ねない**（この表に載せない）。
  *
+ * ## 案内と適用の場所（2026-11-25 MK 行動原則 A-2・decisions 2026-12-06）
+ *   公開の料金ページ（/pricing/）は通常価格だけ。特別価格は限定ページ（/pricing/special/・noindex）だけで案内し、
+ *   申込に offer（= id）が付いたときだけ判定する（paddleSubscriptionServer.createPaddleSubscriptionCheckout）。
+ *
  * ## 対象（新規の定義・2026-11-11）
  *   その会員がこれまでカードの定期課金（Paddle / PayPal / Stripe）を一度も持っていないこと。
  *   一度契約すると Redis の購読の対応（`ak:paddle:sub:member:*` 等）が残るので、2 回目は自動で通常価格になる。

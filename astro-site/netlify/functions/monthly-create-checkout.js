@@ -1,7 +1,8 @@
 /**
  * monthly-create-checkout — お客様向けの「月額で申し込む」共通入口（決済会社を選ばせない）
  *
- * POST { plan: 'premium'|'premium-jra'|'premium-nankan'|'premium-annual'|'premium-annual-light', email? }
+ * POST { plan: 'premium'|'premium-jra'|'premium-nankan'|'premium-annual'|'premium-annual-light', email?, offer? }
+ *   offer: 特別価格の限定ページ（/pricing/special/）だけが付ける受付中のキャンペーン ID（無ければ通常価格）
  *   → 200 { url, subscription, provider, price? }（未ログインの申込は戻り先の確認用 Cookie ak_pp_return も付ける・subscriptionReturnToken.js）
  *   ログイン中（ak_session）はその会員。未ログイン（無料会員・初めての方）は入力メールの会員に固定する
  *   （2026-10-21: 無料会員はセッションを持たないため、ログイン必須では申し込めなかった。旧 Stripe 月額と同じ受付に戻す）
@@ -63,7 +64,9 @@ const makeHandler = (activeProvider = ACTIVE_SUBSCRIPTION_PROVIDER) => async (ev
     if (!recordId && e2e && mode.mode === 'test') return json(401, headers, { error: 'login_required', e2e: e2e.reason });
     // セッションがあればメールは使わない（入力値で会員を差し替えない）
     const email = recordId ? '' : String(body.email || '').slice(0, 254);
-    const r = await provider.create({ env, origin, recordId, email, planId: String(body.plan || ''), entry: 'monthly', redis: makeRedisCmd(env) });
+    // offer: 限定ページ（/pricing/special/）が付けるキャンペーン ID。受付中の ID と一致したときだけ特別価格を判定する
+    const offer = String(body.offer || '').slice(0, 40) || null;
+    const r = await provider.create({ env, origin, recordId, email, planId: String(body.plan || ''), entry: 'monthly', offer, redis: makeRedisCmd(env) });
     if (!r.ok) return json(r.status, headers, { error: r.code });
     // 未ログインの申込: 戻り先でこのブラウザだけが状態を確認できる短命の鍵（購読 ID・会員 ID に署名・HttpOnly）。
     // 鍵を出せなくても申込は止めない（戻り先はログインの案内になるだけ）。会員 ID はお客様へ返さない

@@ -21,7 +21,7 @@ import { PADDLE_CHECKOUT_CREATE_URL, PADDLE_SUBSCRIPTION_CANCEL_URL, SUBSCRIPTIO
 import { resolveCheckoutRecord } from '../paypal/paypalSubscriptionServer.js';
 import { markPostPurchase, destinationForPlan } from '../paypal/postPurchaseLanding.js';
 import { paddleApi, shouldDelegatePaddle, postSignedIntent } from './paddleApi.js';
-import { decideCampaignForCheckout } from '../subscriptionCampaign.js';
+import { decideCampaignForCheckout, isActiveCampaignId } from '../subscriptionCampaign.js';
 import { memberKey as paypalMemberKey } from '../paypal/paypalSubscriptionCore.js';
 import { keyMode, PADDLE_API, checkoutUrlMatchesOrigin, isTransactionId } from './paddleCore.js';
 import {
@@ -129,7 +129,7 @@ export async function createPaddleSubscriptionTransaction({ env, origin, recordI
  * @returns {{ ok: true, url, subscriptionId, provider, recordId, guest } | { ok: false, status, code }}
  *   subscriptionId は戻り先の確認に使う取引 ID（txn_…・Paddle の購読 ID は支払い後にできる）
  */
-export async function createPaddleSubscriptionCheckout({ env, origin, recordId, email = '', planId, entry = 'direct', redis, fetchImpl, now = new Date() }) {
+export async function createPaddleSubscriptionCheckout({ env, origin, recordId, email = '', planId, entry = 'direct', offer = null, redis, fetchImpl, now = new Date() }) {
   const mode = resolvePaddleSubscriptionMode({ env, origin });
   if (!mode.ok) return { ok: false, status: 503, code: mode.reason };
   const gate = subscriptionProviderGate({ provider: PROVIDER, mode: mode.mode, entry });
@@ -160,10 +160,14 @@ export async function createPaddleSubscriptionCheckout({ env, origin, recordId, 
 
   // 特別価格（2026-11-11 MK・subscriptionCampaign.js）: 過去にカードの定期課金を持ったことがない会員だけ。
   // 履歴が読めなければ付けない（安全側）。戻り値の price は画面が「請求される額」を案内するのに使う。
-  const campaign = decideCampaignForCheckout({
-    planId: d.plan.id, plan: d.plan, fields,
-    hadCardSubscription: await readHadCardSubscription(redis, recordId, owned),
-  });
+  // 2026-11-25 MK（行動原則 A-2）: 特別価格は対象者向けの限定ページ（/pricing/special/）だけで案内し、適用する。
+  // 公開の料金ページ（/pricing/・offer なし）からの申込は通常価格（見せた額 = 請求する額）。
+  const campaign = isActiveCampaignId(offer)
+    ? decideCampaignForCheckout({
+      planId: d.plan.id, plan: d.plan, fields,
+      hadCardSubscription: await readHadCardSubscription(redis, recordId, owned),
+    })
+    : { applied: false, reason: 'not_requested' };
   let campaignId = campaign.applied ? campaign.campaignId : null;
   let price = campaign.applied
     ? { firstYen: campaign.firstYen, regularYen: campaign.regularYen, discountYen: campaign.discountYen, campaign: true }
