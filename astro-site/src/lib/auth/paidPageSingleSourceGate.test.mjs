@@ -254,8 +254,12 @@ test('三連複 CTA を持つ有料予想ページは単一源 sanrenpukuCtaStag
     const raw = read(rel);
     const src = code(rel);
     assert.match(raw, /sanrenpuku\/sanrenpukuCtaStage\.js'/, `${rel}: 単一源を import していない`);
-    assert.match(raw, /isFunnelTarget\(planRaw, srpLifetime\)/, `${rel}: 買い切りフラグを渡していない`);
-    assert.match(raw, /lifetimeSanrenpuku: srpLifetime/, `${rel}: 段階表示にも買い切りフラグを渡していない`);
+    // 2026-12-07 MK: 画面を 7/31 版へ戻す。浦和・船橋は 7/31 版の表示規則（段階表示なし）で、
+    // 保有判定だけを単一源 ownsSanrenpuku に寄せる。どちらの形でも買い切りフラグを渡すことは必須。
+    assert.match(raw, /(isFunnelTarget|ownsSanrenpuku)\(planRaw, srpLifetime\)/, `${rel}: 買い切りフラグを渡していない`);
+    if (/planSanrenpukuDisplay\(/.test(raw)) {
+      assert.match(raw, /lifetimeSanrenpuku: srpLifetime/, `${rel}: 段階表示にも買い切りフラグを渡していない`);
+    }
     // plan 文字列だけで CTA / 結果を出し分ける旧実装が復活していないこと
     assert.ok(!/userPlan === 'Premium Combo'/.test(src), `${rel}: plan 文字列の独自判定が復活している`);
     assert.ok(!/userPlan === 'Premium Sanrenpuku'/.test(src), `${rel}: plan 文字列の独自判定が復活している`);
@@ -283,4 +287,13 @@ test('購入済みには追加購入 CTA も無料体験導線も出ない（判
 test('無料体験ページは購入済み（買い切り含む）を有料ページへ戻す', () => {
   const src = read('src/pages/sanrenpuku-demo.astro');
   assert.match(src, /lifetimeSanrenpuku === true/, '買い切り購入者を plan 文字列だけで判定している');
+});
+
+test('ownsSanrenpuku は買い切り（lifetimeSanrenpuku）と三連複プランを保有として扱う', async () => {
+  const { ownsSanrenpuku } = await import('../sanrenpuku/sanrenpukuCtaStage.js');
+  assert.equal(ownsSanrenpuku('Premium', true), true, '買い切り購入者を未保有と見ている');
+  assert.equal(ownsSanrenpuku('Premium Sanrenpuku'), true);
+  assert.equal(ownsSanrenpuku(' premium combo '), true);
+  assert.equal(ownsSanrenpuku('Premium'), false);
+  assert.equal(ownsSanrenpuku(''), false);
 });

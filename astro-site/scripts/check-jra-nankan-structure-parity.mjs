@@ -94,9 +94,12 @@ const BODY = resolve(__dirname, '..', 'src', 'components', 'acquisition', 'Acqui
 const CONTENT = resolve(__dirname, '..', 'src', 'lib', 'acquisition', 'predictionContent.js');
 const bodyContent = checkFile(BODY);
 const contentLib = checkFile(CONTENT);
+// 2026-12-07 MK: 販売画面を 7/31 版へ戻す。7/31 版の有料ページは全レースを一覧で出す（取得一覧の共通部品は使わない）。
+// 中央・南関の構造パリティ（上の OK 項目）は引き続き検査する。取得一覧の部品だけを必須から外す。
+const REQUIRE_PREMIUM_RACE_BOARD = false;
 for (const [name, src] of [['jra', jraContent], ['nankan', nankanContent]]) {
   // 2026-10-04〜 一覧は Premium / Preview 共通の画面部品 PremiumRaceBoard（中で AcquisitionRaceList を使う）
-  if (!src.includes(`<PremiumRaceBoard mode="premium" venue="${name}"`)) {
+  if (REQUIRE_PREMIUM_RACE_BOARD && !src.includes(`<PremiumRaceBoard mode="premium" venue="${name}"`)) {
     missing.push({ key: 'PremiumRaceBoard', label: `${name}: 取得一覧（共通部品）`, advice: '<PremiumRaceBoard mode="premium" venue="…" …/> を使う' });
   }
 }
