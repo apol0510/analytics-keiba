@@ -32,7 +32,7 @@ import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js
 installAirtableCallMeter({ source: 'confirm-bank-payment' });
 import { SUPPORT_EMAIL, ADMIN_EMAIL } from './config/email-config.js';
 import { resolveVerifiedSender } from '../../src/lib/payments/senderIdentity.js';
-import { buildConfirmationFields } from '../../src/lib/payments/bankPaymentFlow.js';
+import { buildConfirmationFields, confirmationEmailView, isLowerThanActivePlan } from '../../src/lib/payments/bankPaymentFlow.js';
 import {
   buildPremiumConversionFields, assertOnlyConversionFields, PREMIUM_CONVERSION_TAG,
 } from '../../src/lib/payments/premiumConversion.js';
@@ -233,7 +233,18 @@ exports.handler = async (event) => {
 
     if (!confirmation) {
       // フォーム未経由 / 二重実行 / PlanType 不明。推測で昇格させず管理者へ通知する
-      const reason = fields['RequestedPlan']
+      const downgrade = isLowerThanActivePlan({
+        requestedPlan: fields['RequestedPlan'],
+        confirmedAt,
+        current: {
+          status: fields['Status'],
+          plan: fields['プラン'],
+          expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
+        },
+      });
+      const reason = downgrade
+        ? `有効な上位プラン（${fields['プラン']}）を下位の申込（${fields['RequestedPlan']}）で上書きしないため、昇格を止めました`
+        : fields['RequestedPlan']
         ? `RequestedPlanType が不正: ${fields['RequestedPlanType']}`
         : 'RequestedPlan が空（申込フォーム未経由、または既に処理済み）';
       console.warn(`⏸️ [confirm-bank-payment] 昇格スキップ: ${email} / ${reason}`);
@@ -245,7 +256,9 @@ exports.handler = async (event) => {
           subject: `【要手動対応】入金確認の自動昇格をスキップしました - ${email}`,
           html: `<p>${email}（recordId: ${recordId}）の PaymentConfirmed が押されましたが、自動昇格をスキップしました。</p>
                  <p>理由: ${reason}</p>
-                 <p>Airtable でプラン・PlanType・有効期限・Status を手動で設定してください。</p>`
+                 ${downgrade
+                   ? '<p>上位プランはそのままです。お申し込みの内容をご確認ください。</p>'
+                   : '<p>Airtable でプラン・PlanType・有効期限・Status を手動で設定してください。</p>'}`
         }).catch((e) => console.error('管理者通知メール失敗:', e.message));
       }
 
@@ -488,11 +501,10 @@ exports.handler = async (event) => {
         apiKey: SENDGRID_API_KEY,
         to: email,
         subject: '【KEIBA Analytics】ご入金を確認いたしました',
+        // 三連複の買い切りは プラン / PlanType / 有効期限 を書かないので、商品名と「永久アクセス」を出す
         html: confirmationEmailHtml({
           fullName,
-          plan: confirmation.fields['プラン'],
-          planType: confirmation.fields['PlanType'],
-          expiration: confirmation.expiration
+          ...confirmationEmailView(confirmation),
         })
       }).catch((e) => {
         // メール失敗で昇格を巻き戻さない。PaymentEmailSent は既に true なので手動再送が必要

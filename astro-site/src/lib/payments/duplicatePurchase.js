@@ -23,11 +23,15 @@
 /** 断る理由（呼び出し側はそのまま返す） */
 export const DUPLICATE_PURCHASE = Object.freeze({
   SANRENPUKU_OWNED: 'sanrenpuku_already_owned',
+  HIGHER_PLAN_ACTIVE: 'higher_plan_active',
 });
 
 const MESSAGE = Object.freeze({
   [DUPLICATE_PURCHASE.SANRENPUKU_OWNED]:
     '三連複プランはすでにお持ちです。マイページからご覧いただけます。'
+    + 'ご不明な点がございましたら、お問い合わせください。',
+  [DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE]:
+    'すでに上位のプランをご利用中です。マイページからご覧いただけます。'
     + 'ご不明な点がございましたら、お問い合わせください。',
 });
 
@@ -40,6 +44,18 @@ export function resolveDuplicatePurchase({ planName, planType, entitlements } = 
   const ok = { blocked: false, reason: '', message: '' };
   const e = entitlements || {};
   const name = String(planName || '').trim().toLowerCase();
+
+  // 有効な有料 Premium（両会場・会場限定とも）の会員が Light を申し込んだ: 入金確認で Light に下がり、
+  // 期限も延びない（2026-12-07）。上位プランの更新・乗り換えではないので受け付けない。
+  // ⚠️ 無料特典の Premium は有料契約ではないので止めない（Light の購入で特典は消えない）。
+  if (name === 'light') {
+    if (e.paidPremiumActive !== true && e.paidPremiumVenueActive !== true) return ok;
+    return {
+      blocked: true,
+      reason: DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE,
+      message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
+    };
+  }
 
   // 三連複の申込だけを見る（他の商品は更新・乗り換えがあるので止めない）
   if (name !== 'premium sanrenpuku') return ok;

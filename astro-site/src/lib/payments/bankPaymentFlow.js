@@ -221,6 +221,55 @@ export function buildApplicationFields({
   return fields;
 }
 
+/** Light より上位の有料プラン（canonical）。三連複は買い切りの追加権で、ここでは Premium 本体の扱い。 */
+const HIGHER_THAN_LIGHT = new Set([
+  'premium', 'premium-predictions', 'premium-sanrenpuku', 'premium-combo', 'premium-plus',
+]);
+
+/**
+ * 有効な上位プラン（Premium 等）を、申込の下位プラン（Light）で上書きしようとしているか。
+ *
+ * 2026-12-07: 有効な Premium 会員が Light ¥4,980 を申し込むと、入金確認で Light に下がり期限も延びなかった。
+ * 申込側（resolveDuplicatePurchase）で止めるが、ここは最後の砦（入金確認で下げない）。
+ *
+ * 「有効」= Status が active かつ 有効期限が入金確認日（JST）以降、または期限が空・永久。
+ *
+ * @param {{ requestedPlan?: string|null, confirmedAt: Date,
+ *   current?: {status?: string|null, plan?: string|null, expiration?: string|null}|null }} p
+ * @returns {boolean}
+ */
+export function isLowerThanActivePlan({ requestedPlan, confirmedAt, current = null }) {
+  if (normalizePlan(String(requestedPlan || '').trim()) !== 'light') return false;
+  if (!current || !isActiveStatus(current.status)) return false;
+  if (!HIGHER_THAN_LIGHT.has(normalizePlan(String(current.plan || '').trim()))) return false;
+  const exp = String(current.expiration || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(exp)) return true; // 期限が空 = 期限なし（有効）
+  return exp >= jstDateString(confirmedAt);
+}
+
+/** 入金確認メールに出す三連複 買い切りの商品名 */
+export const SANRENPUKU_LIFETIME_EMAIL_PLAN = '三連複 買い切り';
+
+/**
+ * 入金確認メールに出す プラン / お支払い区分 / ご利用期間 の値。
+ *
+ * 三連複の買い切りは `プラン` / `PlanType` / `有効期限` を書かない（Premium 本体を変えない）ため、
+ * 書いたフィールドをそのまま出すと「プラン undefined／お支払い区分 undefined／null まで」になる（2026-12-07）。
+ * 三連複は商品名と買い切り（永久アクセス）を出す。
+ *
+ * @param {{fields?: Record<string, unknown>, expiration?: string|null, sanrenpuku?: boolean}|null} confirmation
+ * @returns {{ plan: string, planType: string, expiration: string|null }}
+ */
+export function confirmationEmailView(confirmation) {
+  const f = confirmation?.fields || {};
+  const sanrenpuku = confirmation?.sanrenpuku === true
+    || (f['LifetimeSanrenpuku'] === true && !f['プラン']);
+  if (sanrenpuku) {
+    return { plan: SANRENPUKU_LIFETIME_EMAIL_PLAN, planType: 'Lifetime', expiration: null };
+  }
+  return { plan: f['プラン'], planType: f['PlanType'], expiration: confirmation?.expiration ?? null };
+}
+
 /**
  * 入金確認（PaymentConfirmed チェック）時に Airtable へ書くフィールドを組み立てる。
  *
@@ -274,6 +323,8 @@ export function buildConfirmationFields({ requestedPlan, requestedPlanType, conf
   const planType = String(requestedPlanType || '').trim();
   if (!planType) return null;  // 通常購入は PlanType 必須
   if (!canonical) return null; // 不明プランは fail closed（旧: verbatim 書込のリスクを排除）
+  // 有効な上位プランを下位プランで上書きしない（呼び出し側は昇格せず管理者へ通知する）
+  if (isLowerThanActivePlan({ requestedPlan: plan, confirmedAt, current })) return null;
 
   // 同じプランの継続なら現在の有効期限から延長する（残日数の繰り越し・renewalBaseDate）。
   // PaidAt は実際の入金確認日時のまま。
