@@ -120,7 +120,8 @@ function world({ fields = { 'プラン': 'Free', Email: 'a+card-e2e@example.com'
   st.f = (id = REC) => st.records[id];
   return st;
 }
-const checkout = (w, over = {}) => createPaddleSubscriptionCheckout({ env: ENV, origin: PREVIEW, recordId: REC, planId: 'premium', entry: 'monthly', redis: w.redisCmd, fetchImpl: w.fetch, now: NOW, ...over });
+// offer: 特別価格の限定ページ（/pricing/special/）からの申込。公開の /pricing/ からは offer なし（→ 通常価格）
+const checkout = (w, over = {}) => createPaddleSubscriptionCheckout({ env: ENV, origin: PREVIEW, recordId: REC, planId: 'premium', entry: 'monthly', offer: 'special-2026-11', redis: w.redisCmd, fetchImpl: w.fetch, now: NOW, ...over });
 
 test('商品: 月額 3・年額 2 は既存の金額と請求周期・名前は許可リストだけ（PayPal と同じ）・custom_data は会員 ID と商品コードだけ・買い切りは作らない', () => {
   assert.deepEqual(SUBSCRIPTION_PLANS.map((p) => [p.id, p.amountYen, p.interval]), [
@@ -597,6 +598,23 @@ test('特別価格 新規: 取引に一回限りの値引き（recur:false）・
   }
 });
 
+test('特別価格 限定ページだけ（2026-11-25 MK A-2）: offer なし・受付中でない offer → 新規でも通常価格（公開の /pricing/ は通常価格だけ）', async () => {
+  for (const [name, offer] of [['offer なし（公開の料金ページ）', undefined], ['空', ''], ['受付中でない ID', 'special-2099-01'], ['形式外', 'SPECIAL 2026']]) {
+    const w = world();
+    const r = await checkout(w, { planId: 'premium', offer });
+    assert.equal(r.ok, true, name);
+    assert.deepEqual(r.price, { firstYen: 4980, regularYen: 4980, discountYen: 0, campaign: false }, name);
+    assert.equal(w.creates[0].discount, undefined, name);
+    assert.equal(w.creates[0].custom_data.ak_cmp, undefined, name);
+  }
+  // 同じ会員が限定ページから申し込めば特別価格（前回の通常価格の取引は使い回さない）
+  const w = world();
+  const pub = await checkout(w, { planId: 'premium', offer: null });
+  const lim = await checkout(w, { planId: 'premium' });
+  assert.equal(lim.price.campaign, true);
+  assert.notEqual(lim.subscriptionId, pub.subscriptionId);
+});
+
 test('特別価格 対象外: 過去に Paddle / PayPal / Stripe の定期課金がある・履歴が読めない → 通常価格（値引きを付けない）', async () => {
   const cases = [
     ['paddle 履歴', (w) => w.redis.set(memberKey(REC), 'sub_old00000000001')],
@@ -668,7 +686,7 @@ test('特別価格 委譲: 本番の intent は campaignId だけ（金額なし
   };
   const mod = await import('./paddleSubscriptionServer.js');
   if (mod.resolvePaddleSubscriptionMode({ env: PROD_ENV, origin: PRODUCTION_ORIGIN }).ok) {
-    const r = await createPaddleSubscriptionCheckout({ env: PROD_ENV, origin: PRODUCTION_ORIGIN, recordId: REC, planId: 'premium', entry: 'monthly', redis: w.redisCmd, fetchImpl: site, now: NOW });
+    const r = await createPaddleSubscriptionCheckout({ env: PROD_ENV, origin: PRODUCTION_ORIGIN, recordId: REC, planId: 'premium', entry: 'monthly', offer: 'special-2026-11', redis: w.redisCmd, fetchImpl: site, now: NOW });
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(seen[0].campaignId, 'special-2026-11');
     for (const k of ['amount', 'discountYen', 'firstYen', 'price']) assert.equal(seen[0][k], undefined, `intent に ${k} を載せない`);
@@ -697,7 +715,7 @@ test('特別価格 安全策: 中立サイトが古い（campaignApplied を返�
   };
   const mod = await import('./paddleSubscriptionServer.js');
   if (!mod.resolvePaddleSubscriptionMode({ env: PROD_ENV, origin: PRODUCTION_ORIGIN }).ok) return;
-  const r = await createPaddleSubscriptionCheckout({ env: PROD_ENV, origin: PRODUCTION_ORIGIN, recordId: REC, planId: 'premium-jra', entry: 'monthly', redis: w.redisCmd, fetchImpl: oldSite, now: NOW });
+  const r = await createPaddleSubscriptionCheckout({ env: PROD_ENV, origin: PRODUCTION_ORIGIN, recordId: REC, planId: 'premium-jra', entry: 'monthly', offer: 'special-2026-11', redis: w.redisCmd, fetchImpl: oldSite, now: NOW });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.price.campaign, false);
   assert.equal(r.price.firstYen, 2980);

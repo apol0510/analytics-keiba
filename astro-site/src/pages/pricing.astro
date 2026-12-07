@@ -1,5 +1,7 @@
 ---
 export const prerender = true;
+// special: 特別価格の限定ページ（src/pages/pricing/special.astro）から描くときだけ true
+interface Props { special?: boolean }
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CampaignBanner from '../components/CampaignBanner.astro';
 import { buildPlanTierByToken } from '../lib/pricing/planTiers.js';
@@ -30,7 +32,10 @@ const annualLivePlans = ACTIVE_SUBSCRIPTION_PROVIDER === 'paddle' || ANNUAL_SUBS
 const showAnnualSub = (SUBSCRIPTION_SALES_OPEN[ACTIVE_SUBSCRIPTION_PROVIDER] === true && annualLivePlans) || process.env.CONTEXT === 'deploy-preview';
 // 特別価格（2026-11-11 MK・単一源 subscriptionCampaign.js）。カード（Paddle）の新規定期課金だけ。銀行振込の価格は変えない。
 // 画面は campaignPriceFor の戻り値だけを使う（ここで引き算しない）。対象外の方の請求額はサーバーが返し、押した時点で案内する。
-const showCampaign = showMonthly && ACTIVE_SUBSCRIPTION_PROVIDER === 'paddle' && SUBSCRIPTION_CAMPAIGN.open === true;
+// 2026-11-25 MK（行動原則 A-2）: 公開の料金ページ（/pricing/）は通常価格だけ。特別価格は無料予想の利用者向けの
+// 限定ページ（/pricing/special/・noindex・このページを special 付きで描く）だけで案内し、申込に offer を付けて適用する。
+const special = Astro.props.special === true;
+const showCampaign = special && showMonthly && ACTIVE_SUBSCRIPTION_PROVIDER === 'paddle' && SUBSCRIPTION_CAMPAIGN.open === true;
 const cp = (plan) => (showCampaign ? campaignPriceFor(plan) : null);
 const monthlyPlans = STRIPE_PLANS.map((p) => ({ ...p, copy: MONTHLY_COPY[p.id], campaign: cp(p) }));
 const annualPlan = subscriptionPlanById('premium-annual');
@@ -38,7 +43,7 @@ const annualCampaign = showAnnualSub ? cp(annualPlan) : null;
 const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 ---
 
-<BaseLayout title="料金プラン">
+<BaseLayout title="料金プラン" noindex={special}>
     <!-- 期間限定のご優待。文言・金額・期限・行き先はサーバーが返す（ここには書かない）-->
     <CampaignBanner />
     <!-- プラン出し分け: カードが描画される前に <html> へ現在プランの tier を付ける。
@@ -106,7 +111,7 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
       })();
     </script>
 
-    <div class="pricing-page">
+    <div class="pricing-page" data-campaign-offer={showCampaign ? SUBSCRIPTION_CAMPAIGN.id : undefined}>
         <!-- ヘッダー -->
         <div class="pricing-header">
             {/* 2026-11-11 MK 指示: 抽象的な訴求より、実際に見られるものと無料版との違いを先に出す */}
@@ -719,6 +724,9 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
     }
     // GA4 の段（funnel-analytics.js の cardCheckoutStep・閉じた語彙。メール・金額は渡さない）
     function step(planId, name) { try { if (window.AkFunnel && window.AkFunnel.cardCheckoutStep) window.AkFunnel.cardCheckoutStep(planId, name); } catch (_) {} }
+    // 特別価格の限定ページ（/pricing/special/）だけが受付中のキャンペーン ID を付ける。公開の /pricing/ は付けない（通常価格）
+    var offerEl = document.querySelector('[data-campaign-offer]');
+    var offer = offerEl ? (offerEl.getAttribute('data-campaign-offer') || '') : '';
     async function startMonthly(planId, btn, email) {
       if (busy) return;
       busy = true; btn.disabled = true;
@@ -728,7 +736,7 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
       var leaving = false;
       try {
         var res = await fetch('/.netlify/functions/monthly-create-checkout', {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(email ? { plan: planId, email: email } : { plan: planId }),
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ plan: planId }, email ? { email: email } : {}, offer ? { offer: offer } : {})),
         });
         var data = await res.json().catch(function () { return {}; });
         if (res.ok && data.url) {
@@ -754,7 +762,7 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         }
         var err = data.error || '';
         // 未ログインはそのままログインへ（ログイン後はこのページへ戻る）
-        if (err === 'login_required') { leaving = true; btn.textContent = 'ログイン画面へ移動しています…'; location.href = '/login/?next=/pricing/'; return; }
+        if (err === 'login_required') { leaving = true; btn.textContent = 'ログイン画面へ移動しています…'; location.href = '/login/?next=/pricing/' + (offer ? 'special/' : ''); return; }
         // 未ログイン: メールアドレスで申し込む（無料会員・初めての方）
         if (err === 'email_required') step(planId, 'email_form');
         if (err === 'email_required') return askEmail(planId, btn);

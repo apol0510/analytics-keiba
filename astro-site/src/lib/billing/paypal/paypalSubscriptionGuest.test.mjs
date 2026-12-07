@@ -177,7 +177,8 @@ test('入口と料金ページ: セッションがあればメールを渡さな
   const page = readFileSync(root('src/pages/pricing.astro'), 'utf8');
   const i = page.indexOf('function show(html, btn)'); const js = page.slice(i, page.indexOf('})();', i));
   assert.match(js, /err === 'email_required'\) return askEmail\(planId, btn\)/);
-  assert.match(js, /JSON\.stringify\(email \? \{ plan: planId, email: email \} : \{ plan: planId \}\)/);
+  // 未ログインだけメールを付ける（offer は特別価格の限定ページだけ・pricingSpecialPage.guard.test.mjs）
+  assert.match(js, /JSON\.stringify\(Object\.assign\(\{ plan: planId \}, email \? \{ email: email \} : \{\}, offer \? \{ offer: offer \} : \{\}\)\)/);
   assert.match(js, /get\('plan'\)/, '?plan= で戻ったら申込を再開する');
   assert.match(page, /<div class="checkout-message" id="monthlyMessage"/, 'フォームを入れるので p ではなく div');
 });

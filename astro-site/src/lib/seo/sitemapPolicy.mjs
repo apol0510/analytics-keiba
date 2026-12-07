@@ -34,6 +34,7 @@ export const SITEMAP_EXCLUDE_EXACT = Object.freeze([
   '/free-prediction/view/', // Premium 詳細のプレビュー（?key= 必須・noindex。キー無しは 404）
   // noindex / 個人向け（検索者に意味が無い）
   '/offer/',
+  '/pricing/special/', // 特別価格の限定ページ（無料予想の案内カードから・noindex・2026-11-25 MK A-2）
   '/login/',
   '/dashboard/',
   '/welcome/',
