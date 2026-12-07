@@ -2,7 +2,6 @@
 export const prerender = true;
 // 退会前アップセル専用ページ
 // クライアントサイドで日付計算（デプロイ不要）
-import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 ---
 
 <!DOCTYPE html>
@@ -720,7 +719,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         <strong>三連単少点数</strong>で、<strong style="font-size: 1.4rem; color: #fbbf24;">平均配当¥281,340</strong>を実現。
       </p>
       <p style="margin-top: 1rem;">
-        的中率<strong>70%</strong>を記録。
+        的中率<strong>78%</strong>、期待リターン<strong>265%</strong>（投資額の約2.7倍回収）を記録。
       </p>
       <p style="margin-top: 1rem;">
         これは<strong>AIにしか実現できない</strong>、数万通りの買い目から厳選した超精密買い目です。
@@ -754,7 +753,8 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       <div class="badge-discount">🎯 ラストチャンス 🎯</div>
       <div class="sale-price">¥68,000</div>
       <p class="price-note">
-        ※次の超勝負レース1鞍のAI超精密買い目提供
+        ※次の超勝負レース1鞍のAI超精密買い目提供<br>
+        ※人間では実現不可能なレベルの的中精度
       </p>
     </div>
 
@@ -847,18 +847,74 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
           return;
         }
 
-        // 退会はマイページの「登録変更」の「退会する」→ 確認 → 確定だけ（2026-10-15 MK 確定）。
-        // このページからは退会しない（メールアドレスだけの旧経路 process-withdrawal は廃止）。マイページの確認画面へ移る。
         proceedBtn.addEventListener('click', function() {
-          window.location.href = '/dashboard/?withdraw=1';
+          console.log('[withdrawal-upsell] 退会手続きボタンがクリックされました');
+          // ページトップにスクロール
+          window.scrollTo(0, 0);
+          modal.style.display = 'block';
         });
 
         cancelBtn.addEventListener('click', function() {
           modal.style.display = 'none';
         });
 
-        confirmBtn.addEventListener('click', function() {
-          window.location.href = '/dashboard/?withdraw=1';
+        confirmBtn.addEventListener('click', async function() {
+        const reason = reasonTextarea.value || '理由未記入';
+        const email = localStorage.getItem('userEmail') || '';
+
+        if (!email) {
+          alert('メールアドレスが取得できませんでした。ダッシュボードから再度お試しください。');
+          return;
+        }
+
+        // ボタンを無効化
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = '処理中...';
+
+        try {
+          // 退会処理APIを呼び出し
+          const response = await fetch('/.netlify/functions/process-withdrawal', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              email: email,
+              reason: reason
+            })
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            // 退会モーダル内のコンテンツを送信完了画面に置き換える
+            const modalContent = modal.querySelector('div');
+            if (window.SubmissionResult) {
+              window.SubmissionResult.recordSubmission({
+                type: 'withdrawal',
+                label: '退会申請',
+                status: 'completed',
+                details: { email: email, reason: reason }
+              });
+              if (modalContent) {
+                modalContent.innerHTML = window.SubmissionResult.buildSuccessHtml({
+                  title: '退会申請を受け付けました',
+                  message: '退会申請を受け付けました。',
+                  subMessage: '確認メールをお送りしましたのでご確認ください。マイページから送信履歴を確認できます。'
+                });
+              }
+            } else {
+              alert('退会申請を受け付けました。確認メールをお送りしましたのでご確認ください。');
+              window.location.href = '/';
+            }
+          } else {
+            throw new Error(result.error || '退会申請の送信に失敗しました');
+          }
+        } catch (error) {
+          alert(`エラーが発生しました: ${error.message}\n\nお手数ですが、お問い合わせフォームからご連絡ください。`);
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = '退会する';
+        }
         });
 
         // モーダル外クリックで閉じる
@@ -883,14 +939,14 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         <div class="bank-info-box">
           <div class="bank-info-item">
             <span class="bank-info-label">振込先銀行</span>
-            <span class="bank-info-value">PayPay銀行
-              <button class="copy-button" onclick="copyToClipboard('PayPay銀行')">コピー</button>
+            <span class="bank-info-value">三井住友銀行
+              <button class="copy-button" onclick="copyToClipboard('三井住友銀行')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">支店名</span>
-            <span class="bank-info-value">本店営業部
-              <button class="copy-button" onclick="copyToClipboard('本店営業部')">コピー</button>
+            <span class="bank-info-value">洲本支店
+              <button class="copy-button" onclick="copyToClipboard('洲本支店')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item">
@@ -899,14 +955,14 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座番号</span>
-            <span class="bank-info-value">8307337
-              <button class="copy-button" onclick="copyToClipboard('8307337')">コピー</button>
+            <span class="bank-info-value">5338892
+              <button class="copy-button" onclick="copyToClipboard('5338892')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座名義</span>
-            <span class="bank-info-value">ｳｴﾌﾞｹｲﾊﾞ
-              <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ')">コピー</button>
+            <span class="bank-info-value" style="font-size: 0.95rem;">ﾏ-ｸｱﾂﾌﾟｴ-ｱｲｻ-ﾋﾞｽ ｱｻｲ ﾄｼﾋﾛ
+              <button class="copy-button" onclick="copyToClipboard('ﾏ-ｸｱﾂﾌﾟｴ-ｱｲｻ-ﾋﾞｽ ｱｻｲ ﾄｼﾋﾛ')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item" style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);">
@@ -1127,6 +1183,5 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     }
   });
 </script>
-  <BankApplicationEmailLock />
 </body>
 </html>

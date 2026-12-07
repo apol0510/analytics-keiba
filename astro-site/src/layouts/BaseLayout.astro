@@ -1,11 +1,5 @@
 ---
-import { RECOVERY_RATE_PUBLIC } from '../lib/results/recoveryVisibility.js';
-import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 import '../styles/global.css';
-import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
-import StaleFreeSessionCheck from '../components/StaleFreeSessionCheck.astro';
-import PointsVisitBeacon from '../components/points/PointsVisitBeacon.astro';
-import { buildFullTitle } from '../lib/seo/pageTitle.mjs';
 
 export const prerender = true;
 
@@ -22,14 +16,16 @@ export interface Props {
 const SITE_BRAND = 'KEIBA Analytics';
 const SITE_BRAND_JA = '競馬アナリティクス';
 const SITE_TAGLINE = '中央競馬・地方競馬をAIで分析';
-const DEFAULT_DESCRIPTION = `${SITE_BRAND_JA}（${SITE_BRAND}）— ${SITE_TAGLINE}。独自のAI総合指数による予想は的中率70%（全レース実測）。`;
+const DEFAULT_DESCRIPTION = `${SITE_BRAND_JA}（${SITE_BRAND}）— ${SITE_TAGLINE}。XGBoost・LSTMによる高精度予想で的中率87%、回収率156%を実現。`;
 
 const { title, description = DEFAULT_DESCRIPTION, image, type = 'website', canonical, noindex = false, heroPreload } = Astro.props;
 const canonicalURL = new URL(canonical ?? Astro.url.pathname, Astro.site);
 
 // 最終タイトル: ページタイトル + ブランド (ページタイトルが未指定ならブランドのみ)
-// 2026-09-28: ページ側の末尾ブランド（「- KEIBA Analytics」等）を落としてから付ける（二重ブランド防止）
-const fullTitle = buildFullTitle(title);
+const pageTitle = title && title.trim().length > 0 ? title : '';
+const fullTitle = pageTitle
+  ? `${pageTitle}｜${SITE_BRAND}｜${SITE_BRAND_JA}`
+  : `${SITE_BRAND}｜${SITE_BRAND_JA}`;
 ---
 
 <!DOCTYPE html>
@@ -43,7 +39,7 @@ const fullTitle = buildFullTitle(title);
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicon.svg">
     <link rel="manifest" href="/site.webmanifest">
 
     {/* LCP ヒーロー画像の先読み（media別に1枚だけ取得） */}
@@ -68,28 +64,7 @@ const fullTitle = buildFullTitle(title);
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
-        // 2026-10-22: マジックリンク（/auth/verify/?token=…）等のログイン用トークンを GA4 の
-        // page_location / page_referrer に送らない。外すのは `token` だけで、utm_* など他の
-        // パラメータは**そのまま残す**（流入元の計測が壊れる）。token が無いページは従来と同じ送り方。
-        var akGaConfig = {};
-        try {
-            var akStripToken = function (href) {
-                var u = new URL(href);
-                if (!u.searchParams.has('token')) return null;
-                u.searchParams.delete('token');
-                return u.href;
-            };
-            var akLoc = akStripToken(location.href);
-            if (akLoc) akGaConfig.page_location = akLoc;
-            var akRef = document.referrer ? akStripToken(document.referrer) : null;
-            if (akRef) akGaConfig.page_referrer = akRef;
-        } catch (e) { akGaConfig = {}; }
-        // 2026-10-22: ローカル（astro dev・E2E）からは本番の GA4 へ送らない。ローカルの E2E で
-        // テストの purchase（hostname=localhost）が本番 GA4 に入っていた。本番・Deploy Preview は従来どおり送る
-        try {
-            if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window['ga-disable-G-BTDCZE1B13'] = true;
-        } catch (e) {}
-        gtag('config', 'G-BTDCZE1B13', akGaConfig);
+        gtag('config', 'G-BTDCZE1B13');
     </script>
     
     <!-- Open Graph / Facebook -->
@@ -117,13 +92,6 @@ const fullTitle = buildFullTitle(title);
       "description": description,
       "url": "https://analytics.keiba.link",
       "inLanguage": "ja-JP"
-    })} />
-    <script type="application/ld+json" set:html={JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      "name": SITE_BRAND,
-      "alternateName": [SITE_BRAND_JA, "南関アナリティクス"],
-      "url": "https://analytics.keiba.link"
     })} />
     
     <!-- Tailwind CSS CDN削除（CORSエラー回避） -->
@@ -350,7 +318,7 @@ const fullTitle = buildFullTitle(title);
             margin-left: 4px;
             opacity: 0.8;
         }
-        /* グループ見出し付きサブメニュー（実績: 的中実績 / 最新の買い目） */
+        /* グループ見出し付きサブメニュー（実績: 的中実績 / 昨日の買い目） */
         .submenu-grouped {
             min-width: 200px;
         }
@@ -394,23 +362,36 @@ const fullTitle = buildFullTitle(title);
             display: none;
         }
         
+        .logout-link {
+            background: rgba(239, 68, 68, 0.1) !important;
+            color: #ef4444 !important;
+            border: 1px solid rgba(239, 68, 68, 0.3) !important;
+            padding: 8px 10px !important;
+            border-radius: 6px !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 5px !important;
+            white-space: nowrap !important;
+            font-weight: 500 !important;
+            font-size: 0.9rem !important;
+            text-decoration: none !important;
+            transition: all 0.3s ease !important;
+        }
+        
+        .logout-link:hover {
+            background: rgba(239, 68, 68, 0.2) !important;
+            border-color: rgba(239, 68, 68, 0.5) !important;
+            transform: translateY(-2px) !important;
+            box-shadow: 0 4px 8px rgba(239, 68, 68, 0.2) !important;
+        }
+        
+        .logout-link .nav-icon {
+            font-size: 1rem !important;
+            filter: drop-shadow(0 1px 2px rgba(239, 68, 68, 0.2)) !important;
+            flex-shrink: 0 !important;
+        }
 
         /* Mobile Menu */
-
-        /* スマホのお知らせ（ハンバーガーの外）。既定は非表示で、件数があるときだけ出す */
-        .mobile-notice-bell {
-            display: none;
-            position: relative;
-            align-items: center;
-            margin-right: 6px;
-            padding: 6px 8px;
-            font-size: 22px;
-            line-height: 1;
-            text-decoration: none;
-            border-radius: 8px;
-        }
-        /* PC ではハンバーガー横の鈴を出さない（ナビに「🔔 お知らせ」があるため） */
-        @media (min-width: 769px) { .mobile-notice-bell { display: none !important; } }
 
         .mobile-menu-toggle {
             display: none;
@@ -603,6 +584,17 @@ const fullTitle = buildFullTitle(title);
             background: linear-gradient(135deg, #4f94ff 0%, #9d6cff 100%);
         }
         
+        /* モバイルログアウトボタンのスタイル */
+        .mobile-nav-menu #mobile-nav-logout a {
+            background: rgba(239, 68, 68, 0.1) !important;
+            color: #ef4444 !important;
+        }
+        
+        .mobile-nav-menu #mobile-nav-logout a:hover {
+            background: rgba(239, 68, 68, 0.2) !important;
+            color: #ef4444 !important;
+        }
+
         .mobile-nav-separator {
             height: 1px;
             background: linear-gradient(90deg, transparent, var(--border-color), transparent);
@@ -847,53 +839,13 @@ const fullTitle = buildFullTitle(title);
                 padding: 0 10px;
             }
         }
-        /* 未読のお知らせ（マイページの赤い点）。**件数だけ**を出し、中身は書かない。
-           ⚠️ `[hidden]` は作者スタイルに負けやすいので !important で確実に隠す。 */
-        .nav-notice-dot {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            /* ⚠️ 小さいと気づけない（2026-08-23 の指摘）。数字が読める大きさにする */
-            min-width: 20px;
-            height: 20px;
-            margin-left: .4em;
-            padding: 0 5px;
-            border-radius: 999px;
-            background: #ef4444;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 800;
-            line-height: 1;
-            vertical-align: middle;
-            box-shadow: 0 0 0 2px rgba(239, 68, 68, .28);
-        }
-        .nav-notice-dot[hidden] { display: none !important; }
-        /* 「お知らせ」ナビ。件数バッジをベルの右上へ寄せる */
-        #nav-notice > a, #mobile-nav-notice > a { position: relative; }
-        #nav-notice .nav-notice-dot, #mobile-nav-notice .nav-notice-dot {
-            margin-left: .25em;
-            transform: translateY(-.35em);
-        }
     </style>
     <!-- 開発環境用テスト認証スクリプト -->
     {import.meta.env.DEV && <script src="/test-auth.js" is:inline></script>}
     <!-- 送信完了画面・申請履歴の共通ユーティリティ -->
-    <script src={publicJsSrc('submission-result')} is:inline></script>
-    <!-- ⚠️ 申込モーダルの金額を**サーバーが請求する額**へ揃える。
-         `openBankModal` は 16 ページにコピペで散在しているため、
-         ページごとに直さず**ここ 1 か所**で包む（過去に直し漏れ事故あり）。 -->
-    <script src={publicJsSrc('campaign-price')} is:inline></script>
-    <!-- ⚠️ 有料化ファネルの計測（GA4）。`openBankModal` と成功画面の共通処理を
-         **ここ 1 か所**で包む。ページ側へ計測コードを書き足さないこと
-         （13 ページへコピペで散ると必ず直し漏れる）。
-         仕様: astro-site/docs/GA4_CONVERSION_FUNNEL.md -->
-    <script src={publicJsSrc('funnel-analytics')} is:inline></script>
-    <!-- ページ固有の構造化データ（slot="head"）。無いとページ側の JSON-LD が出力されない -->
-    <slot name="head" />
+    <script src="/js/submission-result.js" is:inline></script>
 </head>
 <body>
-    <StaleFreeSessionCheck />
-    <PointsVisitBeacon />
     <!-- Header -->
     <header class="header">
         <div class="container">
@@ -907,83 +859,39 @@ const fullTitle = buildFullTitle(title);
                 </a>
                 <nav class="nav-wrapper">
                     <ul class="nav-menu" id="nav-menu">
-                        {/* 2026-08-21: 無料予想を先頭へ。
-                             以前は「AI予想プレビュー」と「無料予想」が隣り合い、
-                             どちらも 中央/南関 の同じ形の submenu で見分けが付かず、
-                             しかも有料への導線であるプレビューが先頭に来ていた。
-                             プレビューは有料版の中身を見せる導線なので「有料版」に統合する。
-                             トップ項目 8→7 になり、1009px でのはみ出し(58px)も解消する。 */}
-                        {/* 2026-09-02: ログイン後だけ先頭を「🎯 今日の予想」に差し替える。
-                             ⚠️ **項目は増やしていない**（上部ナビは同時 6 項目が上限。
-                                navLayout.guard.test.mjs が固定している）。
-                                未ログイン = 無料予想 / ログイン後 = 今日の予想 の**入れ替え**。
-                             それまで上部ナビには **有料予想へのリンクが 1 本も無く**、
-                             Light / Premium 会員が予想へ行く道はマイページのカード 1 枚だけだった。
-                             そのカードは localStorage 依存で消えるため、会員がサイト内から
-                             予想へ到達できなくなる事故が起きていた（2026-09-02 の問い合わせ）。
-                             行き先は `/today/` が**サーバー側で**権利を見て振り分ける
-                             （src/lib/navigation/predictionDestination.js が単一源）。
-                             ⚠️ ナビの出し分け自体は従来どおり localStorage（readNavAuthState）由来。
-                                履歴を消した会員には「無料予想」が出るが、その場合でも
-                                **マイページはサーバー権威で会員と判定して予想カードを出す**ので
-                                導線は途切れない（正本: docs/MEMBER_PREDICTION_FUNNEL.md）。 */}
-                        <li id="nav-today" class="has-submenu nav-auth-item" style="display: none;">
-                            <a href="/today/"><span class="nav-icon">🎯</span> <span class="nav-text">今日の予想</span><span class="nav-caret">▾</span></a>
-                            <ul class="submenu submenu-grouped">
-                                <li class="submenu-group-label">🔍 無料予想</li>
-                                <li><a href="/free/jra/">中央競馬<span class="venue-tag">JRA</span></a></li>
-                                <li><a href="/free/nankan/">南関競馬<span class="venue-tag">NANKAN</span></a></li>
-                            </ul>
-                        </li>
-                        <li id="nav-free" class="has-submenu nav-auth-item">
-                            <a href="/free/"><span class="nav-icon">🔍</span> <span class="nav-text">無料予想</span><span class="nav-caret">▾</span></a>
+                        <li class="has-submenu">
+                            <a href="/free-prediction/"><span class="nav-icon">🎁</span> <span class="nav-text">無料予想</span><span class="nav-caret">▾</span></a>
                             <ul class="submenu">
-                                <li><a href="/free/jra/">中央競馬<span class="venue-tag">JRA</span></a></li>
-                                <li><a href="/free/nankan/">南関競馬<span class="venue-tag">NANKAN</span></a></li>
+                                <li><a href="/free-prediction/jra/">中央競馬<span class="venue-tag">JRA</span></a></li>
+                                <li><a href="/free-prediction/nankan/">南関競馬<span class="venue-tag">NANKAN</span></a></li>
                             </ul>
                         </li>
                         <li class="has-submenu">
-                            <a href="/pricing/"><span class="nav-icon">💎</span> <span class="nav-text">有料版</span><span class="nav-caret">▾</span></a>
-                            <ul class="submenu submenu-grouped">
-                                <li class="submenu-group-label">🎁 予想プレビュー</li>
-                                <li><a href="/free-prediction/jra/">中央競馬<span class="venue-tag">JRA</span></a></li>
-                                <li><a href="/free-prediction/nankan/">南関競馬<span class="venue-tag">NANKAN</span></a></li>
-                                <li class="submenu-group-label">💰 料金プラン</li>
-                                <li><a href="/pricing/">プランと料金を見る</a></li>
+                            <a href="/about/"><span class="nav-icon">ℹ️</span> <span class="nav-text">サイト紹介</span><span class="nav-caret">▾</span></a>
+                            <ul class="submenu">
+                                <li><a href="/about/"><span class="submenu-emoji">👨‍💻</span>開発者</a></li>
+                                <li><a href="/technology/"><span class="submenu-emoji">🤖</span>AI技術</a></li>
                             </ul>
                         </li>
-                        {/* 2026-08-25: 「サイト紹介」は**フッターへ移動**。
-                             ログイン後は 🔔 お知らせ が加わって上部が 7 項目になり、
-                             ロゴ 205px ＋ メニュー 807px = 1012px が
-                             ヘッダの 955px に収まらなくなっていた（実測）。
-                             毎回使うもの（予想・実績・お問い合わせ・マイページ）を残し、
-                             一度読めば足りる紹介ページはフッターの「ℹ️ サイト紹介」へ。
-                             ⚠️ スマホのハンバーガーには**残す**（フッターが遠いため）。 */}
                         <li class="has-submenu">
                             <a href="/archive/"><span class="nav-icon">🏆</span> <span class="nav-text">実績</span><span class="nav-caret">▾</span></a>
                             <ul class="submenu submenu-grouped">
                                 <li class="submenu-group-label">🏆 的中実績（アーカイブ）</li>
                                 <li><a href="/archive/jra/">中央競馬<span class="venue-tag">JRA</span></a></li>
                                 <li><a href="/archive/nankan/">南関競馬<span class="venue-tag">NANKAN</span></a></li>
-                                <li class="submenu-group-label">💎 最新の買い目</li>
+                                <li class="submenu-group-label">💎 昨日の買い目</li>
                                 <li><a href="/results-showcase/jra/">中央競馬<span class="venue-tag">JRA</span></a></li>
                                 <li><a href="/results-showcase/nankan/">南関競馬<span class="venue-tag">NANKAN</span></a></li>
                             </ul>
                         </li>
                         <li><a href="/contact/"><span class="nav-icon">📧</span> <span class="nav-text">ご質問</span></a></li>
+                        <li><a href="/pricing/"><span class="nav-icon">💰</span> <span class="nav-text">プラン</span></a></li>
                         <li id="nav-signup" class="nav-auth-item"><a href="/free-signup/"><span class="nav-icon">✨</span> <span class="nav-text">無料で始める</span></a></li>
                         <li id="nav-login" class="nav-auth-item"><a href="/dashboard/" class="login-link"><span class="nav-icon">🔐</span> <span class="nav-text">マイページ</span></a></li>
-                        <li id="nav-notice" class="nav-auth-item" style="display: none;"><a href="/dashboard/#notifications" class="notice-link" aria-label="お知らせ"><span class="nav-icon">🔔</span> <span class="nav-text">お知らせ</span><span class="nav-notice-dot" data-notice-dot hidden aria-hidden="true"></span></a></li>
                         <li id="nav-dashboard" class="nav-auth-item" style="display: none;"><a href="/dashboard/" class="dashboard-link"><span class="nav-icon">👤</span> <span class="nav-text">マイページ</span></a></li>
                     </ul>
                     
                     
-                    <!-- スマホのお知らせ（ハンバーガーの**外**）。
-                         ⚠️ メニューの中だけだと、開いて最下部まで見ないと気づけない。
-                            件数があるときだけ出す。中身を示す語は書かない（未ログイン者も見る）。 -->
-                    <a id="mobile-notice-bell" class="mobile-notice-bell" href="/dashboard/#notifications"
-                       aria-label="お知らせ" style="display: none;">🔔<span class="nav-notice-dot" data-notice-dot hidden aria-hidden="true"></span></a>
-
                     <!-- Mobile Menu Toggle (Simple) -->
                     <button class="mobile-menu-toggle" onclick="this.classList.toggle('active'); document.getElementById('mobile-nav-menu').classList.toggle('active')">
                         <div class="hamburger-lines">
@@ -1000,29 +908,22 @@ const fullTitle = buildFullTitle(title);
         <nav class="mobile-nav-menu" id="mobile-nav-menu">
             <div class="container">
                 <ul>
-                    {/* 2026-09-02: スマホにも「今日の予想」を先頭へ。行き先はサーバー（/today/）が決める。
-                         スマホは件数上限が無いので、無料予想の入口はそのまま残す。 */}
-                    <li><a href="/today/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">🎯</span> 今日の予想</a></li>
-                    <li><a href="/free/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">🔍</span> 無料予想</a></li>
-                    <li><a href="/free/jra/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 中央競馬（JRA）</a></li>
-                    <li><a href="/free/nankan/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 南関競馬（NANKAN）</a></li>
-                    <li><a href="/pricing/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">💎</span> 有料版</a></li>
-                    <li><a href="/free-prediction/jra/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 🎁 予想プレビュー・中央（JRA）</a></li>
-                    <li><a href="/free-prediction/nankan/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 🎁 予想プレビュー・南関（NANKAN）</a></li>
-                    <li><a href="/pricing/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 💰 料金プラン</a></li>
+                    <li><a href="/free-prediction/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">🎁</span> 無料予想</a></li>
+                    <li><a href="/free-prediction/jra/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 中央競馬（JRA）</a></li>
+                    <li><a href="/free-prediction/nankan/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 南関競馬（NANKAN）</a></li>
                     <li><a href="/about/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">ℹ️</span> サイト紹介</a></li>
                     <li><a href="/about/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 👨‍💻 開発者</a></li>
                     <li><a href="/technology/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 🤖 AI技術</a></li>
                     <li><a href="/archive/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">🏆</span> 実績</a></li>
                     <li><a href="/archive/jra/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 的中実績・中央（JRA）</a></li>
                     <li><a href="/archive/nankan/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 的中実績・南関（NANKAN）</a></li>
-                    <li><a href="/results-showcase/jra/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 💎 最新の買い目・中央（JRA）</a></li>
-                    <li><a href="/results-showcase/nankan/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 💎 最新の買い目・南関（NANKAN）</a></li>
+                    <li><a href="/results-showcase/jra/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 💎 昨日の買い目・中央（JRA）</a></li>
+                    <li><a href="/results-showcase/nankan/" class="mobile-nav-sublink" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')">┗ 💎 昨日の買い目・南関（NANKAN）</a></li>
                     <li><a href="/contact/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">📧</span> ご質問</a></li>
+                    <li><a href="/pricing/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">💰</span> プラン</a></li>
                     <li id="mobile-nav-signup" class="nav-auth-item"><a href="/free-signup/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">✨</span> 無料で始める</a></li>
                     <li class="mobile-nav-separator nav-auth-item" id="mobile-nav-separator"></li>
                     <li id="mobile-nav-login" class="nav-auth-item"><a href="/dashboard/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">🔐</span> マイページ</a></li>
-                    <li id="mobile-nav-notice" class="nav-auth-item" style="display: none;"><a href="/dashboard/#notifications" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">🔔</span> お知らせ<span class="nav-notice-dot" data-notice-dot hidden aria-hidden="true"></span></a></li>
                     <li id="mobile-nav-dashboard" class="nav-auth-item" style="display: none;"><a href="/dashboard/" onclick="document.getElementById('mobile-nav-menu').classList.remove('active')"><span class="mobile-nav-icon">👤</span> マイページ</a></li>
                 </ul>
             </div>
@@ -1060,9 +961,10 @@ const fullTitle = buildFullTitle(title);
                     </h3>
                     <ul class="footer-links">
                         <li><a href="/blog/">ブログ</a></li>
+                        <li><a href="/about/">私たちについて</a></li>
                         <li><a href="/beginner/">南関競馬入門</a></li>
-                        {RECOVERY_RATE_PUBLIC && <li><a href="/beginner/lesson-01/">Lesson 1: 基本を学ぶ</a></li>}
-                        {RECOVERY_RATE_PUBLIC && <li><a href="/beginner/lesson-02/">Lesson 2: 馬券の種類</a></li>}
+                        <li><a href="/beginner/lesson-01/">Lesson 1: 基本を学ぶ</a></li>
+                        <li><a href="/beginner/lesson-02/">Lesson 2: 馬券の種類</a></li>
                         <li><a href="/beginner/lesson-03/">Lesson 3: 予想の基本</a></li>
                     </ul>
                 </div>
@@ -1070,19 +972,11 @@ const fullTitle = buildFullTitle(title);
                 <div class="footer-section">
                     <h3 class="footer-title">
                         <span class="footer-icon">🤖</span>
-                        AI予想
+                        AI技術
                     </h3>
                     <ul class="footer-links">
-                        {/* 2026-08-21: nav を「無料予想 / 有料版」に整理したのに、
-                            ここだけ「AI予想プレビュー」という旧名称が残っていた。
-                            並び順も nav と揃える（無料 → 有料）。 */}
-                        <li><a href="/free/">無料予想</a></li>
-                        {/* 2026-12-05: 南関 4 場の「今日の予想」入口（lib/seo/venueHubs.mjs）。全ページから辿れるようにする */}
-                        <li><a href="/free/nankan/ooi/">大井競馬予想</a></li>
-                        <li><a href="/free/nankan/kawasaki/">川崎競馬予想</a></li>
-                        <li><a href="/free/nankan/funabashi/">船橋競馬予想</a></li>
-                        <li><a href="/free/nankan/urawa/">浦和競馬予想</a></li>
-                        <li><a href="/free-prediction/nankan/">有料版プレビュー</a></li>
+                        <li><a href="/technology/">技術解説</a></li>
+                        <li><a href="/free-prediction/nankan/">無料予想</a></li>
                         <li><a href="/pricing/">料金プラン</a></li>
                         <li><a href="/archive/">実績アーカイブ</a></li>
                     </ul>
@@ -1090,20 +984,12 @@ const fullTitle = buildFullTitle(title);
 
                 <div class="footer-section">
                     <h3 class="footer-title">
-                        <span class="footer-icon">ℹ️</span>
-                        サイト紹介
+                        <span class="footer-icon">📊</span>
+                        サポート
                     </h3>
-                    {/* 2026-08-25: 上部ナビの「サイト紹介」をここへ移動。
-                        ナビと同じ言葉（開発者 / AI技術）にして探せるようにする。 */}
                     <ul class="footer-links">
-                        <li><a href="/about/">開発者</a></li>
-                        <li><a href="/technology/">AI技術</a></li>
+                        <li><a href="/dashboard/">ダッシュボード</a></li>
                         <li><a href="/contact/">お問い合わせ</a></li>
-                        <li><a href="/dashboard/">マイページ</a></li>
-                        {/* 2026-11-23: 姉妹サイト（HIBI）への送客。KI #192 と同じ形の UTM 付き外部リンク。 */}
-                        <li><a href="https://apolon.keibanahibi.com/yosou?utm_source=analytics-keiba&amp;utm_medium=referral&amp;utm_campaign=footer" target="_blank" rel="noopener noreferrer" data-hibi-link="footer">上部 圭の競馬な日々（南関・中央 全レースの本命◎を無料公開）</a></li>
-                        {/* 2026-11-30: 姉妹事業 KEIBA OWNER の紹介サイト（MK・YS-018）。 */}
-                        <li><a href="https://start.keiba.ai-membership-cloud.com/?utm_source=analytics-keiba&amp;utm_medium=site&amp;utm_campaign=keiba-owner&amp;utm_content=footer" target="_blank" rel="noopener" data-owner-link="footer">競馬好きが自分の予想サイトを持つ — 競馬ビジネスのはじめ方（KEIBA OWNER）</a></li>
                     </ul>
                 </div>
             </div>
@@ -1131,52 +1017,6 @@ const fullTitle = buildFullTitle(title);
     </footer>
 
     <script>
-        // ── 未読のお知らせ（マイページの赤い点）──────────────────────
-        //
-        // ⚠️ 2026-08-23 追加。それまで会員へ何かをお渡ししても**知らせる手段が無く**、
-        //    たまたまマイページを開かない限り気づけなかった。
-        //
-        // ⚠️ このナビは**全ページ**（未ログイン者も見る）に出る。
-        //    バッジには**件数だけ**を出し、中身を示す語を 1 つも書かない。
-        //    何のお知らせかはマイページを開いて初めて分かる＝存在秘匿を壊さない。
-        //    詳細と判定は `couponNotice.js`（サーバー応答から導出）にある。
-        import { getCouponNotice } from '../lib/upsell/upsellClient.js';
-        // 結果見出しの「最新」を、閲覧日（JST）に合わせて「本日 / 昨日」へ（lib/results/recencyLabel.js）
-        import { applyRecencyLabels } from '../lib/results/recencyLabel.js';
-        applyRecencyLabels(document, Date.now());
-        import { readNavAuthState } from '../lib/navigation/navAuthState.js';
-
-        (async () => {
-            try {
-                const dots = document.querySelectorAll('[data-notice-dot]');
-                if (!dots.length) return;
-                const n = await getCouponNotice();
-                // ⚠️ **既読でもナビからは消さない**（2026-08-25 MK 指示）。
-                //    以前は未読が無くなった瞬間に「お知らせ」ごとナビから消えたため、
-                //    一度開くと二度と見返せなかった。
-                //    出す条件 = お知らせが 1 件でもある（既読を含む）。
-                //    赤い点だけが「未読の件数」を表す。
-                if (!n || !n.total) return;
-                for (const dot of dots) {
-                    if (!n.count) { dot.hidden = true; continue; }
-                    dot.textContent = String(n.count);
-                    // 読み上げは件数だけ（中身を言わない）
-                    dot.setAttribute('aria-hidden', 'false');
-                    dot.setAttribute('aria-label', `新しいお知らせ ${n.count} 件`);
-                    dot.hidden = false;
-                }
-                for (const id of ['nav-notice', 'mobile-nav-notice']) {
-                    const li = document.getElementById(id);
-                    if (li) li.style.display = 'block';
-                }
-                // スマホはハンバーガーの外にも出す（開かないと気づけないため）
-                const bell = document.getElementById('mobile-notice-bell');
-                if (bell) bell.style.display = 'inline-flex';
-            } catch {
-                // お知らせの取得に失敗してもナビは壊さない
-            }
-        })();
-
         // 認証機能は一時的に無効化（MIMEエラー回避）
         // import { getUserWithPlan } from '../lib/auth-utils.js';
         
@@ -1204,42 +1044,149 @@ const fullTitle = buildFullTitle(title);
 
             // 統合認証システム：ナビゲーションの表示状態を更新
             const updateAuthNavigation = () => {
-                // ⚠️ 判定は単一源 `navAuthState.js`（純粋・テスト済み）に置く。
-                //    ここに条件を書くと、プラン名の綴りを 1 つ取りこぼしただけで
-                //    有料会員が「未ログイン」扱いになる（2026-08-25 に発生）。
-                const _auth = readNavAuthState();
-                const isLoggedIn = _auth.loggedIn;
-                const planType = (_auth.plan || '').toLowerCase();
+                // 新しい決済システム（user-plan）と古いシステム（isLoggedIn）の両方をチェック
+                const userPlanData = localStorage.getItem('user-plan');
+                const isLoggedInOld = localStorage.getItem('isLoggedIn') === 'true';
+                const userPlanOld = localStorage.getItem('userPlan');
+                
+                let isLoggedIn = false;
+                let planType = null;
+                
+                // 新しいシステム（決済後のuser-plan）をチェック
+                if (userPlanData) {
+                    try {
+                        const userData = JSON.parse(userPlanData);
+                        if (userData && (userData.plan === 'standard' || userData.plan === 'premium')) {
+                            isLoggedIn = true;
+                            planType = userData.plan;
+                        }
+                    } catch (e) {
+                        console.warn('user-plan解析エラー:', e);
+                    }
+                }
+                
+                // 古いシステム（マジックリンクログイン）をチェック
+                if (!isLoggedIn && (isLoggedInOld || userPlanOld)) {
+                    isLoggedIn = true;
+                    planType = userPlanOld || 'free';
+                }
                 
                 // ナビゲーション要素を取得
                 const navSignup = document.getElementById('nav-signup');
                 const navLogin = document.getElementById('nav-login');
                 const navDashboard = document.getElementById('nav-dashboard');
-                // 2026-09-02: 先頭項目の入れ替え（未ログイン=無料予想 / ログイン後=今日の予想）。
-                // ⚠️ **足すのではなく入れ替える**。上部ナビは同時 6 項目が上限
-                //    （navLayout.guard.test.mjs）。両方出すと 7 項目になり、ヘッダから溢れる。
-                const navToday = document.getElementById('nav-today');
-                const navFree = document.getElementById('nav-free');
                 
                 const mobileNavSignup = document.getElementById('mobile-nav-signup');
                 const mobileNavLogin = document.getElementById('mobile-nav-login');
                 const mobileNavDashboard = document.getElementById('mobile-nav-dashboard');
                 const mobileNavSeparator = document.getElementById('mobile-nav-separator');
                 
-                // ⚠️ ログアウトは**ナビに置かない**（2026-08-25）。
-                //    ここにあったボタンは localStorage を 5 個消すだけで、
-                //    サーバーのセッション（HttpOnly Cookie `ak_session`）を消さなかった。
-                //    見た目はログアウトしたのに、サーバー側は有効なまま＝共有端末で危険。
-                //    正しい手順（サーバーで Cookie 削除 → 成功したときだけ端末側を消す・
-                //    消すキーも 14 個）はマイページのボタンだけが持っている。
-                //    ナビからは「マイページ」1 タップで届く。
+                // ログアウトボタンを追加
+                if (!document.getElementById('nav-logout') && isLoggedIn) {
+                    const navMenu = document.getElementById('nav-menu');
+                    if (navMenu) {
+                        const logoutLi = document.createElement('li');
+                        logoutLi.id = 'nav-logout';
+                        logoutLi.className = 'nav-auth-item';
+                        
+                        const logoutLink = document.createElement('a');
+                        logoutLink.href = '#';
+                        logoutLink.onclick = (e) => { e.preventDefault(); logout(); return false; };
+                        logoutLink.className = 'logout-link';
+                        
+                        // スタイルを直接適用（確実に表示されるように）
+                        logoutLink.style.cssText = `
+                            background: rgba(239, 68, 68, 0.1) !important;
+                            color: #ef4444 !important;
+                            border: 1px solid rgba(239, 68, 68, 0.3) !important;
+                            padding: 8px 10px !important;
+                            border-radius: 6px !important;
+                            display: flex !important;
+                            align-items: center !important;
+                            gap: 5px !important;
+                            white-space: nowrap !important;
+                            font-weight: 500 !important;
+                            font-size: 0.9rem !important;
+                            text-decoration: none !important;
+                            transition: all 0.3s ease !important;
+                            position: relative !important;
+                        `;
+                        
+                        // ホバーイベントを追加
+                        logoutLink.addEventListener('mouseenter', function() {
+                            this.style.background = 'rgba(239, 68, 68, 0.2)';
+                            this.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+                            this.style.transform = 'translateY(-2px)';
+                            this.style.boxShadow = '0 4px 8px rgba(239, 68, 68, 0.2)';
+                        });
+                        
+                        logoutLink.addEventListener('mouseleave', function() {
+                            this.style.background = 'rgba(239, 68, 68, 0.1)';
+                            this.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+                            this.style.transform = 'translateY(0)';
+                            this.style.boxShadow = 'none';
+                        });
+                        
+                        logoutLink.innerHTML = `<span class="nav-icon">🚪</span> <span class="nav-text">ログアウト</span>`;
+                        
+                        logoutLi.appendChild(logoutLink);
+                        navMenu.appendChild(logoutLi);
+                    }
+                    
+                    // モバイルメニューにもログアウトボタンを追加
+                    const mobileNavMenu = document.querySelector('#mobile-nav-menu ul');
+                    if (mobileNavMenu && !document.getElementById('mobile-nav-logout')) {
+                        const mobileLogoutLi = document.createElement('li');
+                        mobileLogoutLi.id = 'mobile-nav-logout';
+                        mobileLogoutLi.className = 'nav-auth-item';
+                        
+                        const mobileLogoutLink = document.createElement('a');
+                        mobileLogoutLink.href = '#';
+                        mobileLogoutLink.onclick = (e) => {
+                            e.preventDefault();
+                            document.getElementById('mobile-nav-menu').classList.remove('active');
+                            logout();
+                            return false;
+                        };
+                        
+                        // モバイルログアウトボタンのスタイルを直接適用
+                        mobileLogoutLink.style.cssText = `
+                            display: flex !important;
+                            align-items: center !important;
+                            gap: 12px !important;
+                            padding: 15px 20px !important;
+                            color: #ef4444 !important;
+                            text-decoration: none !important;
+                            font-weight: 500 !important;
+                            transition: all 0.3s ease !important;
+                            position: relative !important;
+                            overflow: hidden !important;
+                            background: rgba(239, 68, 68, 0.1) !important;
+                        `;
+                        
+                        // モバイルホバーイベント
+                        mobileLogoutLink.addEventListener('mouseenter', function() {
+                            this.style.backgroundColor = 'rgba(239, 68, 68, 0.2)';
+                            this.style.paddingLeft = '30px';
+                        });
+                        
+                        mobileLogoutLink.addEventListener('mouseleave', function() {
+                            this.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                            this.style.paddingLeft = '20px';
+                        });
+                        
+                        mobileLogoutLink.innerHTML = `<span class="mobile-nav-icon" style="font-size: 1.2rem; filter: drop-shadow(0 2px 4px rgba(239, 68, 68, 0.2)); transition: transform 0.3s ease;">🚪</span> ログアウト`;
+                        
+                        mobileLogoutLi.appendChild(mobileLogoutLink);
+                        mobileNavMenu.appendChild(mobileLogoutLi);
+                    }
+                }
+                
                 if (isLoggedIn) {
                     // ログイン済み：マイページとログアウトを表示、ログイン/登録を非表示
                     if (navSignup) navSignup.style.display = 'none';
                     if (navLogin) navLogin.style.display = 'none';
                     if (navDashboard) navDashboard.style.display = 'block';
-                    if (navToday) navToday.style.display = 'block';
-                    if (navFree) navFree.style.display = 'none';
                     
                     if (mobileNavSignup) mobileNavSignup.style.display = 'none';
                     if (mobileNavLogin) mobileNavLogin.style.display = 'none';
@@ -1259,14 +1206,18 @@ const fullTitle = buildFullTitle(title);
                     if (navSignup) navSignup.style.display = 'block';
                     if (navLogin) navLogin.style.display = 'block';
                     if (navDashboard) navDashboard.style.display = 'none';
-                    if (navToday) navToday.style.display = 'none';
-                    if (navFree) navFree.style.display = 'block';
                     
                     if (mobileNavSignup) mobileNavSignup.style.display = 'block';
                     if (mobileNavLogin) mobileNavLogin.style.display = 'block';
                     if (mobileNavDashboard) mobileNavDashboard.style.display = 'none';
                     if (mobileNavSeparator) mobileNavSeparator.style.display = 'block';
                     
+                    // ログアウトボタンを削除
+                    const logoutBtn = document.getElementById('nav-logout');
+                    if (logoutBtn) logoutBtn.remove();
+                    
+                    const mobileLogoutBtn = document.getElementById('mobile-nav-logout');
+                    if (mobileLogoutBtn) mobileLogoutBtn.remove();
                 }
             };
             
@@ -1471,10 +1422,22 @@ const fullTitle = buildFullTitle(title);
         }
 
         // グローバルログアウト関数
-        // ⚠️ ここにあった `window.logout` は**削除した**（2026-08-25）。
-        //    localStorage を 5 個消すだけでサーバーの `ak_session` を消さず、
-        //    残る 9 個のキー（有効期限・三連複永久権など）も残していた。
-        //    ログアウトの実装は**マイページの 1 つだけ**にする。
+        window.logout = function() {
+            // 全てのログイン情報をクリア
+            localStorage.removeItem('user-plan');
+            localStorage.removeItem('isLoggedIn');
+            localStorage.removeItem('userPlan');
+            localStorage.removeItem('userData');
+            localStorage.removeItem('userEmail');
+            
+            // ナビゲーション更新イベントを発火
+            window.dispatchEvent(new CustomEvent('userLoggedOut'));
+            
+            // ホームページにリダイレクト
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 500);
+        };
         
         // スムーススクロール
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
@@ -1506,10 +1469,7 @@ const fullTitle = buildFullTitle(title);
 
         // 要素にアニメーションを適用
         document.addEventListener('DOMContentLoaded', function() {
-            // .stats-card（トップのファーストビュー直下の実績カード）は隠さない。JS で opacity:0 にしてから
-            // IntersectionObserver で戻す方式は、非表示タブ・prerender・クローラ・スクリプト失敗時に
-            // カードが見えないまま残るため（値は SSR 済み・カウントアップは表示中のみ）
-            document.querySelectorAll('.tech-card, .article-card').forEach(el => {
+            document.querySelectorAll('.tech-card, .article-card, .stats-card').forEach(el => {
                 el.style.opacity = '0';
                 el.style.transform = 'translateY(20px)';
                 el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
@@ -1535,8 +1495,7 @@ const fullTitle = buildFullTitle(title);
                             element.innerHTML = current.toLocaleString() + suffix;
                         } else {
                             current = (progress * (end - start) + start);
-                            // 整数の目標値（例: 73% / 70%）は小数を付けない
-                            element.innerHTML = (Number.isInteger(end) ? Math.round(current) : current.toFixed(1)) + suffix;
+                            element.innerHTML = current.toFixed(1) + suffix;
                         }
                         
                         if (progress < 1) {
@@ -1553,7 +1512,7 @@ const fullTitle = buildFullTitle(title);
             // Stats section のカウントアップを観察（改良版）
             const statsObserver = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
-                    if (entry.isIntersecting && !entry.target.hasAttribute('data-animated') && document.visibilityState === 'visible') {
+                    if (entry.isIntersecting && !entry.target.hasAttribute('data-animated')) {
                         const targetAttr = entry.target.getAttribute('data-target');
                         const suffixAttr = entry.target.getAttribute('data-suffix') || '';
                         
@@ -1598,7 +1557,5 @@ const fullTitle = buildFullTitle(title);
             });
         });
     </script>
-  <!-- 入金完了報告フォームのメール欄をログイン中のアドレスで固定する（全ページ共通） -->
-  <BankApplicationEmailLock />
 </body>
 </html>

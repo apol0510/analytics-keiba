@@ -1,13 +1,7 @@
 ---
-import { publicRate } from '../../../../lib/results/recoveryVisibility.js';
-import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
-import ArchiveStickyCta from '../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { summarizeAiDays, AI_POINTS_NOTE, AI_RECOVERY_DISCLOSURE } from '../../../../lib/results/aiBetPoints.js';
-import { simulatedMonthRate } from '../../../../lib/results/simulatedRateDisplay.js';
-import SimulatedCardNote from '../../../../components/SimulatedCardNote.astro';
 
 export const prerender = false;
 
@@ -47,14 +41,12 @@ const monthSummaries = Array.from(monthsMap.entries())
       totalPayout += e.totalPayout || 0;
     });
     const hitRate = totalRaces > 0 ? ((totalHitRaces / totalRaces) * 100).toFixed(1) : '0.0';
-    // 回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js）
-    const aiM = summarizeAiDays(entries);
-    const returnRate = aiM.recoveryRate != null ? aiM.recoveryRate.toFixed(1) : null;
-    return { month, daysCount: entries.length, totalRaces, totalHitRaces, totalBetAmount, totalPayout, hitRate, returnRate, simulatedRate: simulatedMonthRate(entries) };
+    const returnRate = totalBetAmount > 0 ? ((totalPayout / totalBetAmount) * 100).toFixed(1) : '0.0';
+    return { month, daysCount: entries.length, totalRaces, totalHitRaces, totalBetAmount, totalPayout, hitRate, returnRate };
   })
   .sort((a, b) => b.month.localeCompare(a.month));
 
-// 年間合計（回収率は AI レース別算定・単一源 lib/results/aiBetPoints.js）
+// 年間合計（回収率は年間配当 ÷ 年間投資 = betAmount ベースで既存 JRA と整合）
 let yTotalDays = 0;
 let yTotalRaces = 0;
 let yTotalHitRaces = 0;
@@ -68,8 +60,7 @@ monthSummaries.forEach((m) => {
   yTotalPayout += m.totalPayout;
 });
 const yearHitRate = yTotalRaces > 0 ? ((yTotalHitRaces / yTotalRaces) * 100).toFixed(1) : '0.0';
-const aiY = summarizeAiDays(yearEntries);
-const yearReturnRate = aiY.recoveryRate != null ? aiY.recoveryRate.toFixed(1) : null;
+const yearReturnRate = yTotalBetAmount > 0 ? ((yTotalPayout / yTotalBetAmount) * 100).toFixed(1) : '0.0';
 
 const hasData = monthSummaries.length > 0;
 
@@ -77,14 +68,8 @@ const pageTitle = hasData
   ? `${year}年 中央競馬（JRA）的中実績アーカイブ`
   : `${year}年 中央競馬の的中実績はまだありません`;
 const pageDescription = hasData
-  ? `${year}年の中央競馬（JRA）全的中実績。年間的中率${yearHitRate}%・${publicRate(yearReturnRate) != null ? `年間回収率${yearReturnRate}%・` : ''}年間合計配当¥${yTotalPayout.toLocaleString()}の実績データ。`
+  ? `${year}年の中央競馬（JRA）全的中実績。年間的中率${yearHitRate}%・年間回収率${yearReturnRate}%・年間合計配当¥${yTotalPayout.toLocaleString()}の実績データ。`
   : `${year}年の中央競馬（JRA）の的中実績アーカイブ。`;
-
-// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
-// ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
-// ⚠️ このページは Cookie も会員判定も使っていないことが前提
-//    （check-cdn-cache-safety.mjs が CI で検査する）。
-setPublicCdnCache(Astro);
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -113,14 +98,12 @@ setPublicCdnCache(Astro);
               <div class="stat-value">{yearHitRate}%</div>
               <div class="stat-label">年間的中率</div>
             </div>
-            {publicRate(yearReturnRate) != null && (
-              <div class="stat-card">
-                <div class={`stat-value ${parseFloat(yearReturnRate) >= 100 ? 'profit' : ''}`}>
-                  {yearReturnRate}%
-                </div>
-                <div class="stat-label">年間回収率</div>
+            <div class="stat-card">
+              <div class={`stat-value ${parseFloat(yearReturnRate) >= 100 ? 'profit' : 'loss'}`}>
+                {yearReturnRate}%
               </div>
-            )}
+              <div class="stat-label">年間回収率</div>
+            </div>
             <div class="stat-card">
               <div class="stat-value profit">¥{yTotalPayout.toLocaleString()}</div>
               <div class="stat-label">年間合計配当</div>
@@ -130,7 +113,6 @@ setPublicCdnCache(Astro);
               <div class="stat-label">年間的中レース数</div>
             </div>
           </section>
-          {publicRate(yearReturnRate) != null && <p class="ai-points-note">※ {AI_POINTS_NOTE}。{AI_RECOVERY_DISCLOSURE}</p>}
 
           {/* 月別一覧 */}
           <section class="months-grid">
@@ -150,18 +132,10 @@ setPublicCdnCache(Astro);
                     <div class="month-stat-value">{m.hitRate}%</div>
                     <div class="month-stat-label">的中率</div>
                   </div>
-                  {m.simulatedRate != null && (
-                    <div class="month-stat">
-                      <div class="month-stat-value">{m.simulatedRate}%</div>
-                      <div class="month-stat-label">回収率</div>
-                    </div>
-                  )}
-                  {publicRate(m.returnRate) != null && (
-                    <div class="month-stat">
-                      <div class={`month-stat-value ${parseFloat(m.returnRate) >= 100 ? 'profit' : ''}`}>{m.returnRate}%</div>
-                      <div class="month-stat-label">回収率</div>
-                    </div>
-                  )}
+                  <div class="month-stat">
+                    <div class={`month-stat-value ${parseFloat(m.returnRate) >= 100 ? 'profit' : 'loss'}`}>{m.returnRate}%</div>
+                    <div class="month-stat-label">回収率</div>
+                  </div>
                   <div class="month-stat">
                     <div class="month-stat-value">{m.daysCount}日</div>
                     <div class="month-stat-label">開催日数</div>
@@ -185,17 +159,13 @@ setPublicCdnCache(Astro);
             <a href="/archive/jra/" class="btn-back">← JRAアーカイブトップ</a>
             <a href="/pricing/" class="btn-primary">💎 プレミアム予想を見る</a>
           </footer>
-
-          {monthSummaries.some((m) => m.simulatedRate != null) && <SimulatedCardNote />}
         </>
       )}
     </div>
   </main>
-  <ArchiveStickyCta market="jra" />
 </BaseLayout>
 
 <style lang="scss">
-  .ai-points-note { margin: -8px 0 20px; font-size: 0.72rem; color: rgba(203, 213, 225, 0.55); text-align: right; }
   .archive-jra-page {
     min-height: 100vh;
     padding: 2rem 1rem 3rem;
@@ -350,16 +320,5 @@ setPublicCdnCache(Astro);
     .month-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
     .month-stats-grid { grid-template-columns: repeat(2, 1fr); }
     .page-footer { flex-direction: column; }
-  }
-  @media (max-width: 768px) {
-    .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  }
-  .months-grid { grid-template-columns: minmax(0, 1fr); }
-  .month-card, .view-details-button, .year-heading { box-sizing: border-box; max-width: 100%; }
-  .month-stat { min-width: 0; }
-  @media (max-width: 768px) {
-    .month-card { padding: 1.25rem; }
-    .month-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-    .year-heading { flex-wrap: wrap; gap: 0.25rem 1rem; }
   }
 </style>

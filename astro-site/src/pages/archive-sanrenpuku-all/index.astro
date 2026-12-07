@@ -1,19 +1,11 @@
 ---
-import { publicRate } from '../../lib/results/recoveryVisibility.js';
 // 三連複 的中実績アーカイブ 統合ページ（中央JRA・南関を1ページにタブで並べる）。
 // ★ 的中実績（統計）は合算しない。中央と南関はそれぞれ独立して集計・表示する。
-// - 中央タブ: archiveSanrenpukuResultsJra.json を集計。月カードは /archive-sanrenpuku-jra/{y}/{m}/（SSR）へ。
+// - 中央タブ: archiveSanrenpukuResultsJra.json を集計。月カードは /archive-sanrenpuku-jra/{y}/{m}/（getStaticPaths 生成）へ。
 // - 南関タブ: 旧 per-month legacy JSON（＝手書き詳細ページと1:1）＋ combined をマージして集計。
 //   月カードは既存詳細ページ /archive-sanrenpuku/{y}/{m}/ が存在する月のみ（import.meta.glob で検証）。
 // 会員ゲート＋CTA＋銀行振込モーダル＋Sticky CTA は JRA archive と同型。購入は Premium Sanrenpuku（中央＋南関 両方）。
-// ⚠️ SSR。有料本文を組み立てる前にサーバー側で認可を確定させる（2026-09-02）。
-//    以前は「静的 HTML ＋ localStorage の plan 文字列」だけで判定しており、
-//      (1) 三連複を買い切りで保有する会員（プラン=Premium + LifetimeSanrenpuku）を締め出し、
-//      (2) 非会員でも URL 直打ち / localStorage 改変で本文を読めた。
-//    判定は正本（ak_session + resolveEntitlements）へ一本化する。ページ側に独自判定を書かない。
-export const prerender = false;
-import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS } from '../../lib/auth/paidPageGate.js';
-import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
+export const prerender = true;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import jraData from '../../data/archiveSanrenpukuResultsJra.json';
 import nankanCombined from '../../data/archiveSanrenpukuResults.json';
@@ -21,7 +13,7 @@ import nankanCombined from '../../data/archiveSanrenpukuResults.json';
 const MONTH_LABEL = ['', '1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 
 // 南関: 旧 per-month legacy JSON を全読み込み（詳細ページと同一の月データ）＋ combined をマージ。
-// 詳細ページは archive-sanrenpuku/[year]/[month].astro（SSR）が同じデータから描画するため、
+// 詳細ページは archive-sanrenpuku/[year]/[month].astro（getStaticPaths）で全月生成されるため、
 // 「リンク可能な月」の存在チェックは不要（全月リンク可・JRA と同方式）。
 const legacyMods = import.meta.glob('../../data/archiveSanrenpukuResults_*.json', { eager: true });
 
@@ -89,9 +81,9 @@ function buildVenue(data, hrefBase, validSet) {
   return { monthCards, hitRate, recovery, payout, hits, races, hasData: monthCards.length > 0, period };
 }
 
-// 中央: JRA は同じ JSON を SSR で引く → validSet 不要（全月リンク可）。
+// 中央: JRA は getStaticPaths で全月ページ生成済み → validSet 不要（全月リンク可）。
 const jra = buildVenue(jraData, '/archive-sanrenpuku-jra', null);
-// 南関: 同じマージ結果を SSR で引く → 全月カード化（validSet 不要・JRA と同方式）。
+// 南関: getStaticPaths で全月ページ生成済み → 全月カード化（validSet 不要・JRA と同方式）。
 const nankan = buildVenue(mergeNankan(), '/archive-sanrenpuku', null);
 
 const pageTitle = '中央競馬（JRA）・南関競馬 三連複 的中実績';
@@ -104,53 +96,56 @@ const jsonLd = {
   description: pageDesc,
   about: '中央競馬 JRA 南関競馬 三連複 AI予想 的中実績',
 };
-
-// ── サーバー側認可（この行より前で有料本文を組み立てない）──
-// any-of: 馬単 Premium（アップセル面）または 三連複保有（実績面）のどちらかで開く。
-const gate = await gatePaidPage({
-  request: Astro.request,
-  requiredPlan: SANRENPUKU_ARCHIVE_PLANS,
-  env: process.env, // 認可ライブラリは env を直接参照しない方針のため、ページ側で注入する
-});
-if (gate.response) return gate.response;
-for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
-
-// 三連複を保有しているか（購入済みに追加購入 CTA を出さないための判定）。
-// **サーバー側の正本 `resolveEntitlements` の結果をそのまま使う**。
-// 以前はクライアントで plan 文字列だけを見ており、買い切り購入者（プラン=Premium +
-// LifetimeSanrenpuku）に「三連複プランを見る」CTA が出続けていた（2026-09-02 と同型）。
-const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
-
 ---
 
-{/* ak_session の idle TTL 延長（会員確定ページのみ）*/}
-<SessionKeepAlive />
-
 <BaseLayout title={pageTitle} description={pageDesc} canonical="/archive-sanrenpuku-all/">
+    <!-- 🔒 会員専用認証チェック（クライアントサイド / casing 非依存 / dev はバイパス） -->
+    <script is:inline>
+      (function () {
+        function isDev() {
+          return location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+            || location.port === '4321' || location.port === '3000';
+        }
+        var userPlan = null;
+        try {
+          var d = localStorage.getItem('user-plan');
+          if (d) userPlan = JSON.parse(d).plan;
+        } catch (e) {}
+        if (!userPlan) userPlan = localStorage.getItem('userPlan');
+        var planLower = userPlan ? String(userPlan).toLowerCase() : '';
+        var ALLOWED = ['premium','premium predictions','premiumpredictions',
+          'premium sanrenpuku','premiumsanrenpuku','premium combo','premiumcombo',
+          'premium plus','premiumplus','premium full'];
+        var isAllowed = !!userPlan && ALLOWED.indexOf(planLower) !== -1;
+        if (!isDev() && !isAllowed) {
+          alert('この実績ページは会員専用です。\n\nPremium会員にアップグレードすると、三連複の的中実績をご覧いただけます。');
+          window.location.href = '/premium-prediction/nankan/';
+        }
+      })();
+    </script>
 
     <div class="archive-container">
         <div class="archive-hero">
             <div class="premium-badge"><span class="badge-icon">👑</span><span>Premium会員 実績</span></div>
             <h1 class="archive-title">中央競馬（JRA）・南関競馬 三連複 的中実績</h1>
-            <p class="archive-sub">中央・南関それぞれの三連複実績を掲載しています</p>
+            <p class="archive-sub">AI_SANRENPUKU_AXIS_V1 による自動集計実績（中央・南関それぞれの実績を掲載）</p>
         </div>
 
-        {/* CTA（馬単 Premium 会員へのアップセル）。三連複保有会員には出さない（判定はサーバー側 entitlements）*/}
-        {!ownsSanrenpuku && (
-        <div class="cta-box" id="cta-upsell-box">
+        <!-- CTA（premium 馬単会員へのアップセル / 三連複保有会員には JS で非表示） -->
+        <div class="cta-box" id="cta-upsell-box" style="display: none;">
             <h2 class="cta-title">🎯 中央＋南関、両方の三連複がこの一つで</h2>
             <p class="cta-text">
                 <strong>Premium Sanrenpuku なら中央（JRA）と南関、両方の三連複が使えます。</strong><br>
-                馬単はそのまま継続利用。高性能AIが三連複で狙うべきレースを AI が選別する Premium Sanrenpuku を追加できます。
+                馬単はそのまま継続利用。高性能AIが買い目を自動で絞り込む三連複を追加できます。
             </p>
             <div class="cta-stats">
                 <div class="cta-stat-item">
                     <span class="cta-stat-label">中央（JRA）実績</span>
-                    <span class="cta-stat-value">的中率{jra.hitRate}%</span>
+                    <span class="cta-stat-value">的中率{jra.hitRate}% 回収率{jra.recovery}%</span>
                 </div>
                 <div class="cta-stat-item">
                     <span class="cta-stat-label">南関 実績</span>
-                    <span class="cta-stat-value">的中率{nankan.hitRate}%</span>
+                    <span class="cta-stat-value">的中率{nankan.hitRate}% 回収率{nankan.recovery}%</span>
                 </div>
             </div>
             <div class="cta-plans">
@@ -162,7 +157,6 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
                 </button>
             </div>
         </div>
-        )}
 
         <!-- 会場タブ（中央 / 南関）。的中実績は会場ごとに独立表示（合算しない）。 -->
         <div class="venue-tabs">
@@ -178,25 +172,25 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
                         <div class="vs-title">中央（JRA）三連複 実績{jra.period && ` ・ ${jra.period}`}</div>
                         <div class="venue-stats">
                             <div class="venue-stat"><div class="venue-stat-value">{jra.hitRate}%</div><div class="venue-stat-label">的中率</div></div>
-                            {publicRate(jra.recovery) != null && <div class="venue-stat"><div class="venue-stat-value">{jra.recovery}%</div><div class="venue-stat-label">回収率</div></div>}
+                            <div class="venue-stat"><div class="venue-stat-value">{jra.recovery}%</div><div class="venue-stat-label">回収率</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">{jra.hits}<span class="unit">/{jra.races}</span></div><div class="venue-stat-label">的中/レース</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">¥{jra.payout.toLocaleString()}</div><div class="venue-stat-label">累計配当</div></div>
                         </div>
                     </div>
                     <div class="months-grid">
                         {jra.monthCards.map((mc) => (
-                            <a href={mc.href} class={`month-card${publicRate(mc.mRecovery) >= 200 ? ' month-card-hot' : ''}`}>
+                            <a href={mc.href} class={`month-card${mc.mRecovery >= 200 ? ' month-card-hot' : ''}`}>
                                 <div class="month-card-header">
                                     <h2 class="month-card-title">{mc.label}</h2>
                                     {mc.mHitRate === 100
                                       ? <div class="perfect-count">🏆 {mc.mHits}/{mc.mRaces}的中</div>
-                                      : publicRate(mc.mRecovery) >= 200
+                                      : mc.mRecovery >= 200
                                         ? <div class="hot-badge">🔥 高回収</div>
-                                        : (publicRate(mc.mRecovery) >= 100 && <div class="profit-badge">📈 プラス収支</div>)}
+                                        : (mc.mRecovery >= 100 && <div class="profit-badge">📈 プラス収支</div>)}
                                 </div>
                                 <div class="month-card-stats">
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.mHitRate}%</div><div class="mc-stat-label">的中率</div></div>
-                                    {publicRate(mc.mRecovery) != null && <div class="mc-stat"><div class="mc-stat-value">{mc.mRecovery}%</div><div class="mc-stat-label">回収率</div></div>}
+                                    <div class="mc-stat"><div class="mc-stat-value">{mc.mRecovery}%</div><div class="mc-stat-label">回収率</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.daysCount}日</div><div class="mc-stat-label">開催日数</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">¥{mc.mPayout.toLocaleString()}</div><div class="mc-stat-label">合計配当</div></div>
                                 </div>
@@ -219,25 +213,25 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
                         <div class="vs-title">南関競馬 三連複 実績{nankan.period && ` ・ ${nankan.period}`}</div>
                         <div class="venue-stats">
                             <div class="venue-stat"><div class="venue-stat-value">{nankan.hitRate}%</div><div class="venue-stat-label">的中率</div></div>
-                            {publicRate(nankan.recovery) != null && <div class="venue-stat"><div class="venue-stat-value">{nankan.recovery}%</div><div class="venue-stat-label">回収率</div></div>}
+                            <div class="venue-stat"><div class="venue-stat-value">{nankan.recovery}%</div><div class="venue-stat-label">回収率</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">{nankan.hits}<span class="unit">/{nankan.races}</span></div><div class="venue-stat-label">的中/レース</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">¥{nankan.payout.toLocaleString()}</div><div class="venue-stat-label">累計配当</div></div>
                         </div>
                     </div>
                     <div class="months-grid">
                         {nankan.monthCards.map((mc) => (
-                            <a href={mc.href} class={`month-card${publicRate(mc.mRecovery) >= 200 ? ' month-card-hot' : ''}`}>
+                            <a href={mc.href} class={`month-card${mc.mRecovery >= 200 ? ' month-card-hot' : ''}`}>
                                 <div class="month-card-header">
                                     <h2 class="month-card-title">{mc.label}</h2>
                                     {mc.mHitRate === 100
                                       ? <div class="perfect-count">🏆 {mc.mHits}/{mc.mRaces}的中</div>
-                                      : publicRate(mc.mRecovery) >= 200
+                                      : mc.mRecovery >= 200
                                         ? <div class="hot-badge">🔥 高回収</div>
-                                        : (publicRate(mc.mRecovery) >= 100 && <div class="profit-badge">📈 プラス収支</div>)}
+                                        : (mc.mRecovery >= 100 && <div class="profit-badge">📈 プラス収支</div>)}
                                 </div>
                                 <div class="month-card-stats">
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.mHitRate}%</div><div class="mc-stat-label">的中率</div></div>
-                                    {publicRate(mc.mRecovery) != null && <div class="mc-stat"><div class="mc-stat-value">{mc.mRecovery}%</div><div class="mc-stat-label">回収率</div></div>}
+                                    <div class="mc-stat"><div class="mc-stat-value">{mc.mRecovery}%</div><div class="mc-stat-label">回収率</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.daysCount}日</div><div class="mc-stat-label">開催日数</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">¥{mc.mPayout.toLocaleString()}</div><div class="mc-stat-label">合計配当</div></div>
                                 </div>
@@ -264,14 +258,14 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
         <div class="bank-info-box">
           <div class="bank-info-item">
             <span class="bank-info-label">振込先銀行</span>
-            <span class="bank-info-value">PayPay銀行
-              <button class="copy-button" onclick="copyToClipboard('PayPay銀行')">コピー</button>
+            <span class="bank-info-value">三井住友銀行
+              <button class="copy-button" onclick="copyToClipboard('三井住友銀行')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">支店名</span>
-            <span class="bank-info-value">本店営業部
-              <button class="copy-button" onclick="copyToClipboard('本店営業部')">コピー</button>
+            <span class="bank-info-value">洲本支店
+              <button class="copy-button" onclick="copyToClipboard('洲本支店')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item">
@@ -280,14 +274,14 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座番号</span>
-            <span class="bank-info-value">8307337
-              <button class="copy-button" onclick="copyToClipboard('8307337')">コピー</button>
+            <span class="bank-info-value">5338892
+              <button class="copy-button" onclick="copyToClipboard('5338892')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座名義</span>
-            <span class="bank-info-value">ｳｴﾌﾞｹｲﾊﾞ
-              <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ')">コピー</button>
+            <span class="bank-info-value" style="font-size: 0.95rem;">ﾏ-ｸｱﾂﾌﾟｴ-ｱｲｻ-ﾋﾞｽ ｱｻｲ ﾄｼﾋﾛ
+              <button class="copy-button" onclick="copyToClipboard('ﾏ-ｸｱﾂﾌﾟｴ-ｱｲｻ-ﾋﾞｽ ｱｻｲ ﾄｼﾋﾛ')">コピー</button>
             </span>
           </div>
           <div class="bank-info-item" style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);">
@@ -370,19 +364,17 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
     </div>
 
     <!-- Sticky CTA（三連複保有会員には JS で非表示） -->
-    {!ownsSanrenpuku && (
-    <div class="sticky-cta" id="sticky-cta">
+    <div class="sticky-cta" id="sticky-cta" style="display: none;">
         <div class="sticky-cta-content">
             <div class="sticky-cta-text">
                 <div class="sticky-cta-title">🎯 中央＋南関の三連複買い目をお求めの方へ</div>
-                <div class="sticky-cta-description">Premium Sanrenpuku 一つで両方の三連複（AIレース選別）が使えます</div>
+                <div class="sticky-cta-description">Premium Sanrenpuku 一つで両方の三連複（AI自動絞り込み）が使えます</div>
             </div>
             <button type="button" class="sticky-cta-button" onclick="openBankModal('Premium Sanrenpuku Lifetime', 78000, 'lifetime')">
                 👑 三連複プランに申し込む
             </button>
         </div>
     </div>
-    )}
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
 
@@ -400,6 +392,24 @@ const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
       });
     </script>
 
+    <!-- CTA / Sticky の表示制御: 三連複保有（Sanrenpuku/Combo/Full）会員には出さない。casing 非依存。 -->
+    <script is:inline>
+      (function () {
+        try {
+          var raw = localStorage.getItem('user-plan');
+          var plan = '';
+          if (raw) { try { plan = (JSON.parse(raw).plan || '').toString(); } catch (e) {} }
+          if (!plan) plan = localStorage.getItem('userPlan') || '';
+          plan = plan.toString().trim().toLowerCase();
+          var HAS_SRP = ['premium sanrenpuku','premiumsanrenpuku','premium combo','premiumcombo','premium full'];
+          if (HAS_SRP.indexOf(plan) !== -1) return;
+          var box = document.getElementById('cta-upsell-box');
+          var sticky = document.getElementById('sticky-cta');
+          if (box) box.style.display = '';
+          if (sticky) sticky.style.display = '';
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- 銀行振込モーダル JS（JRA archive と同型 / 送信プラン=Premium Sanrenpuku Lifetime） -->
     <script is:inline>

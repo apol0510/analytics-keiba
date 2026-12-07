@@ -1,37 +1,11 @@
 ---
-/**
- * dark-horse-picks.astro — 穴馬抽出ツール（無料・公開）
- *
- * ⚠️ **SSR 必須**（`prerender = false`）。静的生成へ戻してはいけない。
- *
- * 2026-08-30 の不具合: このページは `prerender = true` のまま「当日 (todayJst)」を
- * **ビルド時刻**で決めていた。ビルドは前日夕方の自動取込でしか走らないため
- * `todayJst` が前日で固定され、**当日は終日「前日の穴馬」が表示され続けていた**
- * （本番 8/30 12 時の HTML が 2026-08-29 のデータ。当日 8/30 分はリポジトリに揃っていた）。
- *
- * 恒久対応: ページを SSR 化し、
- *   - 「当日」は `jstDateString(new Date())` で **リクエストごと**に決める
- *   - 当日分の computer JSON だけを `loadComputerEntriesForDate()` で **fs から読む**
- *     （旧実装の `import.meta.glob(eager)` は全日付 約41MB をバンドルへ焼き込んでいた）
- *   - 選定は従来どおり `selectTodaysEntries()`（当日完全一致・**過去日 fallback なし**）
- *
- * 外部 API（Airtable / SendGrid 等）はこの経路では**一切呼ばない**。読むのは fs のみ。
- * SSR 関数へ当日分の `src/data/computer` を残すのは runtimeDataRetention.js の責務
- * （`computer/{jra,nankan}` を BUILD_ONLY_SUBTREES へ戻すと当日分が消える）。
- */
 import '../styles/global.css';
-import { selectTodaysEntries, jstDateString } from '../lib/darkHorse/selectTodaysDarkHorses.js';
-import { loadComputerEntriesForDate } from '../lib/darkHorse/loadComputerEntriesForDate.js';
-import { setPublicCdnCache } from '../lib/cdnCache.mjs';
+import { selectTodaysEntries } from '../lib/darkHorse/selectTodaysDarkHorses.js';
 
-export const prerender = false;
+export const prerender = true;
 
-// 日付が変われば内容が変わる。ブラウザには寝かせず必ず再検証させる。
-Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
-// エッジ（全拠点共有）には載せる。**JST 0 時を越えて保持しない**ので「前日表示」は再発しない
-// （lib/cdnCache.mjs の setPublicCdnCache・2026-12-02 Functions 起動の削減）。当日分の更新は deploy で即時に入れ替わる。
-// ⚠️ Cookie・会員判定を使わないことが前提（check-cdn-cache-safety.mjs が CI で検査）。
-setPublicCdnCache(Astro);
+// keiba-data-shared から取り込んだ computer JSON を読み込み（src/data/computer/{jra,nankan}/...）
+const modules = import.meta.glob('/src/data/computer/**/*.json', { eager: true });
 
 const VENUE_LABEL_JA = {
   TOK: '東京', NAK: '中山', KYO: '京都', HAN: '阪神', CHU: '中京',
@@ -39,15 +13,29 @@ const VENUE_LABEL_JA = {
   OOI: '大井', KAW: '川崎', FUN: '船橋', URA: '浦和'
 };
 
-// 開催日（**リクエスト時** JST の今日）と完全一致するものだけを表示対象にする。
+// 各 JSON を venue エントリに正規化
+const allEntries = Object.entries(modules)
+  .map(([path, mod]) => {
+    const m = path.match(/\/computer\/(jra|nankan)\/(\d{4})\/(\d{2})\/(\d{4}-\d{2}-\d{2})-([A-Z]+)\.json$/);
+    if (!m) return null;
+    const [, category, , , date, venueCode] = m;
+    const data = (mod && mod.default) ? mod.default : mod;
+    if (!data || !Array.isArray(data.races)) return null;
+    return { path, category, date, venueCode, data };
+  })
+  .filter(Boolean);
+
+// 開催日（JST の今日）と完全一致するものだけを表示対象にする。
 // - 過去日も未来日も出さない（次週の JRA データが先行アップされていても今日でなければ出さない）
 // - 今日 0 件なら fallback せず「本日の穴馬候補はまだ公開されていません」を出す
-const todayJst = jstDateString(new Date());
-
-// 当日分の computer JSON だけを fs から読む（他日は読み込まない＝混入しない）。
-const allEntries = loadComputerEntriesForDate(todayJst);
+const todayJst = (() => {
+  const now = new Date();
+  const jstMs = now.getTime() + 9 * 60 * 60 * 1000;
+  return new Date(jstMs).toISOString().slice(0, 10);
+})();
 
 // 選定は純粋ヘルパに集約（todayJst 完全一致 & darkHorses あり・過去日 fallback なし）。
+// 挙動は従来と同一（darkHorses 判定 → 当日一致の 2 段を 1 関数へ）。
 const todayEntries = selectTodaysEntries(allEntries, todayJst);
 
 // カテゴリごとに今日の日付を記録（client 側 storage key で利用）
@@ -169,12 +157,12 @@ function formatJpDate(date) {
     <title>中央・南関 穴馬抽出ツール【無料】本日の狙い目をAI自動抽出 | KEIBA Analytics</title>
     <meta name="description" content="中央競馬（JRA）と南関競馬の穴馬候補をAI分析で自動抽出。レース別に狙い目の穴馬と妙味馬を表示します。" />
     <meta name="keywords" content="中央競馬,JRA,南関競馬,穴馬,穴馬抽出,AI予想,妙味馬,予想,競馬ツール" />
-    <link rel="canonical" href="https://analytics.keiba.link/dark-horse-picks/" />
+    <link rel="canonical" href="https://analytics.keiba.link/dark-horse-picks" />
 
     <meta property="og:title" content="中央・南関 穴馬抽出ツール【無料】" />
     <meta property="og:description" content="中央競馬（JRA）と南関競馬の穴馬候補を自動抽出。レース別に狙い目を表示。" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://analytics.keiba.link/dark-horse-picks/" />
+    <meta property="og:url" content="https://analytics.keiba.link/dark-horse-picks" />
     <meta property="og:site_name" content="KEIBA Analytics" />
     <meta property="og:locale" content="ja_JP" />
 
@@ -333,6 +321,13 @@ function formatJpDate(date) {
                         <li><span class="tag tag-darkhorse inline">穴馬</span>：指数評価と前走内容から巻き返し余地を見込める一頭</li>
                         <li><span class="tag tag-value inline">妙味馬</span>：指数評価とのバランスから拾える一頭</li>
                         <li><span class="tag tag-fallback inline">注目候補</span>：通常条件に該当する馬が少ないレースで、補助的に抽出した一頭</li>
+                    </ul>
+                </div>
+                <div class="how-card">
+                    <h3>⚠️ 注意事項</h3>
+                    <ul>
+                        <li>過去データに基づくAI抽出のため、的中を保証するものではありません</li>
+                        <li>当日のコンディションも併せてご確認ください</li>
                     </ul>
                 </div>
             </div>
@@ -1377,7 +1372,7 @@ function formatJpDate(date) {
         .how-it-works { margin: 56px 0 32px; }
         .how-it-works h2 { color: #f1f5f9; font-size: 1.3rem; margin: 0 0 16px; }
         .how-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
-        @media (min-width: 800px) { .how-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (min-width: 800px) { .how-grid { grid-template-columns: repeat(3, 1fr); } }
         .how-card {
             padding: 18px;
             background: rgba(15, 23, 42, 0.6);

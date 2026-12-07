@@ -1,6 +1,4 @@
 ---
-import { publicRate } from '../../lib/results/recoveryVisibility.js';
-import { setPublicCdnCache } from '../../lib/cdnCache.mjs';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -34,14 +32,8 @@ const pageTitle = view
   ? `有料版 買い目実績【${CATEGORY_LABEL}】${dateLabel}`
   : `有料版 買い目実績【${CATEGORY_LABEL}】`;
 const pageDescription = view
-  ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}${publicRate(view.recoveryRate) != null ? `・回収率${view.recoveryRate}%` : ''}。毎日自動更新。`
+  ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}・回収率${view.recoveryRate}%。毎日自動更新。`
   : `${CATEGORY_LABEL}の有料版で配信したメインレース買い目の結果を毎日公開。`;
-
-// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
-// ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
-// ⚠️ このページは Cookie も会員判定も使っていないことが前提
-//    （check-cdn-cache-safety.mjs が CI で検査する）。
-setPublicCdnCache(Astro);
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -74,14 +66,7 @@ setPublicCdnCache(Astro);
             <span class="sc-date">🗓 {dateLabel}</span>
             <span class="sc-venue">{view.venueLabel}</span>
           </div>
-          {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
           <div class="sc-summary-stats">
-            {view.totalPayout > 0 && (
-              <div class="sc-stat">
-                <div class="sc-stat-value profit">¥{view.totalPayout.toLocaleString()}</div>
-                <div class="sc-stat-label">合計配当</div>
-              </div>
-            )}
             <div class="sc-stat">
               <div class="sc-stat-value">{view.hitRaces}/{view.totalRaces}</div>
               <div class="sc-stat-label">的中レース</div>
@@ -92,7 +77,11 @@ setPublicCdnCache(Astro);
                 <div class="sc-stat-label">的中率</div>
               </div>
             )}
-            {publicRate(view.recoveryRate) != null && (
+            <div class="sc-stat">
+              <div class="sc-stat-value">{view.totalBetPoints}点</div>
+              <div class="sc-stat-label">購入点数</div>
+            </div>
+            {view.recoveryRate != null && (
               <div class="sc-stat">
                 <div class={`sc-stat-value ${Number(view.recoveryRate) >= 100 ? 'profit' : ''}`}>
                   {view.recoveryRate}%
@@ -120,7 +109,7 @@ setPublicCdnCache(Astro);
                 </div>
 
                 <div class="sc-bet">
-                  <span class="sc-bet-label">配信買い目</span>
+                  <span class="sc-bet-label">配信買い目<span class="sc-bet-type">馬単 {g.mainRace.betPoints}点</span></span>
                   <div class="sc-bet-line">
                     <span class="sc-honmei">{g.mainRace.honmei}</span>
                     <span class="sc-arrow">{g.mainRace.displayArrow}</span>
@@ -135,7 +124,7 @@ setPublicCdnCache(Astro);
                 <div class="sc-result">
                   {g.mainRace.isHit ? (
                     <>
-                      <span class="sc-hit-badge">✅ {g.mainRace.hitByOsae ? "抑えで的中" : "的中"}</span>
+                      <span class="sc-hit-badge">✅ 的中</span>
                       {g.mainRace.combination && (
                         <span class="sc-hit-combo">{g.mainRace.combination}</span>
                       )}
@@ -182,11 +171,6 @@ setPublicCdnCache(Astro);
         </section>
       </>
     )}
-    {/* 2026-09-28: 過去の開催日の予想と結果（恒久ページ）への入口 */}
-    <p class="sc-archive-link">
-      {view && <a href={`/free-prediction/nankan/${view.date}/`}>この日の全レースの印と結果</a>}
-      <a href="/free-prediction/nankan/archive/">過去の開催日の予想と結果 一覧</a>
-    </p>
   </main>
 </BaseLayout>
 
@@ -230,8 +214,6 @@ setPublicCdnCache(Astro);
     margin: 0 0 1.25rem;
     strong { color: #f5c542; }
   }
-  .sc-archive-link { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin: 1.5rem 0 0; font-size: .88rem; }
-  .sc-archive-link a { color: #7dd3fc; text-decoration: none; }
   .sc-cat-switch {
     display: inline-flex;
     gap: 0.4rem;
@@ -429,7 +411,6 @@ setPublicCdnCache(Astro);
   .sc-chip-mark { font-size: 0.85rem; line-height: 1; }
   .sc-chip.miss .sc-chip-mark { color: rgba(255, 255, 255, 0.4); }
 
-  .sc-ai-note { margin: 10px 0 0; font-size: 0.72rem; color: rgba(203, 213, 225, 0.55); text-align: right; }
   .sc-note {
     font-size: 0.78rem;
     color: #999;

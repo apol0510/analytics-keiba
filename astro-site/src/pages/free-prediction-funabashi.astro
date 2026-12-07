@@ -50,10 +50,10 @@ const mainHorseScore = getHorseConfidenceFromMark(mainRace.horses.main);
 const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
 ---
 
-<BaseLayout title={`AI予想分析 | ${raceInfo.title}`} description={`AI技術による${raceInfo.track}競馬${raceInfo.raceName}の詳細分析。機械学習モデルによる高精度予想を無料で提供中。`} canonical="/free/nankan/funabashi/" noindex={true}>
+<BaseLayout title={`AI予想分析 | ${raceInfo.title}`} description={`AI技術による${raceInfo.track}競馬${raceInfo.raceName}の詳細分析。機械学習モデルによる高精度予想を無料で提供中。`} canonical="/free-prediction/nankan/" noindex={true}>
   <div style="margin:16px 0;padding:14px 18px;border:1px solid rgba(59,130,246,.4);border-radius:10px;background:rgba(59,130,246,.1);color:#e2e8f0;font-size:.95rem;line-height:1.6;">
     📢 このページは新しい<strong>南関統合 無料予想ページ</strong>へ移動しました。最新の予想（大井・船橋・川崎・浦和を会場切替で表示）は
-    <a href="/free/nankan/" style="color:#60a5fa;font-weight:700;text-decoration:underline;">こちら →</a>
+    <a href="/free-prediction/nankan/" style="color:#60a5fa;font-weight:700;text-decoration:underline;">こちら →</a>
   </div>
     <div class="container">
         <!-- ヘッダーセクション -->
@@ -158,7 +158,7 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
                                         <div class="analysis-section">
                                             <h2 class="section-title">
                                                 <span>🤖</span>
-                                                <span>AIモデル選出馬 - AI総合指数（能力指数×独自評価4項目）</span>
+                                                <span>AIモデル選出馬 - XGBoost×LSTM統合分析</span>
                                             </h2>
 
                                             {/* 本命馬表示 */}
@@ -374,7 +374,7 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
 
         <!-- アーカイブリンク -->
         <div class="archive-link-section">
-            <a href="/free-prediction/nankan/archive/" class="archive-link">
+            <a href="/archive/nankan/" class="archive-link">
                 <span class="archive-icon">📚</span>
                 <span class="archive-text">過去の的中実績アーカイブを見る</span>
                 <span class="archive-arrow">→</span>
@@ -453,10 +453,16 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
 
         </div>
 
+        <!-- 免責事項 -->
+        <div style="background:rgba(245,158,11,.1);padding:20px;border-radius:10px;border:1px solid rgba(245,158,11,.2);margin-top:30px">
+            <h3 style="color:#f59e0b;margin-bottom:15px">⚠️ 免責事項</h3>
+            <p style="color:#e2e8f0;line-height:1.6">競馬予想は投資の一種です。必ず余裕資金の範囲内で楽しみ、自己責任でご利用ください。当予想による損失については一切の責任を負いません。</p>
+        </div>
+
         <!-- 過去の予想アーカイブリンク（控えめ） -->
         <div style="margin-top:40px;padding-top:20px;border-top:1px solid rgba(148,163,184,.1);text-align:center">
-            <a href="/archive/nankan/" style="color:#64748b;font-size:0.9rem;text-decoration:none;opacity:0.7;transition:opacity 0.3s ease" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
-                📅 過去の予想と結果（開催日別）
+            <a href="/free-prediction/archive/" style="color:#64748b;font-size:0.9rem;text-decoration:none;opacity:0.7;transition:opacity 0.3s ease" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
+                📅 過去の予想を見る
             </a>
         </div>
         </div>
@@ -1791,23 +1797,24 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
     .dark-horse-link-btn {
         display: flex;
         align-items: center;
-        gap: 12px;
-        background: rgba(245, 158, 11, .08);
-        border: 1px solid rgba(245, 158, 11, .28);
-        border-radius: 12px;
-        padding: 14px 18px;
+        gap: 15px;
+        background: linear-gradient(135deg, #f59e0b, #ea580c);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-radius: 16px;
+        padding: 20px 24px;
         text-decoration: none;
-        transition: background .2s ease, border-color .2s ease;
+        transition: all 0.3s ease;
         cursor: pointer;
     }
 
     .dark-horse-link-btn:hover {
-        background: rgba(245, 158, 11, .14);
-        border-color: rgba(245, 158, 11, .45);
+        transform: translateY(-3px);
+        box-shadow: 0 12px 30px rgba(245, 158, 11, 0.4);
+        border-color: rgba(245, 158, 11, 0.5);
     }
 
     .dark-horse-icon {
-        font-size: 1.35rem;
+        font-size: 2rem;
         flex-shrink: 0;
     }
 
@@ -1819,22 +1826,22 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
     }
 
     .dark-horse-title {
-        color: #fbbf24;
-        font-size: .95rem;
-        font-weight: 600;
+        color: white;
+        font-size: 1.1rem;
+        font-weight: 700;
         line-height: 1.2;
     }
 
     .dark-horse-subtitle {
-        color: rgba(226, 232, 240, .65);
-        font-size: .8rem;
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 0.9rem;
         line-height: 1.3;
     }
 
     .dark-horse-arrow {
-        color: rgba(251, 191, 36, .85);
-        font-size: 1.05rem;
-        font-weight: 600;
+        color: white;
+        font-size: 1.5rem;
+        font-weight: 700;
         transition: transform 0.3s ease;
         flex-shrink: 0;
     }
@@ -1846,20 +1853,20 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
     /* モバイル対応 */
     @media (max-width: 768px) {
         .dark-horse-link-btn {
-            padding: 12px 14px;
+            padding: 16px 20px;
             gap: 12px;
         }
 
         .dark-horse-icon {
-            font-size: 1.15rem;
+            font-size: 1.5rem;
         }
 
         .dark-horse-title {
-            font-size: .9rem;
+            font-size: 1rem;
         }
 
         .dark-horse-subtitle {
-            font-size: .78rem;
+            font-size: 0.85rem;
         }
 
         .dark-horse-arrow {
@@ -1910,6 +1917,20 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
                     user: { legacy: true }, 
                     plan: userPlan || 'free' 
                 };
+            }
+
+            // 3. 旧形式のtest_subscription_データをチェック
+            const testSubscriptionKeys = Object.keys(localStorage).filter(key => key.startsWith('test_subscription_'));
+            if (testSubscriptionKeys.length > 0) {
+                try {
+                    const testData = JSON.parse(localStorage.getItem(testSubscriptionKeys[0]));
+                    return { 
+                        user: { id: testData.userId, legacy: true }, 
+                        plan: testData.planType.toLowerCase() 
+                    };
+                } catch (error) {
+                    console.error('Test subscription data parsing error:', error);
+                }
             }
 
             // 4. デフォルトは未登録
@@ -2038,15 +2059,38 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
         window[`toggleRace${i}R`] = createToggleFunction(i);
     }
 
+    // デバッグ用：テスト認証関数を直接定義
+    window.setTestAuth = function(plan = 'premium') {
+        const userData = {
+            email: 'test@example.com',
+            plan: plan,
+            name: 'テストユーザー',
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+        };
+        localStorage.setItem('user-plan', JSON.stringify(userData));
+        localStorage.setItem('isLoggedIn', 'true');
+        localStorage.setItem('userPlan', plan);
+        console.log(`✅ テスト認証設定完了: ${plan}会員`);
+        setTimeout(() => location.reload(), 100);
+    };
 
+    window.clearTestAuth = function() {
+        localStorage.removeItem('user-plan');
+        localStorage.removeItem('isLoggedIn');
+        localStorage.removeItem('userPlan');
+        console.log('🗑️ テスト認証データをクリアしました');
+        setTimeout(() => location.reload(), 100);
+    };
 
+    console.log('🛠️ テスト認証関数準備完了: setTestAuth("free"), clearTestAuth()');
 
     // ページ読み込み後に実行
     document.addEventListener('DOMContentLoaded', function() {
         console.log('🚀 DOMContentLoaded - 無料会員アクセスチェック開始');
         checkFreeMemberAccess();
 
-        // LocalStorage変更時にも再チェック（他タブでのログイン/ログアウト反映）
+        // LocalStorage変更時にも再チェック（setTestAuthからのリロード後）
         window.addEventListener('storage', function() {
             console.log('📦 LocalStorage変更検知 - アクセスチェック再実行');
             setTimeout(() => checkFreeMemberAccess(), 100);

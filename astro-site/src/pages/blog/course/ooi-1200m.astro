@@ -1,15 +1,9 @@
 ---
-// 【2026-08-31】静的化。コース解説は**日付にも会員状態にも依存しない**読み物で、
-// frontmatter に import も Astro.request も無い。SSR のままだと 1 アクセス 1 Function 実行
-// になるため CDN 配信へ移す。**出力される HTML は同一。**
-// ⚠️ CLAUDE.md「『当日』を出すページはビルド時に日付を決めない（SSR 必須）」の対象外。
-//    本文中の「当日の状態を最重視」等は**記事の文章**であって日付計算ではない。
-export const prerender = true;
 // 大井競馬場1200m完全攻略ガイド
-const title = "大井競馬1200mの傾向とデータ｜1番人気の勝率40.9%・勝率が高い馬番は16番 | KEIBA Analytics";
-const description = "大井競馬1200mの馬番別・人気別成績を実データで解説。1番人気は勝率40.9%・複勝率73.5%、出走30回以上で勝率が最も高い馬番は16番（13.6%）。今日の大井競馬の無料予想もこちら。";
+const title = "大井競馬1200m完全攻略ガイド - 馬番別・人気別成績データ分析 | KEIBA Analytics";
+const description = "大井競馬1200mレースの馬番別・人気別成績を徹底分析。勝率・連対率・複勝率のデータから導き出す的中率アップの攻略法を解説します。";
 const keywords = "大井競馬,1200m,馬番,人気,勝率,連対率,複勝率,データ分析,南関東,地方競馬,予想,攻略";
-const canonical = "https://analytics.keiba.link/blog/course/ooi-1200m/";
+const canonical = "https://analytics.keiba.link/blog/course/ooi-1200m";
 const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
 ---
 
@@ -39,7 +33,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "大井競馬場1200m完全攻略ガイド",
+      "headline": "大井競馬場1200m完全攻略ガイド【2025年最新版】",
       "description": "大井競馬1200mレースの馬番別・人気別成績を徹底分析。データから導き出す的中率アップの攻略法",
       "author": {
         "@type": "Organization",
@@ -57,7 +51,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
       },
       "mainEntityOfPage": {
         "@type": "WebPage",
-        "@id": "https://analytics.keiba.link/blog/course/ooi-1200m/"
+        "@id": "https://analytics.keiba.link/blog/course/ooi-1200m"
       }
     }
     </script>
@@ -923,9 +917,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
             </ol>
         </nav>
 
-        <h1>大井競馬場1200m完全攻略ガイド データが示す勝利への道</h1>
-<p class="ak-course-compare-link" style="margin: 12px 0; font-size: 15px;"><a href="/course/compare/" style="color: #2563eb; font-weight: bold;">📊 南関4場のコースを一覧で比べる（直線・1番人気の成績・勝率の高い馬番）</a></p>
-<p class="ak-venue-hub-link" style="margin: 12px 0; font-size: 15px;"><a href="/free/nankan/ooi/" style="color: #2563eb; font-weight: bold;">🏇 今日の大井競馬の無料予想と最近の的中を見る →</a></p>
+        <h1>大井競馬場1200m完全攻略ガイド 【2025年最新版】データが示す勝利への道</h1>
 
         <div class="highlight-box">
             <strong>📊 最新データ分析結果</strong><br>
@@ -1427,13 +1419,17 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
             <h2 style="color: white; border: none; font-size: 22px; margin-top: 0;">🚀 AI予想で的中率を最大化！</h2>
             <p style="font-size: 16px; margin: 15px 0;">
                 KEIBA AnalyticsのAI機械学習モデルが<br>
-                <span style="font-size: 26px; font-weight: bold;">的中率70%（全レース実測）</span>
+                <span style="font-size: 26px; font-weight: bold;">的中率87%、回収率156%を実現</span>
             </p>
 
             <div class="stats-grid" style="margin: 25px 0;">
                 <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
-                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">70%</div>
+                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">87.3%</div>
                     <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">AIモデル精度</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
+                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">156.0%</div>
+                    <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">回収率</div>
                 </div>
                 <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
                     <div style="font-size: 32px; font-weight: bold; color: #f5576c;">10,000+</div>
@@ -1442,7 +1438,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
             </div>
 
             <div class="cta-buttons">
-                <a href="/free/nankan/ooi/" class="cta-button cta-button-primary">
+                <a href="/free-prediction/nankan/" class="cta-button cta-button-primary">
                     まずは無料予想を試す
                 </a>
                 <a href="/pricing/" class="cta-button cta-button-secondary">

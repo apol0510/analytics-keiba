@@ -1,5 +1,4 @@
 ---
-import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 export const prerender = false;
 /**
  * Premium Plus — 1 日 1 鞍・三連単フォーメーションの単品商品
@@ -25,36 +24,13 @@ export const prerender = false;
  *   満足度4.9 / 継続率94%」は根拠のない固定値で、更新も止まっていた）
  */
 import AccessControl from '../components/AccessControl.astro';
-import SessionKeepAlive from '../components/SessionKeepAlive.astro';
 import { verifyPlanAccess, PREMIUM_PLUS_CANDIDATE_PLANS } from '../lib/auth/index.js';
 import ppResultsRaw from '../data/premiumPlusResults.json';
-import { computeStats, latestCards, sortResults, hitResults, formatYen, formatYenShort, LEDGER_LIMIT } from '../lib/premiumPlusResults.js';
+import { computeStats, latestCards, sortResults, formatYen, formatYenShort } from '../lib/premiumPlusResults.js';
 import PremiumPlusReceiptCardV2 from '../components/premium-plus/PremiumPlusReceiptCardV2.astro';
 import { PP_RELEASE_COPY, intakeCopy } from '../lib/premiumPlus/premiumPlusRelease.js';
-// 「いま売っているのは何日分か」の単一源。表示・注文はここだけを使う
-import { resolveSaleTarget, buildSaleProductName } from '../lib/premiumPlus/premiumPlusSaleDate.js';
-import { shapeRaceCalendar } from '../lib/premiumPlus/premiumPlusRaceCalendar.js';
-import ppRaceCalendar from '../data/premiumPlusRaceCalendar.json';
 import { resolveUpsellForCustomer, UPSELL_CHANNEL } from '../lib/upsell/upsellTarget.js';
-// 受付休止ページ（停止中に直 URL で来たお客様を 404 で追い返さない）
-import {
-  readReopenCoupon, describeCouponForMember, isReopenCouponEnabled,
-  PP_REOPEN_COUPON_SOURCE,
-} from '../lib/premiumPlus/premiumPlusReopenCoupon.js';
-import { renderPauseNoticeHtml } from '../lib/premiumPlus/premiumPlusPauseNoticePage.js';
-// 再募集の開始日時（`reopenStartsAt`）の単一源。**全ての面がここから読む**。
-// ⚠️ ここで言う期限はクーポンの利用期限（開始 + 14 日）。会員権の期限とは無関係で、
-//    このページは会員判定を一切再実装しない（正本は resolveEntitlements）。
-import { loadReopenStart } from '../lib/premiumPlus/premiumPlusReopenStartStore.js';
-import { withReopenStart } from '../lib/premiumPlus/premiumPlusReopenStart.js';
-// 「取得できるか」の単一源（**販売停止フラグでは決めない**）
-import { resolveCouponAccess } from '../lib/premiumPlus/premiumPlusCouponAccess.js';
-// 申込モーダル内のクーポン適用 UI（金額はサーバーの単一源から取る）
-import PremiumPlusCouponApply from '../components/PremiumPlusCouponApply.astro';
 import { lookupCustomerFields } from '../lib/premiumPlus/purchaseAnchorLookup.js';
-import { recordPlusPageView, readPlusSourceFromUrl, makeRedisCmd } from '../lib/premiumPlus/premiumPlusFunnelServer.js';
-import { createOrderStore } from '../lib/premiumPlus/premiumPlusOrderService.js';
-import { isRepeatEligible } from '../lib/premiumPlus/premiumPlusPass.js';
 
 // --- SSR プラン認可（真実源） ---
 const access = await verifyPlanAccess({
@@ -87,8 +63,6 @@ const ppFields = await lookupCustomerFields({
 // 会員状態は既存の権限正本（resolveEntitlements）を再利用する。Plus 専用の権限判定は作らない。
 // 販売導線の選択（UpsellTarget）も同じ単一源で評価する。
 // sanrenpuku / none 指定の会員は商品ページ自体を開けない（2 商品を並べない・存在秘匿）。
-// 販売の一時停止（PremiumPlusSalePaused）は member → release の単一源が読む。
-// 停止中は showProductPage が false になり、下の判定でこのページは 404 になる。
 const ppUpsell = resolveUpsellForCustomer({
   fields: ppFields,
   nowMs: ppNow,
@@ -96,53 +70,6 @@ const ppUpsell = resolveUpsellForCustomer({
 });
 const ppRelease = ppUpsell.plusRelease;
 if (ppUpsell.channel !== UPSELL_CHANNEL.PLUS || !ppRelease.showProductPage) {
-  // ── 販売を一時停止している対象会員だけは 404 にしない ──────────────
-  // 以前この URL を保存されたお客様を「ページが消えた」扱いで追い返さないため、
-  // 受付休止のご案内と、募集再開時の優待クーポン取得だけを出す。
-  // ⚠️ 購入 CTA・価格・申込経路は 1 つも出さない（販売停止は維持したまま）。
-  //    誰に出すかの判定は単一源 `pauseNotice`（停止を外したら商品ページを
-  //    見られたはずの人だけ）。それ以外は従来どおり 404 のまま。
-  if (ppUpsell.pauseNotice?.showPauseNotice === true) {
-    const ppCoupon = readReopenCoupon(ppFields);
-    // ⚠️ 再募集の開始は**会員ごと**。必ず**この会員の** recordId で読む
-    //    （サイト全体で 1 個の開始日時は存在しない）。
-    const ppReopen = await loadReopenStart({
-      recordId: access.payload?.sub || null, env: process.env,
-    });
-    // ⚠️ 取得できるかは**停止中かどうかではない**。その会員の再募集が開始済みで期限内か。
-    //    未開始の会員には取得 CTA を出さない（「募集再開のご案内をお待ちください」になる）。
-    const ppCouponAccess = resolveCouponAccess({
-      audience: ppUpsell.plusAudience?.isPlusAudience === true,
-      // ここは販売停止中の会員に出す受付休止ページ。配る相手はまさに「買えない人」
-      salePaused: ppRelease.salePaused === true,
-      reopen: ppReopen,
-      fields: ppFields,
-      nowMs: ppNow,
-      storageReady: isReopenCouponEnabled(process.env),
-    });
-    const ppCouponView = describeCouponForMember({
-      coupon: ppCoupon,
-      paused: true,
-      claimable: ppCouponAccess.canClaim,
-      storageReady: isReopenCouponEnabled(process.env),
-      def: withReopenStart(ppReopen.startsAtIso),
-    });
-    return new Response(
-      renderPauseNoticeHtml({
-        coupon: ppCouponView,
-        source: PP_REOPEN_COUPON_SOURCE.PAUSE_NOTICE,
-      }),
-      {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'private, no-store',
-          'X-Robots-Tag': 'noindex, nofollow',
-          Vary: 'Cookie',
-        },
-      },
-    );
-  }
   // PHASE 1 / 2 は商品ページ自体を公開しない。認可 NG と同じ 404（存在秘匿）。
   return new Response('Not Found', {
     status: 404,
@@ -153,25 +80,6 @@ if (ppUpsell.channel !== UPSELL_CHANNEL.PLUS || !ppRelease.showProductPage) {
   });
 }
 const ppIntake = intakeCopy(ppRelease.intake);
-// 対象日（16:30 以降は翌日分）。**購入ボタンの近くに必ず出す**
-// 対象日（16:30 以降は翌暦日）。例外日だけ次の販売日へ送る
-const ppSale = resolveSaleTarget(ppNow, { calendar: shapeRaceCalendar(ppRaceCalendar) });
-
-// --- 実閲覧の記録（商品ページ到達）---
-// ここまで来た時点で SSR 認可を通っており recordId が確定している。クライアント JS に任せると
-// JS 無効・広告ブロック・即離脱で落ちるため、サーバー側で数える。
-// Redis へ recordId だけ書き、Airtable へは 1 バイトも書かない。
-// 失敗・未設定・遅延は「未確認」のまま（0 回とは記録しない）で、ページは通常どおり返す。
-await recordPlusPageView({
-  recordId: access.payload?.sub || null,
-  env: process.env,
-  userAgent: Astro.request.headers.get('user-agent') || '',
-  nowMs: ppNow,
-  // どのリンクから来たか（`?from=dashboard` / `?from=sanrenpuku`）。
-  // ⚠️ URL は自由に付けられるので、allow-list を通した値だけを記録する。
-  //    該当しなければ null（合計にだけ数える。推測で振り分けない）。
-  source: readPlusSourceFromUrl(Astro.url),
-});
 
 // 会員別レスポンス。CDN に共有キャッシュさせない。
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -180,22 +88,8 @@ Astro.response.headers.set('Vary', 'Cookie');
 const PRICE = 68000;
 const LIST_PRICE = 98000;
 
-// 初回のみ ¥68,000。一度購入した会員の次回は定価 ¥98,000 を表示し、申込はマイページ
-// （「価格据え置きの枠確保」の単品 ¥98,000 / 10鞍確保枠 / 年間枠）へ案内する（2026-10-04 MK 決定）。
-// 申込 API（bank-transfer-application）も同じ判定で初回価格の申込を止める。台帳を読めなければ通常表示。
-let ppRepeatMember = false;
-try {
-  const cmdR = makeRedisCmd(process.env);
-  if (cmdR && access.payload?.sub) {
-    ppRepeatMember = isRepeatEligible(await createOrderStore({ redisCmd: cmdR }).list(), access.payload.sub);
-  }
-} catch { ppRepeatMember = false; }
-// 画面に出す価格（PRICE は初回価格の正本としてそのまま残す）
-const SHOWN_PRICE = ppRepeatMember ? LIST_PRICE : PRICE;
-
 // --- 実績台帳（git コミット / 管理画面 premium-plus-results から入力）---
 // 数値は computeStats() の自動集計のみ（手書き禁止）。10 鞍未満は非表示。
-// 回収率カードは MK 指示（2026-09-08）で非掲載。復活させないこと。
 const ppStats = computeStats(ppResultsRaw);
 const PP_WD = ['日', '月', '火', '水', '木', '金', '土'];
 const ppFmtDate = (d) => {
@@ -210,10 +104,7 @@ const ppFmtDate = (d) => {
 };
 // カード描画は本番検証済みの自己完結コンポーネント PremiumPlusReceiptCardV2 に委譲
 // （受付日時整形・勝ち馬ハイライト・防御正規化はコンポーネント側）。ここでは台帳を read-only で渡すだけ。
-// 掲載枚数の単一源は premiumPlusResults.js の CARD_LIMIT（現在 7 枚）。ここに数字を書かない
-// 販売ページは的中した回だけを出す（MK 2026-11-25・共通 A-2）。全件は /results-showcase/premium-plus/
-const ppHits = hitResults(ppResultsRaw);
-const ppCards = latestCards(ppHits);
+const ppCards = latestCards(ppResultsRaw, { limit: 8 });
 
 // --- 本日の1鞍ティザー（購入導線・買い目はロック） ---
 // 会場サーキットは曜日から導出（平日=南関/SPAT4 ・ 土日=中央/JRA）。特定会場は伏せる（推測で会場名を書かない）。
@@ -227,47 +118,15 @@ const ppToday = {
   isChuo: ppTodayIsChuo,
 };
 
-// --- ティザーは**販売対象日**に合わせる（16:30 以降は翌日分）-------------
-// ⚠️ ここを ppToday（今日）のままにすると、16:30 以降に同じ画面へ
-//    「本日の 1 鞍 8/14」と購入ブロックの「8月15日分」が並び、
-//    どちらを買うのか分からなくなる。見出し・日付・開催区分・ボタン文言は
-//    すべて **ppSale（単一源）** から作る。
-const ppTodayStr = `${ppToday.y}-${String(ppToday.m).padStart(2, '0')}-${String(ppToday.d).padStart(2, '0')}`;
-const ppTeaser = (() => {
-  // 売れないとき（例外日が連続する異常時のみ）は従来どおり本日を出す
-  if (!ppSale.sellable || !ppSale.date) {
-    return {
-      y: ppToday.y, m: ppToday.m, d: ppToday.d, wd: ppToday.wd,
-      isChuo: ppToday.isChuo,
-      circuitLabel: ppToday.isChuo ? '基本：中央' : '基本：南関',
-      isToday: true,
-    };
-  }
-  const [y, m, d] = ppSale.date.split('-').map(Number);
-  return {
-    y, m, d,
-    // UTC 正午基準で曜日だけを取る（タイムゾーンの影響を受けない）
-    wd: PP_WD[new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()],
-    isChuo: ppSale.circuit === 'chuo',
-    circuitLabel: ppSale.circuitLabel,
-    isToday: ppSale.date === ppTodayStr,
-  };
-})();
-// 対象日が今日なら従来どおり「本日」。今日でないときだけ日付で言い切る
-const ppTeaserEyebrow = ppTeaser.isToday ? '本日の 1 鞍' : `${ppTeaser.m}月${ppTeaser.d}日の 1 鞍`;
-const ppTeaserCta = ppTeaser.isToday ? '🔓 本日の1鞍を抽出する' : `🔓 ${ppTeaser.m}月${ppTeaser.d}日の1鞍を抽出する`;
-
-// --- 直近の的中帯（的中した回の最新 LEDGER_LIMIT 件まで・古いものから落ちる）---
+// --- 連勝レジャー帯（台帳の全件を最新順で・すべて掲載）---
 // 数値は台帳の実データのみ（手書き禁止）。payout は formatYenShort で短縮表示。
-// ⚠️ 件数は LEDGER_LIMIT が単一源。ここにも見出しにも数字を書かない
-//    （かつて slice(0,14) に対し見出しが「すべて掲載」で、15 件目から黙って嘘になる状態だった）。
-const ppLedger = sortResults(ppHits).slice(0, LEDGER_LIMIT).map((e) => ({
+const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
   short: ppFmtDate(e.date).short,
-  payoutShort: formatYenShort(e.payout),
+  isHit: !!e.isHit,
+  payoutShort: e.isHit ? formatYenShort(e.payout) : '—',
   isChuo: e.circuit === 'chuo',
   hasImage: !!e.imageFile,
 }));
-import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 ---
 
 <!DOCTYPE html>
@@ -277,9 +136,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Premium Plus | KEIBA Analytics</title>
   <meta name="description" content="Premium Sanrenpuku 会員限定。1日1鞍・三連単フォーメーション。">
-  {/* 会員限定の非公開商品。検索結果に出さない（robots.txt でも Disallow）
-      ⚠️ 開発メモは JSX コメントで書く。HTML コメント <!-- --> は配信 HTML に残り、
-         ソース表示でお客様に読まれる（2026-09-09 MK 報告の再発防止）。 */}
+  <!-- 会員限定の非公開商品。検索結果に出さない（robots.txt でも Disallow） -->
   <meta name="robots" content="noindex, nofollow">
   <style>
     :root {
@@ -480,12 +337,12 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     .pp-badge.bet { color: #cbd5e1; border: 1px solid rgba(148,163,184,.28); background: rgba(148,163,184,.08); }
     .pp-badge.hit { color: #06301f; background: linear-gradient(180deg, #4ade80, #0f9d6b); }
     .pp-badge.miss { color: #e6edf7; border: 1px solid rgba(248,113,113,.4); background: rgba(248,113,113,.12); }
-    .pp-evi-body { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; }
+    .pp-evi-body { display: grid; grid-template-columns: 1fr; gap: 0; }
     @media (min-width: 860px) { .pp-evi-body { grid-template-columns: minmax(0,1fr) auto; } }
     .pp-left { padding: 20px; display: flex; flex-direction: column; gap: 18px; border-bottom: 1px solid var(--line); }
     @media (min-width: 860px) { .pp-left { border-bottom: 0; border-right: 1px solid var(--line); } }
     .pp-flabel { font-size: .72rem; color: var(--muted); letter-spacing: .14em; margin-bottom: .9em; }
-    .pp-form { display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: .5rem .7rem; align-items: start; }
+    .pp-form { display: grid; grid-template-columns: auto auto 1fr; gap: .5rem .7rem; align-items: start; }
     .pp-fcol { display: flex; flex-direction: column; gap: .5rem; }
     .pp-ch { font-size: .64rem; color: #6f819c; text-align: center; }
     .pp-chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
@@ -499,14 +356,12 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     .pp-mi b { font-weight: 700; }
     .pp-mi b.pay { color: var(--gold); font-size: 1.1rem; }
     .pp-right { padding: 20px; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, rgba(255,255,255,.012) 0 8px, transparent 8px 16px), rgba(6,11,22,.5); }
-    /* スマホはレシート(375px 設計)を画面内に収めるため左右の余白を詰める */
-    @media (max-width: 480px) { .pp-right { padding: 12px 8px; } .pp-left { padding: 16px 14px; } }
 
     /* vref: 投票内容照会 実再現（上部クロムは実スクショ実ピクセル / 表は実CSS値） */
     .vref { width: 375px; max-width: 100%; overflow: hidden; box-shadow: 0 16px 40px -20px rgba(0,0,0,.95); text-align: left; font-family: "ヒラギノ角ゴ Pro W3","Hiragino Kaku Gothic Pro","Hiragino Sans","メイリオ",Meiryo,sans-serif; color: #222; line-height: 1.4; }
-    .vref .chrome { width: 100%; background-repeat: no-repeat; background-position: 0 0; }
+    .vref .chrome { width: 375px; max-width: 100%; background-repeat: no-repeat; background-position: 0 0; }
     .vref.jra { background: #000; }
-    .vref.jra .chrome { height: 52px; background-image: url('/premium-plus-proof/jra-head.png'); background-size: 100% auto; }
+    .vref.jra .chrome { height: 52px; background-image: url('/premium-plus-proof/jra-head.png'); background-size: 375px auto; }
     .vref.jra .r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 5px; background: linear-gradient(to bottom, #1c1c1c, #232323); }
     .vref.jra .r2 .nav { width: 34px; height: 30px; border: 1px solid #444; border-radius: 5px; background: linear-gradient(to bottom, #2a2a2a, #111); color: #eee; text-align: center; line-height: 28px; font-size: 12px; }
     .vref.jra .r2 .c { flex: 1; text-align: center; color: #fff; }
@@ -535,7 +390,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     .vref.jra .dt .rc.red { color: #b70000; }
     .vref.jra .foot { background: #333; color: #fff; font-size: 10px; text-align: right; padding: 8px 10px; }
     .vref.spat { background: #fff; border: 1px solid #cfcfcf; }
-    .vref.spat .chrome { height: 86px; background-image: url('/premium-plus-proof/spat4-head.png'); background-size: 100% auto; }
+    .vref.spat .chrome { height: 86px; background-image: url('/premium-plus-proof/spat4-head.png'); background-size: 375px auto; }
     .vref.spat table { width: 100%; border-collapse: collapse; }
     .vref.spat .recv td { border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; padding: 5px 8px; font-size: 14px; height: 28px; }
     .vref.spat .recv tr:nth-child(odd) { background: #F1F8F8; }
@@ -546,7 +401,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     .vref.spat .bet .c1 { width: 40%; white-space: nowrap; text-align: left; }
     .vref.spat .bet .c2 { width: 30%; text-align: left; }
     .vref.spat .bet .c3 { width: 30%; white-space: nowrap; text-align: right; padding-right: 7px; vertical-align: middle; }
-    .vref.spat .bet .race { font-size: 20px; color: #1560d0; text-decoration: underline; -webkit-text-stroke: .4px currentColor; }
+    .vref.spat .bet .race { font-size: 20px; color: #1560d0; text-decoration: underline; }
     .vref.spat .bet .c2 b { font-weight: bold; }
     .vref.spat .bet .hit { color: #e60000; }
     .vref.spat .notes { border-top: 7px solid #999; padding: 8px 8px 10px; font-size: 14px; color: #111; }
@@ -604,7 +459,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     .why-punch { margin: 0; font-size: clamp(1.02rem,2.7vw,1.2rem); line-height: 1.75; font-weight: 700; border-left: 3px solid var(--gold); padding-left: 1.1rem; }
     .why-punch .accent { color: var(--gold); }
 
-    /* ===== 直近の的中帯（最新 LEDGER_LIMIT 件まで） ===== */
+    /* ===== 連勝レジャー帯（直近の1鞍・すべて掲載） ===== */
     .ledger-h { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: clamp(24px,4vw,32px) 0 14px; }
     .ledger-h h3 { margin: 0; font-size: 1.02rem; font-weight: 700; }
     .ledger-sub { color: #6f819c; font-size: .76rem; }
@@ -615,13 +470,13 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     .ledger .day .cam { position: absolute; top: 5px; right: 6px; font-size: .6rem; opacity: .5; }
     .ledger .day .ic { font-size: 1.05rem; line-height: 1.3; margin: .05em 0; }
     .ledger .day.h .ic { color: var(--green); }
+    .ledger .day.m .ic { color: #6f819c; }
     .ledger .day .p { font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .ledger .day.h .p { color: var(--gold); }
+    .ledger .day.m .p { color: #6f819c; }
     .ledger .day .cc { display: inline-block; margin-top: 3px; font-size: .58rem; font-weight: 700; padding: .05em .4em; border-radius: 5px; }
     .ledger .day .cc.nk { color: #38bdf8; background: rgba(56,189,248,.1); }
     .ledger .day .cc.ch { color: #c084fc; background: rgba(192,132,252,.1); }
-    /* スマホは 3 列固定（15 件 = 3 列 × 5 行）。auto-fill 任せだと狭い端末で 2 列に割れる */
-    @media (max-width: 480px) { .ledger { grid-template-columns: repeat(3, 1fr); } }
 
     /* ── 届くもの（3ステップ） ─────────── */
     .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
@@ -737,14 +592,6 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
     }
     .pp-intake-title { font-size: 0.82rem; font-weight: 700; color: var(--muted); margin: 0 0 0.35rem; }
     .pp-intake-status { font-size: 1rem; font-weight: 900; margin: 0; }
-    /* 何日分を買うのか。購入ボタンのすぐ上に置く */
-    .pp-delivery-note { margin-top: .5rem; font-size: .8rem; line-height: 1.8; color: #cbd5e6; }
-    .pp-sale-target { margin: 0 0 .6rem; font-size: 1.02rem; font-weight: 900; color: var(--gold); }
-    .pp-sale-target-badge {
-      display: inline-block; margin-left: .5rem; font-size: .68rem; font-weight: 800;
-      padding: .12rem .5rem; border-radius: 999px; vertical-align: middle;
-      background-color: rgba(245,196,81,.12); color: var(--gold); border: 1px solid rgba(245,196,81,.45);
-    }
     .pp-intake-note { font-size: 0.74rem; color: var(--muted); margin: 0.45rem 0 0; line-height: 1.7; }
     .pp-intake.open { border-color: rgba(52, 211, 153, 0.4); }
     .pp-intake.open .pp-intake-status { color: var(--green); }
@@ -832,8 +679,6 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       border-radius: 12px;
       padding: 1.25rem;
     }
-    .disclaimer p { margin: 0 0 0.7rem; line-height: 1.85; }
-    .disclaimer p:last-child { margin-bottom: 0; }
 
     .back-link { text-align: center; padding: 2.5rem 0 1rem; }
     .back-link a { color: var(--muted); text-decoration: none; font-size: 0.88rem; }
@@ -1022,11 +867,14 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         選ぶのも、迷うのも、こちらの仕事です。
       </p>
 
-      {/* 実績数値は computeStats() の自動集計のみ（手書き禁止・10鞍未満は非表示）。回収率カードは非掲載 */}
+      <!-- 実績数値は computeStats() の自動集計のみ（手書き禁止・10鞍未満は非表示） -->
       {(ppStats.rate.available || ppStats.payout.available) && (
         <div class="stats">
           {ppStats.rate.available && (
             <div class="stat"><b>{ppStats.rate.hitRate}%</b><span>的中率（直近 {ppStats.rate.races} 鞍）</span></div>
+          )}
+          {ppStats.rate.available && (
+            <div class="stat"><b>{ppStats.rate.roi}%</b><span>回収率（直近 {ppStats.rate.races} 鞍）</span></div>
           )}
           {ppStats.payout.available && (
             <div class="stat"><b>{formatYen(ppStats.payout.max)}</b><span>最高払戻</span></div>
@@ -1037,16 +885,16 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         </div>
       )}
       {ppStats.payout.available && !ppStats.rate.available && (
-        <p class="stats-note">※ 的中率は記録が 10 鞍たまり次第、自動掲載します。上記は的中した回の払戻実績です。</p>
+        <p class="stats-note">※ 的中率・回収率は不的中を含む記録が 10 鞍たまり次第、自動掲載します。上記は的中した回の払戻実績です。</p>
       )}
     </header>
 
     <!-- ══ 本日の1鞍（ティザー・購入導線） ══ -->
     <div class="today">
       <div class="today-top">
-        <span class="ey">{ppTeaserEyebrow}</span><span class="today-spacer"></span>
-        <span class="when">{ppTeaser.y}/{ppTeaser.m}/{ppTeaser.d}（{ppTeaser.wd}）</span>
-        <span class={ppTeaser.isChuo ? 'today-circuit ch' : 'today-circuit nk'}>{ppTeaser.circuitLabel}</span>
+        <span class="ey">本日の 1 鞍</span><span class="today-spacer"></span>
+        <span class="when">{ppToday.y}/{ppToday.m}/{ppToday.d}（{ppToday.wd}）</span>
+        <span class={ppToday.isChuo ? 'today-circuit ch' : 'today-circuit nk'}>{ppToday.isChuo ? '中央開催' : '南関開催'}</span>
       </div>
       <div class="today-grid">
         <div class="today-l">
@@ -1060,9 +908,9 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         <div class="today-r">
           {ppRelease.showPurchaseCta ? (
             <>
-              <div class="price"><span class="now">¥{SHOWN_PRICE.toLocaleString('ja-JP')}</span>{!ppRepeatMember && <span class="was">¥{LIST_PRICE.toLocaleString('ja-JP')}</span>}</div>
+              <div class="price"><span class="now">¥{PRICE.toLocaleString('ja-JP')}</span><span class="was">¥{LIST_PRICE.toLocaleString('ja-JP')}</span></div>
               <span class="tax">買い切り・追加課金なし</span>
-              <button class="extract" type="button" onclick="openBankModal()" disabled={!ppRelease.purchaseEnabled}>{ppTeaserCta}</button>
+              <button class="extract" type="button" onclick="openBankModal()" disabled={!ppRelease.purchaseEnabled}>🔓 本日の1鞍を抽出する</button>
             </>
           ) : (
             <div class="pp-preparing">
@@ -1072,7 +920,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
           )}
         </div>
       </div>
-      <p class="today-rule">🗓️ <span><b>基本：平日は南関、土日は中央（JRA）。</b>実際の開催場はその日の開催によります。中央と南関の開催が重なる日も、AI が全開催を横断して<b>ただ 1 鞍</b>だけを選びます。</span></p>
+      <p class="today-rule">🗓️ <span><b>平日は南関、土日は中央（JRA）。</b>中央と南関の開催が重なる日も、AI が全開催を横断して<b>ただ 1 鞍</b>だけを選びます。</span></p>
     </div>
 
     <!-- ══ なぜ三連複会員にだけ案内するのか ══ -->
@@ -1147,7 +995,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       <div class="section-head">
         <h2 class="section-title">配信した 1 鞍を、<span class="accent">投票内容照会</span>で公開。</h2>
         <p class="section-lead">
-          買い目は締切前に確定・公開。配信した買い目のまま、投票内容照会の形でご覧いただけます。
+          買い目は締切前に確定・公開。的中も、不的中も、配信した買い目のまま正直に出します。
         </p>
       </div>
 
@@ -1162,15 +1010,15 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       {ppLedger.length > 0 && (
         <>
           <div class="ledger-h">
-            <h3>直近の的中（最新 {ppLedger.length} 件）</h3>
-            <span class="ledger-sub">📷=実スクショ有 ・ <a href="/results-showcase/premium-plus/">全件の結果</a></span>
+            <h3>直近の 1 鞍（すべて掲載）</h3>
+            <span class="ledger-sub">✅的中 ／ ×不的中 ・ 📷=実スクショ有</span>
           </div>
           <div class="ledger">
             {ppLedger.map((e) => (
-              <div class="day h">
+              <div class={e.isHit ? 'day h' : 'day m'}>
                 {e.hasImage && <span class="cam">📷</span>}
                 <div class="d">{e.short}</div>
-                <div class="ic">✅</div>
+                <div class="ic">{e.isHit ? '✅' : '×'}</div>
                 <div class="p">{e.payoutShort}</div>
                 <span class={e.isChuo ? 'cc ch' : 'cc nk'}>{e.isChuo ? '中央' : '南関'}</span>
               </div>
@@ -1240,13 +1088,13 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
             <tr>
               <th>狙い</th>
               <td>安定した的中</td>
-              <td>三連複で狙うレースの選別</td>
+              <td>少点数での的中</td>
               <td class="plus">配当の最大化</td>
             </tr>
             <tr>
               <th>レース選択</th>
               <td>自分で判断</td>
-              <td>AI が推奨（A / B・見送り）</td>
+              <td>自分で判断</td>
               <td class="plus">AI が確定</td>
             </tr>
             <tr>
@@ -1262,7 +1110,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
 
     <!-- ══ 価格・CTA ══ -->
     <section class="section">
-      <div class="offer" id="pp-offer">
+      <div class="offer">
         {ppRelease.showPurchaseCta ? (
           <>
             <span class="eyebrow">◆ Premium Sanrenpuku 会員 特別価格</span>
@@ -1276,38 +1124,17 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
             )}
 
             <div class="price-row">
-              {!ppRepeatMember && <span class="price-was">¥{LIST_PRICE.toLocaleString('ja-JP')}</span>}
-              <span class="price-now">¥{SHOWN_PRICE.toLocaleString('ja-JP')}</span>
+              <span class="price-was">¥{LIST_PRICE.toLocaleString('ja-JP')}</span>
+              <span class="price-now">¥{PRICE.toLocaleString('ja-JP')}</span>
             </div>
-            <p class="price-note">{ppRepeatMember
-              ? '通常価格（初回価格 ¥68,000 はお一人様 1 回限り）。お得な「価格据え置きの枠確保」はマイページから'
-              : '単品購入（サブスクリプションではありません）'}</p>
-
-            {/* 注文へ運ぶ対象日。サーバーが出し直して確定させるが、
-                画面が何日分を出していたかを記録として残す */}
-            <input type="hidden" id="ppSaleTargetDate" value={ppSale.date || ''} />
-            <input type="hidden" id="ppSaleProductName" value={buildSaleProductName(ppSale.label, 68000)} />
-            {/* 何日分を買うのかをボタンのすぐ上に出す（16:30 以降は翌日分） */}
-            {ppSale.sellable && (
-              <p class="pp-sale-target" data-sale-date={ppSale.date}>
-                <span class="pp-sale-target-label">{ppSale.productLabel}</span>
-                {ppSale.isNextDay && <span class="pp-sale-target-badge">翌日分</span>}
-              </p>
-            )}
+            <p class="price-note">単品購入（サブスクリプションではありません）</p>
 
             <button class="cta-button" onclick="openBankModal()" disabled={!ppRelease.purchaseEnabled}>
-              {ppRepeatMember ? '🎫 マイページで申し込む' : '🏦 銀行振込で購入する'}
+              🏦 銀行振込で購入する
             </button>
 
             <p class="cta-sub">
               入金確認後、AI が厳選した 1 鞍の買い目をお届けします。
-            </p>
-            {/* 自動配信ではなく**手動でお届けする**商品であることを明記する。
-                サイト上に購入者専用の閲覧画面は無いため、誤解を生まないよう出す */}
-            <p class="cta-sub pp-delivery-note">
-              こちらは <strong>担当者が手動でお届けする商品</strong>です。
-              {ppSale.sellable ? ppSale.label : '対象日分'}は
-              <strong>入金確認後にメールでご案内</strong>します（サイト上での閲覧ではありません）。
             </p>
           </>
         ) : (
@@ -1318,18 +1145,13 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         )}
       </div>
 
-      {/*
-        注記の文言は MK 指定（2026-09-09 確定）。**勝手に書き換えないこと。**
-        社内の集計事情（旧画像の扱い・集計方法）はここに書かない
-        （正本: docs/spec.md「顧客向け画面に内部運用を出さない」）。
-      */}
       <div class="disclaimer">
-        <p>掲載している画像は、実際に投票した投票内容照会のスクリーンショットです。</p>
-        <p>
-          Premium Plus では、厳選した 1 鞍に集中して予想をお届けしています。
-          実際の投票内容とこれまでの結果をご確認いただき、ご自身の競馬に取り入れるかどうかをご判断ください。
-        </p>
-        <p>※掲載している実績は過去の結果であり、将来の的中や利益を保証するものではありません。</p>
+        掲載している画像は、実際に投票した投票内容照会のスクリーンショットです。
+        掲載中の一部の画像は 2026 年 3〜4 月に的中した回のもので、当時は不的中の日の控えを保存していなかったため、
+        <strong>的中率の算出には含めていません</strong>（画像の「集計外」表記が該当分です）。
+        的中率・回収率は、不的中を含めて記録を開始した以降の実データのみで自動集計しています。
+        競馬に確実はありません。過去の実績は将来の結果を保証するものではなく、
+        馬券の購入はご自身の判断と責任でお願いいたします。
       </div>
     </section>
 
@@ -1355,6 +1177,13 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
             自分は投票するだけなので、選ぶ負担がまるごと消えました。」
           </p>
           <span class="who">— 50代男性・自営業（Premium Sanrenpuku 会員）</span>
+        </div>
+        <div class="voice">
+          <p>
+            「不的中の日の画像もそのまま出しているのを見て、信用できると思いました。
+            都合のいい日だけ見せる予想サイトとは違う。」
+          </p>
+          <span class="who">— 30代男性・会社員（Premium Sanrenpuku 会員）</span>
         </div>
       </div>
     </section>
@@ -1398,11 +1227,12 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         </details>
 
         <details>
-          <summary>返金はありますか？</summary>
+          <summary>不的中だった場合、返金はありますか？</summary>
           <div class="answer-body">
             <p>
-              <strong>返金制度はございません。</strong>
-              配信した 1 鞍の買い目と結果は、<a href="/results-showcase/premium-plus/">配信実績</a>ですべてご覧いただけます。
+              <strong>返金制度はございません。</strong>競馬に確実はなく、外れる日は必ずあります。
+              そのため当ページでは<strong>不的中の投票控えもそのまま公開</strong>しています。
+              都合のいい日だけをお見せするつもりはありません。
             </p>
           </div>
         </details>
@@ -1440,37 +1270,28 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
   <!-- ══ モバイル固定 CTA ══ -->
   {ppRelease.showPurchaseCta && (
     <div class="sticky-cta">
-      <span class="p">¥{SHOWN_PRICE.toLocaleString('ja-JP')}</span>
-      <button onclick="openBankModal()" disabled={!ppRelease.purchaseEnabled}>{ppRepeatMember ? 'マイページで申し込む' : '銀行振込で購入する'}</button>
+      <span class="p">¥{PRICE.toLocaleString('ja-JP')}</span>
+      <button onclick="openBankModal()" disabled={!ppRelease.purchaseEnabled}>銀行振込で購入する</button>
     </div>
   )}
 
   <!-- ══ 銀行振込モーダル ══ -->
-  {ppRepeatMember && <input type="hidden" id="ppRepeatMember" value="1" />}
   <div class="modal" id="bankModal">
     <div class="modal-content">
       <button class="modal-close" onclick="closeBankModal()">×</button>
       <h2 class="modal-title">🏦 銀行振込でのお申し込み</h2>
-      {ppRepeatMember && (
-        <p class="pp-repeat-note" style="background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.5);border-radius:10px;padding:12px;margin:0 0 12px;color:#fde68a;line-height:1.7;">
-          ご購入ありがとうございました。2回目以降は通常価格 ¥{LIST_PRICE.toLocaleString('ja-JP')} となります。<br>
-          お得な「価格据え置きの枠確保」は <a href="/dashboard/" style="color:#fbbf24;font-weight:700;">マイページ</a> からお申し込みください。
-        </p>
-      )}
-
-      <PremiumPlusCouponApply />
 
       <div class="bank-box">
         <div class="bank-item">
           <span class="k">振込先銀行</span>
-          <span class="v">PayPay銀行
-            <button class="copy-button" onclick="copyToClipboard('PayPay銀行', event)">コピー</button>
+          <span class="v">三井住友銀行
+            <button class="copy-button" onclick="copyToClipboard('三井住友銀行', event)">コピー</button>
           </span>
         </div>
         <div class="bank-item">
           <span class="k">支店名</span>
-          <span class="v">本店営業部
-            <button class="copy-button" onclick="copyToClipboard('本店営業部', event)">コピー</button>
+          <span class="v">洲本支店
+            <button class="copy-button" onclick="copyToClipboard('洲本支店', event)">コピー</button>
           </span>
         </div>
         <div class="bank-item">
@@ -1479,28 +1300,26 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         </div>
         <div class="bank-item">
           <span class="k">口座番号</span>
-          <span class="v">8307337
-            <button class="copy-button" onclick="copyToClipboard('8307337', event)">コピー</button>
+          <span class="v">5338892
+            <button class="copy-button" onclick="copyToClipboard('5338892', event)">コピー</button>
           </span>
         </div>
         <div class="bank-item">
           <span class="k">口座名義</span>
-          <span class="v">ｳｴﾌﾞｹｲﾊﾞ
-            <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ', event)">コピー</button>
+          <span class="v" style="font-size: 0.85rem;">ﾏ-ｸｱﾂﾌﾟｴ-ｱｲｻ-ﾋﾞｽ ｱｻｲ ﾄｼﾋﾛ
+            <button class="copy-button" onclick="copyToClipboard('ﾏ-ｸｱﾂﾌﾟｴ-ｱｲｻ-ﾋﾞｽ ｱｻｲ ﾄｼﾋﾛ', event)">コピー</button>
           </span>
         </div>
         <div class="bank-item amount">
           <span class="k">振込金額</span>
-          {/* ⚠️ クーポン適用でここが変わる。**画面で計算せず**サーバーが返した文字列を入れる
-              （`PremiumPlusCouponApply.astro` の applyServerPricing）。初期値は通常価格 */}
-          <span class="v" id="ppPayAmountBank">¥{PRICE.toLocaleString('ja-JP')}</span>
+          <span class="v">¥{PRICE.toLocaleString('ja-JP')}</span>
         </div>
       </div>
 
       <div class="steps-box">
         <h4>📝 お申し込み手順</h4>
         <ol>
-          <li>上記の口座へ <strong id="ppPayAmountStep">¥{PRICE.toLocaleString('ja-JP')}</strong> をお振込みください</li>
+          <li>上記の口座へ <strong>¥{PRICE.toLocaleString('ja-JP')}</strong> をお振込みください</li>
           <li>振込完了後、下記フォームから必要情報をご送信ください</li>
           <li>入金確認が取れ次第、買い目の配信についてメールでご案内します</li>
         </ol>
@@ -1601,14 +1420,34 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
   </div>
   </AccessControl>
 
-  {/* 送信完了画面の共通処理（旧版はこの読み込みが無く、送信成功時に何も表示されなかった） */}
-  <script is:inline src={publicJsSrc('submission-result')}></script>
-
-  {/* ak_session の idle TTL 延長。実装は SessionKeepAlive.astro が単一源 */}
-  <SessionKeepAlive />
+  <!-- 送信完了画面の共通処理（旧版はこの読み込みが無く、送信成功時に何も表示されなかった） -->
+  <script is:inline src="/js/submission-result.js"></script>
 
   <script is:inline>
     // 実績カード・数値はサーバー側（Astro）で台帳から描画済み。ここでは何もしない。
+
+    // ── ak_session キープアライブ（会員の再ログイン負担軽減＋鮮度担保）─────────────
+    // このページは SSR で ak_session を検証済み（会員のみ到達）。表示のたびに
+    // refresh-session を叩き、Airtable で契約状態を再照会したうえで Cookie を延長する。
+    // 退会・期限切れなら refresh 側が Cookie を削除するので、次回遷移で 404（fail closed）。
+    // 認可はサーバーが真実源。ここは延長トリガのみで、失敗は無視（表示済み内容は変えない）。
+    (function () {
+      var pinging = false;
+      function keepAlive() {
+        if (pinging) return;
+        pinging = true;
+        fetch('/.netlify/functions/refresh-session', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }).catch(function () {}).then(function () { pinging = false; });
+      }
+      keepAlive();
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') keepAlive();
+      });
+    })();
 
     // ── モーダル ───────────────────────────────────────────────
     // 段階公開: PHASE 4 未満 / 本日の受付終了(CLOSED) では申込モーダルを開かせない。
@@ -1617,8 +1456,6 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
 
     function openBankModal() {
       if (!PP_PURCHASE_ENABLED) return;
-      // 購入済み会員は初回価格の申込フォームを開かず、マイページの枠確保へ
-      if (document.getElementById('ppRepeatMember')) { location.href = '/dashboard/#ppp-section'; return; }
       prefillContactFields();
       document.getElementById('bankModal').classList.add('active');
       document.body.style.overflow = 'hidden';
@@ -1736,15 +1573,8 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         transferAmount: document.getElementById('transferAmount').value,
         transferName: document.getElementById('fullName').value,
         remarks: document.getElementById('remarks').value,
-        // 商品名に対象日を含める（管理者通知・お客様控え・申請履歴が運ぶ）
-        productName: document.getElementById('ppSaleProductName')?.value || 'Premium Plus (¥68,000)',
-        // 対象日そのもの。**サーバーが出し直して確定させる**（画面の値は参考）
-        saleTargetDate: document.getElementById('ppSaleTargetDate')?.value || null,
-        // どの導線から来たか（?from=）。**採否はサーバーの allow-list**が決める
-        funnelSource: new URLSearchParams(location.search).get('from') || null,
-          // 選択したクーポン（**id だけ**。割引額・最終価格は送らない＝サーバーが決める）
-        couponId: (typeof window.__akPpCouponId === 'function' ? window.__akPpCouponId() : ''),
-        paymentCompletedConfirm: document.getElementById('paymentCompletedConfirm').checked,
+        productName: 'Premium Plus (¥68,000)',
+          paymentCompletedConfirm: document.getElementById('paymentCompletedConfirm').checked,
         timestamp: new Date().toISOString(),
       };
 
@@ -1758,28 +1588,13 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         if (!response.ok) throw new Error(result.error || '送信に失敗しました');
 
         form.reset();
-        // ⚠️ 2026-08-23: 送信後に**フォームだけ**を隠していたため、口座番号・振込手順・
-        //    クーポン欄が残り「送信したのに同じ画面」に見えていた。
-        //    申込が終わったモーダルは**申込の画面ではなくお礼の画面**に切り替える。
-        //    ここで隠し忘れると「送信できたのか分からない」状態に戻る。
-        const modalEl = document.getElementById('bankModal');
-        const doneHide = modalEl ? [
-          modalEl.querySelector('.modal-title'),
-          modalEl.querySelector('.bank-box'),
-          modalEl.querySelector('.steps-box'),
-          document.getElementById('ppCouponBlock'),
-        ] : [];
         window.SubmissionResult && window.SubmissionResult.showSuccessScreen({
           formEl: form,
           messageEl: formMessage,
-          hideEls: doneHide,
           options: {
-            title: 'お振込みのご報告ありがとうございます',
+            title: 'お申し込みを受け付けました',
             message: `${formData.productName} のお申し込みを受け付けました。`,
-            // ⚠️ Premium Plus は**単品購入**。会員ステータスは変わらないので、
-            //    「マイページで状況を確認できる」とは言わない（2026-08-26 MK 指摘）。
-            subMessage: '確認メールをお送りしました。入金の確認が取れ次第、'
-              + '買い目の配信についてメールでご案内します。',
+            subMessage: '確認メールをお送りしましたのでご確認ください。マイページから申請状況も確認できます。',
           },
           history: {
             type: 'bank-transfer',
@@ -1795,7 +1610,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         });
       } catch (error) {
         console.error('Form submission error:', error);
-        formMessage.textContent = '❌ 送信に失敗しました。もう一度お試しいただくか、support@keiba.link までご連絡ください。';
+        formMessage.textContent = '❌ 送信に失敗しました。もう一度お試しいただくか、nankan-analytics@keiba.link までご連絡ください。';
         formMessage.className = 'form-message error';
         formMessage.style.display = 'block';
         submitButton.disabled = false;
@@ -1864,39 +1679,5 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       }
     });
   </script>
-
-  {/* ══ 商品ページ内の導線の実閲覧（クリック元 = plus_page）══
-       同じ Premium Plus の CTA でも、ダッシュボード / 三連複ページ / この商品ページ内の
-       どこで押されたかで意味が違う。運用者が判別できるよう導線を添えて数える。
-       ⚠️ 値の採否は**サーバーの allow-list**が決める（クライアント申告は信用しない）。
-       ⚠️ 送信の判断は premiumPlusFunnelClient.js の 1 か所だけが持つ。ここは積むだけ。 */}
-  <script is:inline>
-    (function () {
-      try {
-        var q = (window.__akPpFunnelQueue = window.__akPpFunnelQueue || []);
-        // 「画面に入ったとき」だけ表示として数える（DOM にあるだけでは数えない）
-        var offer = document.getElementById('pp-offer');
-        if (offer) q.push({ event: 'cta_view', el: offer, source: 'plus_page' });
-        // 商品ページ内の購入 CTA を**取りこぼさず**拾う。
-        //   - 価格ブロックの購入ボタン（.cta-button）
-        //   - 1 鞍の抽出ボタン（.today .extract）
-        //   - モバイル固定 CTA（.sticky-cta の中。class を持たない）
-        // ⚠️ class の列挙だけだと固定 CTA を落とす。**モバイルで最も押される導線**なので、
-        //    「購入モーダルを開くもの」を条件に含めて、CTA が増えても落ちないようにする。
-        // disabled のときはブラウザが click を発火しないので、受付前を数えることはない。
-        var btns = document.querySelectorAll('.cta-button, .today .extract, [onclick*="openBankModal"]');
-        for (var i = 0; i < btns.length; i += 1) {
-          btns[i].addEventListener('click', function () {
-            window.__akPpFunnelQueue.push({ event: 'cta_click', source: 'plus_page' });
-          });
-        }
-      } catch (e) { /* 計測の失敗で購入導線を壊さない */ }
-    })();
-  </script>
-  <script>
-    import { installPlusFunnel } from '../lib/premiumPlus/premiumPlusFunnelClient.js';
-    installPlusFunnel(window);
-  </script>
-  <BankApplicationEmailLock />
 </body>
 </html>

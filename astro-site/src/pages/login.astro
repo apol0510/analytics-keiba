@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { MAGIC_LINK_TTL_MINUTES } from '../lib/auth/constants.js';
 
 export const prerender = true;
 ---
@@ -17,25 +16,7 @@ export const prerender = true;
           <p>登録済みのメールアドレスを入力してください。<br>無料会員はそのままログイン、有料会員にはログイン用リンクをメールでお送りします。</p>
         </div>
 
-        {/*
-          有料ページから飛ばされてきた理由の表示（`?r=` / paidPageGate の
-          PUBLIC_LOGIN_REASON_CODES と対）。中身は下のスクリプトが allow-list から
-          組み立てる。URL の値を直接描画しない。
-          ※ 一時障害（Airtable 等）はここへ来ない。あちらは 503 を返す。
-        */}
-        <div id="reason-notice" class="reason-notice" role="status" hidden>
-          <p class="rn-title"></p>
-          <p class="rn-body"></p>
-        </div>
-
-        {/*
-          リンクの有効時間は `data-ttl-min` で下のスクリプトへ渡す（単一源 = MAGIC_LINK_TTL_MINUTES）。
-          ⚠️ verify.astro と同じ `define:vars` は**使えない**。あちらはインライン素 JS だが、
-             このページのスクリプトは TypeScript を含む通常 <script> のため、`define:vars`
-             を付けると is:inline 化して SyntaxError でフォームが一切動かなくなる
-             （2026-08-09 の verify.astro 障害と同型）。
-        */}
-        <form id="loginForm" class="login-form" data-ttl-min={MAGIC_LINK_TTL_MINUTES}>
+        <form id="loginForm" class="login-form">
           <div class="form-group">
             <label for="email">メールアドレス</label>
             <input
@@ -197,34 +178,6 @@ export const prerender = true;
     }
   }
 
-  .reason-notice {
-    margin: -16px 0 28px;
-    padding: 16px 18px;
-    border-radius: 10px;
-    background: rgba(59, 130, 246, 0.08);
-    border: 1px solid rgba(59, 130, 246, 0.28);
-    border-left-width: 4px;
-
-    &[hidden] { display: none; }
-
-    .rn-title {
-      margin: 0 0 6px;
-      color: #bfdbfe;
-      font-size: 15px;
-      font-weight: 700;
-      line-height: 1.5;
-    }
-    .rn-body {
-      margin: 0;
-      color: #94a3b8;
-      font-size: 13.5px;
-      line-height: 1.75;
-      /* 文言は textContent で入れる（HTML を混ぜない）ため、改行は CSS で効かせる */
-      white-space: pre-line;
-    }
-    a { color: #60a5fa; }
-  }
-
   .login-footer {
     margin-top: 32px;
     padding-top: 24px;
@@ -245,91 +198,10 @@ export const prerender = true;
 </style>
 
 <script>
-  import { resolveLoginNext, encodeLoginNext, decodeLoginNext, LOGIN_NEXT_STORAGE_KEY } from '../lib/auth/loginNext.js';
-
-  // ── ログイン後の戻り先（2026-09-29: Light 月払いメール → ログイン → /pricing/）──
-  // 許可リストの完全一致だけ受け付ける（オープンリダイレクトにしない）。マジックリンクは
-  // 別タブで開かれるので localStorage に短時間だけ置き、/auth/verify/ 側でも読む。
-  (function rememberLoginNext() {
-    try {
-      const next = resolveLoginNext(new URLSearchParams(window.location.search).get('next') || '');
-      if (next) localStorage.setItem(LOGIN_NEXT_STORAGE_KEY, encodeLoginNext(next) || '');
-    } catch (_) {}
-  })();
-  function takeLoginNext(): string | null {
-    try {
-      const v = decodeLoginNext(localStorage.getItem(LOGIN_NEXT_STORAGE_KEY) || '');
-      localStorage.removeItem(LOGIN_NEXT_STORAGE_KEY);
-      return v;
-    } catch (_) { return null; }
-  }
-
-  // ── 有料ページから飛ばされてきた理由の表示（paidPageGate の `?r=`）──
-  //
-  // ⚠️ URL の値を**そのまま描画しない**。allow-list に一致したときだけ、
-  //    ここで用意した固定文言を textContent で入れる（?r=<script> 等を無効化）。
-  // ⚠️ 一時障害（Airtable など）はここに来ない。あちらは 503 ページで
-  //    「ログイン状態は保持されています」と伝える（再ログインを促さない）。
-  //
-  // コードの集合は paidPageGate.js の PUBLIC_LOGIN_REASON_CODES と一致させること
-  // （loginReasonNotice.guard.test.mjs が両者の一致を強制する）。
-  const REASON_NOTICES: Record<string, { title: string; body: string }> = {
-    no_session: {
-      title: 'ログイン情報が確認できませんでした',
-      body: 'お手数ですが、下のフォームからもう一度ログインしてください。',
-    },
-    session_expired: {
-      title: 'ログインの有効期限が切れました',
-      body: 'セキュリティのため、一定期間で自動的にログアウトされます。'
-        + 'お手数ですが、もう一度ログインしてください。ご契約内容には影響ありません。',
-    },
-    not_entitled: {
-      title: 'このページは現在のご契約プランの対象外です',
-      body: 'ログイン状態に問題はありません。ご利用可能なページはマイページからご確認いただけます。',
-    },
-  };
-
-  (function showReasonNotice() {
-    const box = document.getElementById('reason-notice');
-    if (!box) return;
-    const code = new URLSearchParams(window.location.search).get('r');
-    if (!code) return;
-    const notice = Object.prototype.hasOwnProperty.call(REASON_NOTICES, code)
-      ? REASON_NOTICES[code]
-      : null;
-    if (!notice) return; // 未知の値は何も出さない（URL の内容を画面に出さない）
-    const titleEl = box.querySelector('.rn-title');
-    const bodyEl = box.querySelector('.rn-body');
-    if (titleEl) titleEl.textContent = notice.title;
-    if (bodyEl) bodyEl.textContent = notice.body;
-    box.removeAttribute('hidden');
-  })();
-
-  // ── PayPal 定期課金の購入直後（戻り先 /checkout/paypal-subscription-return/ から自動で来る・2026-10-22 MK 確定）──
-  // ?from=paypal のときだけ固定文言を出す（URL の値は描画しない）。ログイン後の遷移先はサーバー（verify-magic-link）が
-  // 購入直後の印から決めるので、ここでは何も保存しない（メールアプリ内ブラウザで開いても Premium へ届く）。
-  (function showPurchaseNotice() {
-    const box = document.getElementById('reason-notice');
-    if (!box || new URLSearchParams(window.location.search).get('from') !== 'paypal') return;
-    if (!box.hasAttribute('hidden')) return; // ?r= の案内を優先（上書きしない）
-    const titleEl = box.querySelector('.rn-title');
-    const bodyEl = box.querySelector('.rn-body');
-    if (titleEl) titleEl.textContent = 'お申し込みありがとうございます';
-    if (bodyEl) bodyEl.textContent = 'お申し込みのときのメールアドレスを入力してください。届いたログインリンクを開くと、そのまま Premium 予想へご案内します。';
-    box.removeAttribute('hidden');
-  })();
-
   const form = document.getElementById('loginForm') as HTMLFormElement;
   const emailInput = document.getElementById('email') as HTMLInputElement;
   const submitBtn = document.getElementById('submitBtn') as HTMLButtonElement;
   const messageDiv = document.getElementById('message') as HTMLDivElement;
-
-  // 送信完了メッセージに出す有効時間。**数字を直書きしない**
-  // （送信側 TTL は MAGIC_LINK_TTL_MINUTES = 60 分。ここが 15 分のままだったため、
-  //  キャリアメールの配信遅延で『もう切れた』と誤認させていた）。
-  // 値が取れないときは分数を語らない（嘘の時間を出さない）。
-  const ttlMin = Number(form.dataset.ttlMin);
-  const openWithin = Number.isFinite(ttlMin) && ttlMin > 0 ? `${ttlMin}分以内に` : 'お早めに';
 
   function showMessage(text: string, type: 'success' | 'error') {
     messageDiv.textContent = text;
@@ -392,40 +264,19 @@ export const prerender = true;
         emailInput.value = '';
         // ⚠️ これは成功メッセージ。エラーに読める文言にしない（2026-07-22 の問い合わせ事例）。
         //    件名 / 有効時間 / 最新の1通 / 迷惑メール まで書かないと、古いリンクを開いて詰まる。
-        showMessage(`✉️ ログインリンクを送信しました。件名「【KEIBA Analytics】ログインリンク」のメールを ${openWithin} お開きください。必ず最新の1通をご利用ください（届かない場合は迷惑メールフォルダもご確認ください）。`, 'success');
+        showMessage('✉️ ログインリンクを送信しました。件名「【KEIBA Analytics】ログインリンク」のメールを 15分以内 にお開きください。必ず最新の1通をご利用ください（届かない場合は迷惑メールフォルダもご確認ください）。', 'success');
         return;
       }
-      // 無料会員 → 即時無料ログイン（plan は固定 'free' のみ保存・有料 Cookie とは分離）。
-      // 期限切れ・退会申請の元有料会員もここに来る（サーバー判定が free を返した場合のみ）。
+      // 無料会員 → 即時無料ログイン（plan は固定 'free' のみ保存・有料 Cookie とは分離）
       if (data.success && data.user && data.memberType === 'free') {
         try {
-          // pricingTier: 失効後 30 日以内の有料 Light 会員だけ 1（乗り換え特典 ¥44,820 の価格資格）。
-          // 価格の出し分けにだけ使う（閲覧権限ではない）。サーバー判定が無ければ 0。
-          const pricingTier = Number.isInteger(data.pricingTier) && data.pricingTier > 0 ? data.pricingTier : 0;
-          localStorage.setItem('user-plan', JSON.stringify({ email, plan: 'free', nonAuthoritative: true, pricingTier }));
+          localStorage.setItem('user-plan', JSON.stringify({ email, plan: 'free', nonAuthoritative: true }));
           localStorage.setItem('isLoggedIn', 'true');
           localStorage.setItem('userPlan', 'free');
           localStorage.setItem('userEmail', email);
-          // ⚠️ 有料時代に書かれた残骸を必ず消す。AccessControl はこれらを見て
-          //    プラン・会員状態を判断するため、残っていると無料セッションなのに
-          //    有料 UI が出る（＝入口だけ直して表示が漏れる）状態になりうる。
-          //    サーバーが「今この瞬間は無料会員」と判定した以上、過去の値で上書きさせない。
-          for (const k of [
-            'isExpired', 'originalPlan', 'validUntil', 'expiryDate',
-            'planType', 'lifetimeSanrenpuku', 'isWithdrawalRequested',
-            'nankan_user', 'auth_data',
-          ]) {
-            localStorage.removeItem(k);
-          }
         } catch (_) {}
-        showMessage(
-          data.previousPlanEnded
-            ? '以前のご契約は終了しているため、無料会員としてログインしました。マイページへ移動します（ご利用の再開は料金ページから）。'
-            : 'ログインしました。マイページへ移動します。',
-          'success',
-        );
-        const nextPath = takeLoginNext();
-        setTimeout(() => { window.location.href = nextPath || '/dashboard/'; }, data.previousPlanEnded ? 3000 : 1500);
+        showMessage('ログインしました。マイページへ移動します。', 'success');
+        setTimeout(() => { window.location.href = '/dashboard/'; }, 1500);
         return;
       }
       showMessage('エラーが発生しました。もう一度お試しください。', 'error');

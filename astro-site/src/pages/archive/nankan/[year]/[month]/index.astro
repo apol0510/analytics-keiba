@@ -1,14 +1,8 @@
 ---
-import { publicRate } from '../../../../../lib/results/recoveryVisibility.js';
-import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
-import ArchiveStickyCta from '../../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { buildMergedMonthData, dayKeyToInt, isCurrentBasisEntry, LEGACY_BASIS_END_LABEL } from '../../../../../lib/archiveMonthlyView.js';
-import { summarizeAiDay, summarizeAiDays, AI_POINTS_NOTE, AI_RECOVERY_DISCLOSURE } from '../../../../../lib/results/aiBetPoints.js';
-import SimulatedCardNote from '../../../../../components/SimulatedCardNote.astro';
-import { simulatedMonthRate } from '../../../../../lib/results/simulatedRateDisplay.js';
 
 export const prerender = false;
 
@@ -47,6 +41,9 @@ let perfectDays = 0;
 let totalPayoutMonth = 0;
 let totalHitRaces = 0;
 let totalRaces = 0;
+// 月間回収率用：購入点数のある日だけを分子・分母に算入（旧フォーマットの点数ゼロ日を除外）
+let totalBetPointsMonth = 0;
+let payoutWithBetsMonth = 0;
 
 days.forEach(dayKey => {
   const dayData = monthData[dayKey];
@@ -54,12 +51,16 @@ days.forEach(dayKey => {
   totalPayoutMonth += dayData.totalPayout || 0;
   totalHitRaces += dayData.hitRaces || 0;
   totalRaces += dayData.totalRaces || 0;
+  const dayBetPoints = dayData.races.reduce((s: number, r: any) => s + (Number.isFinite(r.betPoints) ? r.betPoints : 0), 0);
+  if (dayBetPoints > 0) {
+    totalBetPointsMonth += dayBetPoints;
+    payoutWithBetsMonth += dayData.totalPayout || 0;
+  }
 });
 
 const hitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 100) : 0;
-// 月間回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js）。算定がそろった日だけで数える
-const recoveryRateMonth = summarizeAiDays(days.map((k) => monthData[k])).recoveryRate;
-const monthSimulatedRate = simulatedMonthRate(days.filter((k) => isCurrentBasisEntry(year, month, k, monthData[k])).map((k) => monthData[k]));
+const totalInvestmentMonth = totalBetPointsMonth * 100;
+const recoveryRateMonth = totalInvestmentMonth > 0 ? Math.round((payoutWithBetsMonth / totalInvestmentMonth) * 100) : null;
 const hasData = days.length > 0;
 // この月に旧集計基準（2026-04-14以前、または snapshot 由来の旧判定日）が含まれるか（参考実績の注記用）。
 const monthHasLegacyDays = days.some(dayKey => !isCurrentBasisEntry(year, month, dayKey, monthData[dayKey]));
@@ -70,12 +71,6 @@ const pageTitle = hasData
 const pageDescription = hasData
   ? `${year}年${monthInt}月の南関競馬全的中実績を公開。的中率${hitRate}%・総配当¥${totalPayoutMonth.toLocaleString()}の実績データ。`
   : `${year}年${monthInt}月の南関競馬の的中実績アーカイブ。`;
-
-// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
-// ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
-// ⚠️ このページは Cookie も会員判定も使っていないことが前提
-//    （check-cdn-cache-safety.mjs が CI で検査する）。
-setPublicCdnCache(Astro);
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -98,10 +93,6 @@ setPublicCdnCache(Astro);
         <!-- 月間統計 -->
         <div class="month-stats">
           <div class="stat-card">
-            <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
-            <div class="stat-label">月間合計配当</div>
-          </div>
-          <div class="stat-card">
             <div class="stat-value">{totalDays}日</div>
             <div class="stat-label">開催日数</div>
           </div>
@@ -109,28 +100,24 @@ setPublicCdnCache(Astro);
             <div class="stat-value">{hitRate}%</div>
             <div class="stat-label">月間的中率</div>
           </div>
-          {monthSimulatedRate != null && (
-            <div class="stat-card">
-              <div class="stat-value">{monthSimulatedRate}%</div>
-              <div class="stat-label">回収率</div>
-            </div>
-          )}
-          {publicRate(recoveryRateMonth) != null && (
+          {recoveryRateMonth != null && (
             <div class="stat-card">
               <div class="stat-value">{recoveryRateMonth}%</div>
               <div class="stat-label">月間回収率</div>
-              <div class="stat-sub">{AI_POINTS_NOTE}</div>
             </div>
           )}
+          <div class="stat-card">
+            <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
+            <div class="stat-label">月間合計配当</div>
+          </div>
           <div class="stat-card">
             <div class="stat-value">{totalHitRaces}/{totalRaces}</div>
             <div class="stat-label">的中レース数</div>
           </div>
         </div>
-        {publicRate(recoveryRateMonth) != null && <p class="recovery-note">※ {AI_RECOVERY_DISCLOSURE}</p>}
 
         {monthHasLegacyDays && (
-          <p class="basis-note">{LEGACY_BASIS_END_LABEL}以前は参考実績です。</p>
+          <p class="basis-note">{LEGACY_BASIS_END_LABEL}以前は旧集計基準の参考実績です。</p>
         )}
 
         <!-- 日別アーカイブ（南関 + 中央） -->
@@ -138,9 +125,10 @@ setPublicCdnCache(Astro);
           const dayData = monthData[dayKey];
           const dayNum = dayKeyToInt(dayKey);
           const dayHitRate = dayData.totalRaces > 0 ? Math.round((dayData.hitRaces / dayData.totalRaces) * 100) : 0;
-          const dayAi = summarizeAiDay(dayData);
-          const hasInvestment = publicRate(dayAi.recoveryRate) != null;
-          const recoveryRate = dayAi.recoveryRate;
+          const totalBetPoints = dayData.races.reduce((sum: number, race: any) => sum + (Number.isFinite(race.betPoints) ? race.betPoints : 0), 0);
+          const totalInvestment = totalBetPoints * 100;
+          const hasInvestment = totalInvestment > 0;
+          const recoveryRate = hasInvestment ? Math.round((dayData.totalPayout / totalInvestment) * 100) : null;
           return (
             <div class="day-section">
               <div class="day-header">
@@ -148,11 +136,7 @@ setPublicCdnCache(Astro);
                 <div class="perfect-badge">🏆 {dayData.hitRaces}/{dayData.totalRaces}的中</div>
               </div>
 
-              {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
               <div class="day-summary">
-                <div class="summary-item">
-                  💰 合計配当: <span class="summary-value">¥{dayData.totalPayout.toLocaleString()}</span>
-                </div>
                 <div class="summary-item">
                   📊 的中率: <span class="summary-value">{dayHitRate}%</span>
                 </div>
@@ -161,6 +145,14 @@ setPublicCdnCache(Astro);
                     📈 回収率: <span class="summary-value">{recoveryRate}%</span>
                   </div>
                 )}
+                {totalBetPoints > 0 && (
+                  <div class="summary-item">
+                    🎯 合計購入点数: <span class="summary-value">{totalBetPoints}点</span>
+                  </div>
+                )}
+                <div class="summary-item">
+                  💰 合計配当: <span class="summary-value">¥{dayData.totalPayout.toLocaleString()}</span>
+                </div>
               </div>
 
               <div class="races-grid">
@@ -191,13 +183,27 @@ setPublicCdnCache(Astro);
           <a href="/archive/nankan/">アーカイブトップ</a> |
           <a href="/pricing/">プレミアム予想</a>
         </div>
-
-        {monthSimulatedRate != null && <SimulatedCardNote />}
       </>
     )}
   </div>
 
-  <ArchiveStickyCta market="nankan" />
+  <!-- Sticky CTA（画面下部固定） -->
+  <div class="sticky-cta">
+    <div class="sticky-cta-content">
+      <div class="sticky-cta-text">
+        <div class="sticky-cta-title">🎯 高精度な予想をお求めの方へ</div>
+        <div class="sticky-cta-description">AI分析による全レースの詳細な買い目を提供</div>
+      </div>
+      <div class="sticky-cta-buttons">
+        <a href="/pricing/" class="sticky-cta-button sticky-cta-button-primary">
+          💎 有料プランを見る
+        </a>
+        <a href="/free-prediction/nankan/" class="sticky-cta-button sticky-cta-button-secondary">
+          🆓 無料予想を試す
+        </a>
+      </div>
+    </div>
+  </div>
 </BaseLayout>
 
 <style>
@@ -279,8 +285,6 @@ setPublicCdnCache(Astro);
       white-space: nowrap;
     }
 
-    .stat-sub { margin-top: 4px; font-size: 0.68rem; color: rgba(203, 213, 225, 0.55); }
-    .recovery-note { margin: 12px 0 0; text-align: center; font-size: 0.78rem; line-height: 1.6; color: rgba(203, 213, 225, 0.7); }
     .stat-label {
       font-size: 0.95rem;
       color: #94a3b8;
@@ -437,6 +441,85 @@ setPublicCdnCache(Astro);
       color: #3b82f6;
     }
 
+    /* Sticky CTA */
+    .sticky-cta {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.98));
+      border-top: 2px solid rgba(59, 130, 246, 0.5);
+      padding: 1rem;
+      z-index: 1000;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+    }
+
+    .sticky-cta-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .sticky-cta-text {
+      flex: 1;
+    }
+
+    .sticky-cta-title {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #fbbf24;
+      margin-bottom: 0.25rem;
+    }
+
+    .sticky-cta-description {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+
+    .sticky-cta-buttons {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .sticky-cta-button {
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 1rem;
+      text-decoration: none;
+      transition: all 0.3s;
+      white-space: nowrap;
+    }
+
+    .sticky-cta-button-primary {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: white;
+    }
+
+    .sticky-cta-button-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+    }
+
+    .sticky-cta-button-secondary {
+      background: rgba(100, 116, 139, 0.3);
+      color: #cbd5e1;
+      border: 1px solid rgba(100, 116, 139, 0.5);
+    }
+
+    .sticky-cta-button-secondary:hover {
+      background: rgba(100, 116, 139, 0.5);
+    }
+
+    /* ページ下部の余白を確保 */
+    body {
+      padding-bottom: 100px;
+    }
+
     @media (max-width: 768px) {
       .title {
         font-size: 1.8rem;
@@ -470,5 +553,38 @@ setPublicCdnCache(Astro);
         align-items: center;
       }
 
+      .sticky-cta {
+        padding: 0.75rem;
+      }
+
+      .sticky-cta-content {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+      }
+
+      .sticky-cta-title {
+        font-size: 1rem;
+        margin-bottom: 0.15rem;
+      }
+
+      .sticky-cta-description {
+        font-size: 0.85rem;
+      }
+
+      .sticky-cta-buttons {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .sticky-cta-button {
+        width: 100%;
+        padding: 0.65rem 1rem;
+        font-size: 0.95rem;
+      }
+
+      body {
+        padding-bottom: 180px;
+      }
     }
 </style>
