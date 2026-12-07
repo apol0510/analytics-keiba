@@ -3,26 +3,15 @@ import { UMATAN_ALL } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
-const title = "船橋競馬場2400m攻略ガイド【2025年最新版】超長距離戦 | KEIBA Analytics";
+const title = "船橋競馬場2400m攻略ガイド超長距離戦 | KEIBA Analytics";
 const description = "船橋競馬場2400m超長距離レースのデータ分析。わずか1レースのみの極少データと統計的注意点を詳しく解説。13番枠勝利、2番人気的中の特殊事例。";
 const keywords = "船橋競馬,2400m,超長距離,馬番,人気,勝率,データ分析,南関東,地方競馬,予想,攻略,極少データ";
-const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m";
+const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} canonical={canonical} image="/course_data/funabashi_2400m.png" type="article">
     <!-- SEO メタタグ -->
     <meta slot="head" name="keywords" content={keywords} />
-    <meta slot="head" property="og:title" content={title} />
-    <meta slot="head" property="og:description" content={description} />
-    <meta slot="head" property="og:type" content="article" />
-    <meta slot="head" property="og:url" content={canonical} />
-    <meta slot="head" property="og:image" content="/course_data/funabashi_2400m.png" />
-    <meta slot="head" name="twitter:card" content="summary_large_image" />
-    <meta slot="head" name="twitter:title" content={title} />
-    <meta slot="head" name="twitter:description" content={description} />
-    <meta slot="head" name="twitter:image" content="/course_data/funabashi_2400m.png" />
-    <link slot="head" rel="canonical" href={canonical} />
-    <meta slot="head" name="robots" content="index, follow" />
     <meta slot="head" name="author" content="KEIBA Analytics" />
 
     <!-- 構造化データ (JSON-LD) -->
@@ -30,7 +19,7 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m";
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "船橋競馬場2400m攻略ガイド【2025年最新版】超長距離戦",
+      "headline": "船橋競馬場2400m攻略ガイド超長距離戦",
       "description": "船橋競馬場2400m超長距離レースのデータ分析。わずか1レースのみの極少データと統計的注意点を詳しく解説。",
       "author": {
         "@type": "Organization",
@@ -49,7 +38,7 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m";
       "dateModified": "2025-09-28",
       "mainEntityOfPage": {
         "@type": "WebPage",
-        "@id": "https://analytics.keiba.link/blog/course/funabashi-2400m"
+        "@id": "https://analytics.keiba.link/blog/course/funabashi-2400m/"
       },
       "image": {
         "@type": "ImageObject",
@@ -986,7 +975,7 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m";
             <span>2400m攻略ガイド</span>
         </nav>
 
-        <h1>船橋競馬場2400m攻略ガイド 【2025年最新版】超長距離戦</h1>
+        <h1>船橋競馬場2400m攻略ガイド 超長距離戦</h1>
 
         <div class="highlight-box">
             <strong>📊 船橋2400m超長距離戦のデータ分析</strong><br>
@@ -1012,7 +1001,7 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m";
         <!-- コースレイアウト画像 -->
         <div style="text-align: center; margin: 30px 0;">
             <img src="/course_data/funabashi_course.png"
-                 alt="船橋競馬場コースレイアウト図 左回り362m直線"
+                 alt="船橋競馬場コースレイアウト図 左回り308m直線"
                  style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
         </div>
 
