@@ -233,7 +233,8 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
 
   .year-stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    /* 回収率を足して 6 枚。1 行 6 枚だと「1533/2076」がカードの幅を越えるので 3 枚 × 2 行（MK 2026-12-07） */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.5rem;
   }
 
@@ -318,6 +319,10 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
     color: #94a3b8;
     font-size: 0.8rem;
     margin: 0 0 1rem;
+  }
+
+  @media (max-width: 1024px) {
+    .year-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   @media (max-width: 768px) {

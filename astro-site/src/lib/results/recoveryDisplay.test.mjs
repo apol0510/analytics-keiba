@@ -219,3 +219,9 @@ test('「詳細を見る」のボタンはカードの幅を越えない（幅 1
     if (/width:100%/.test(body)) assert.match(body, /box-sizing:border-box/, `${p}: 幅 100% + padding + border でカードの右の枠を越える`);
   }
 });
+
+test('南関の一覧の年のカードは 6 枚（回収率を含む）を 3 枚 × 2 行で並べる（1 行 6 枚だと的中レース数がカードの幅を越える）', () => {
+  const css = (read('src/pages/archive/nankan/index.astro').match(/<style[\s\S]*?<\/style>/g) || []).join('\n');
+  const base = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  assert.match(base, /\.year-stats-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+});
