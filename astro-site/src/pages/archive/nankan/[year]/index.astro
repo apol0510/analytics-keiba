@@ -209,7 +209,7 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       <a href="/pricing/">プレミアム予想</a>
     </div>
   </div>
-<RecoveryFooter />
+{yearRecoveryRate != null && <RecoveryFooter />}
 </BaseLayout>
 
 <style>

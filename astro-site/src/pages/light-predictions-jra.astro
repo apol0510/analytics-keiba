@@ -254,7 +254,7 @@ const latestResult = getLatestDayDataJra();
                         <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{Number(yesterdayResults.totalPayout || 0).toLocaleString()}</span>
                     </div>
                 </div>
-                <RecoveryCondition />
+                {yesterdayResults.recoveryRate != null && <RecoveryCondition />}
 
                 <!-- 的中したレース一覧 -->
                 <div style="display: grid; gap: 12px;">

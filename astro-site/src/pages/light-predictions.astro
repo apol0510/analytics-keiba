@@ -314,7 +314,7 @@ export const dailyResultsData = {
                         <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                     </div>
                 </div>
-                <RecoveryCondition />
+                {yesterdayResults.recoveryRate != null && <RecoveryCondition />}
 
                 <!-- レース一覧（archiveと統一デザイン） -->
                 <!-- 🔧 2026-05-13 修正: 新フォーマット対応

@@ -178,7 +178,7 @@ const pageDescription = hasData
           );
         })}
 
-        <RecoveryCondition />
+        {recoveryMonth && <RecoveryCondition />}
         <div class="back-link">
           <a href={`/archive/nankan/${year}/`}>← {year}年のアーカイブ</a> |
           <a href="/archive/nankan/">アーカイブトップ</a> |
@@ -205,7 +205,7 @@ const pageDescription = hasData
       </div>
     </div>
   </div>
-<RecoveryFooter />
+{recoveryMonth && <RecoveryFooter />}
 </BaseLayout>
 
 <style>
