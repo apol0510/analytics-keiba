@@ -36,14 +36,25 @@ const MESSAGE = Object.freeze({
 });
 
 /**
- * @param {{ planName?: string, planType?: string, entitlements?: object }} input
- *   `planName` / `planType` は申込 Function の語彙（`RequestedPlan` / `RequestedPlanType`）
+ * @param {{ planName?: string, planType?: string, entitlements?: object, currentPlanType?: string|null }} input
+ *   `planName` / `planType` は申込 Function の語彙（`RequestedPlan` / `RequestedPlanType`）。
+ *   `currentPlanType` は会員レコードの今の `PlanType`（買い切りの判定に使う）
  * @returns {{ blocked: boolean, reason: string, message: string }}
  */
-export function resolveDuplicatePurchase({ planName, planType, entitlements } = {}) {
+export function resolveDuplicatePurchase({ planName, planType, entitlements, currentPlanType = null } = {}) {
   const ok = { blocked: false, reason: '', message: '' };
   const e = entitlements || {};
   const name = String(planName || '').trim().toLowerCase();
+  // 有料の Premium 買い切り（PlanType=Lifetime）の会員が Premium を申し込んだ: 入金確認で買い切りが
+  // 月額・年払いに変わり、期限が縮む（2026-12-07 確認用サイト）。もう一度の買い切りも二重購入になる。
+  if (name === 'premium' && String(currentPlanType || '').trim().toLowerCase() === 'lifetime'
+      && (e.paidPremiumActive === true || e.paidPremiumVenueActive === true)) {
+    return {
+      blocked: true,
+      reason: DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE,
+      message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
+    };
+  }
 
   // 有効な有料 Premium（両会場・会場限定とも）の会員が Light を申し込んだ: 入金確認で Light に下がり、
   // 期限も延びない（2026-12-07）。上位プランの更新・乗り換えではないので受け付けない。

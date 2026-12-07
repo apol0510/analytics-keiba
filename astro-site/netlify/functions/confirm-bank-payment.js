@@ -217,6 +217,7 @@ exports.handler = async (event) => {
           current: {
             status: fields['Status'],
             plan: fields['プラン'],
+            planType: fields['PlanType'],
             expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
           },
         })
@@ -227,6 +228,7 @@ exports.handler = async (event) => {
           current: {
             status: fields['Status'],
             plan: fields['プラン'],
+            planType: fields['PlanType'],
             expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
           },
         });
@@ -235,10 +237,12 @@ exports.handler = async (event) => {
       // フォーム未経由 / 二重実行 / PlanType 不明。推測で昇格させず管理者へ通知する
       const downgrade = isLowerThanActivePlan({
         requestedPlan: fields['RequestedPlan'],
+        requestedPlanType: fields['RequestedPlanType'],
         confirmedAt,
         current: {
           status: fields['Status'],
           plan: fields['プラン'],
+          planType: fields['PlanType'],
           expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
         },
       });

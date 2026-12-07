@@ -107,6 +107,48 @@ test('入金確認: 期限切れ・非 active の Premium、Light 会員の更�
   }
 });
 
+// ── 3. Premium 買い切りの会員を月額・年払いで下げない（2026-12-07 確認用サイトの検証で発見）──────
+const lifetimePremium = { status: 'active', plan: 'Premium', planType: 'Lifetime', expiration: '2099-12-31' };
+
+test('入金確認: Premium 買い切りの会員の Premium 月額・年払い・Light の申込は昇格しない（買い切りを残す）', () => {
+  for (const [plan, type] of [['Premium', 'Monthly'], ['Premium', 'Annual'], ['Light', 'Monthly']]) {
+    assert.equal(isLowerThanActivePlan({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current: lifetimePremium }), true, plan + type);
+    assert.equal(buildConfirmationFields({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current: lifetimePremium }), null, plan + type);
+    assert.equal(buildV2ConfirmationFields({
+      requestedPlan: plan, requestedPlanType: type, confirmedAt, recordId: 'recTEST', current: lifetimePremium,
+    }), null, plan + type);
+  }
+});
+
+test('入金確認: 月額・年払いの Premium 会員の Premium 更新、買い切り会員の三連複、期限切れの買い切りでない会員は従来どおり', () => {
+  const monthly = { status: 'active', plan: 'Premium', planType: 'Monthly', expiration: '2027-01-10' };
+  assert.equal(isLowerThanActivePlan({ requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, current: monthly }), false);
+  const r = buildConfirmationFields({ requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, current: monthly });
+  assert.equal(r.fields['PlanType'], 'Annual');
+  assert.equal(isLowerThanActivePlan({ requestedPlan: 'Premium', requestedPlanType: 'Lifetime', confirmedAt, current: monthly }), false);
+  const s = buildConfirmationFields({ requestedPlan: 'Premium Sanrenpuku', requestedPlanType: 'Lifetime', confirmedAt, current: lifetimePremium });
+  assert.equal(s.fields['LifetimeSanrenpuku'], true);
+});
+
+test('confirm-bank-payment: 今の PlanType と申込の PlanType を判定に渡す', () => {
+  assert.equal((CONFIRM.match(/planType: fields\['PlanType'\]/g) || []).length, 3);
+  assert.match(CONFIRM, /requestedPlanType: fields\['RequestedPlanType'\],\s*confirmedAt,\s*current: \{/);
+});
+
+test('申込: 有料の Premium 買い切りの会員の Premium 申込（月額・年払い・買い切り）は 409 の理由で止める', () => {
+  for (const planType of ['Monthly', 'Annual', 'Lifetime']) {
+    const r = resolveDuplicatePurchase({ planName: 'Premium', planType, entitlements: { paidPremiumActive: true }, currentPlanType: 'Lifetime' });
+    assert.equal(r.blocked, true, planType);
+    assert.equal(r.reason, DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE);
+  }
+  // 無料特典の Premium・買い切りでない会員・三連複の追加は止めない
+  assert.equal(resolveDuplicatePurchase({ planName: 'Premium', planType: 'Annual', entitlements: { paidPremiumActive: false, canViewPremium: true }, currentPlanType: 'Lifetime' }).blocked, false);
+  assert.equal(resolveDuplicatePurchase({ planName: 'Premium', planType: 'Annual', entitlements: { paidPremiumActive: true }, currentPlanType: 'Monthly' }).blocked, false);
+  assert.equal(resolveDuplicatePurchase({ planName: 'Premium Sanrenpuku', planType: 'Lifetime', entitlements: { paidPremiumActive: true }, currentPlanType: 'Lifetime' }).blocked, false);
+  // 申込 Function の 3 か所とも今の PlanType を渡す
+  assert.equal((APPLICATION.match(/currentPlanType:/g) || []).length, 3);
+});
+
 test('confirm-bank-payment: 上書きを止めたときは理由を分けて管理者へ通知する', () => {
   assert.match(CONFIRM, /isLowerThanActivePlan\(/);
   assert.match(CONFIRM, /上書きしないため、昇格を止めました/);

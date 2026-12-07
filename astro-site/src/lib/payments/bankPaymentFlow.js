@@ -234,14 +234,23 @@ const HIGHER_THAN_LIGHT = new Set([
  *
  * 「有効」= Status が active かつ 有効期限が入金確認日（JST）以降、または期限が空・永久。
  *
- * @param {{ requestedPlan?: string|null, confirmedAt: Date,
- *   current?: {status?: string|null, plan?: string|null, expiration?: string|null}|null }} p
+ * 2026-12-07（確認用サイトの検証）: Premium 買い切り（PlanType=Lifetime）の会員が Premium 月額・年払いを申し込むと、
+ * 入金確認で PlanType が Monthly / Annual になり、期限も 2099-12-31 から 1 か月・1 年後へ縮んだ（買い切りの権利が消える）。
+ * 買い切りの Premium 会員の、期間のある Premium・Light の申込も「下げる」として扱う。
+ *
+ * @param {{ requestedPlan?: string|null, requestedPlanType?: string|null, confirmedAt: Date,
+ *   current?: {status?: string|null, plan?: string|null, planType?: string|null, expiration?: string|null}|null }} p
  * @returns {boolean}
  */
-export function isLowerThanActivePlan({ requestedPlan, confirmedAt, current = null }) {
-  if (normalizePlan(String(requestedPlan || '').trim()) !== 'light') return false;
+export function isLowerThanActivePlan({ requestedPlan, requestedPlanType = null, confirmedAt, current = null }) {
+  const requested = normalizePlan(String(requestedPlan || '').trim());
   if (!current || !isActiveStatus(current.status)) return false;
   if (!HIGHER_THAN_LIGHT.has(normalizePlan(String(current.plan || '').trim()))) return false;
+  const currentLifetime = String(current.planType || '').trim().toLowerCase() === 'lifetime';
+  const requestedLifetime = String(requestedPlanType || '').trim().toLowerCase() === 'lifetime';
+  const lowers = requested === 'light'
+    || (currentLifetime && !requestedLifetime && (requested === 'premium' || requested === 'premium-predictions'));
+  if (!lowers) return false;
   const exp = String(current.expiration || '').trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(exp)) return true; // 期限が空 = 期限なし（有効）
   return exp >= jstDateString(confirmedAt);
@@ -324,7 +333,7 @@ export function buildConfirmationFields({ requestedPlan, requestedPlanType, conf
   if (!planType) return null;  // 通常購入は PlanType 必須
   if (!canonical) return null; // 不明プランは fail closed（旧: verbatim 書込のリスクを排除）
   // 有効な上位プランを下位プランで上書きしない（呼び出し側は昇格せず管理者へ通知する）
-  if (isLowerThanActivePlan({ requestedPlan: plan, confirmedAt, current })) return null;
+  if (isLowerThanActivePlan({ requestedPlan: plan, requestedPlanType: planType, confirmedAt, current })) return null;
 
   // 同じプランの継続なら現在の有効期限から延長する（残日数の繰り越し・renewalBaseDate）。
   // PaidAt は実際の入金確認日時のまま。
