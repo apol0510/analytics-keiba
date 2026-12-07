@@ -111,11 +111,13 @@ const actualDescription = '本命ファーンヒル（88pt）の信頼度が高�
                 try {
                     const userData = JSON.parse(userPlanData);
                     const userPlan = userData.plan;
+                    // 三連複の買い切り購入者は プラン が 'Premium' のままで、購入の目印は lifetimeSanrenpuku だけ（2026-09-02 の事故）
+                    const ownsSanrenpuku = userData.lifetimeSanrenpuku === true;
 
                     console.log('🔍 sanrenpuku-demo アクセスチェック:', userPlan);
 
-                    // Premium Sanrenpuku・Premium Comboは閲覧不可（既に三連複を購入済み）
-                    if (userPlan === 'Premium Sanrenpuku' || userPlan === 'Premium Combo') {
+                    // Premium Sanrenpuku・Premium Combo・買い切り購入者は閲覧不可（既に三連複を購入済み）
+                    if (ownsSanrenpuku || userPlan === 'Premium Sanrenpuku' || userPlan === 'Premium Combo') {
                         alert('既に三連複をご利用中のため、このページは表示できません');
                         window.location.href = '/premium-sanrenpuku';
                         return;
@@ -533,7 +535,7 @@ const actualDescription = '本命ファーンヒル（88pt）の信頼度が高�
                         <div class="plan-name">🏦 Sanrenpuku Lifetime</div>
                         <div class="plan-subtitle">高性能AI三連複自動絞り込み（買い切り）</div>
                         <div class="plan-price">¥78,000<span class="plan-period">（買い切り）</span></div>
-                        <div class="plan-note">特別価格：¥108,000 → ¥78,000</div>
+                        <div class="plan-note">今だけ特別価格：¥108,000 → ¥78,000</div>
                         <div class="plan-features">
                             <div class="feature-item">
                                 <strong>三連複（AI絞り込み）</strong><br>

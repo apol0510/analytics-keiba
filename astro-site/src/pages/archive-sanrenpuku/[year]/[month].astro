@@ -15,6 +15,8 @@ const gate = await gatePaidPage({
 });
 if (!gate.ok) return isTransientDenyReason(gate.reason) ? gate.response : Astro.redirect('/premium-prediction/nankan/', 302);
 for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複を購入済みの方には購入 CTA を出さない（サーバーの権利で判定）
+const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import nankanCombined from '../../../data/archiveSanrenpukuResults.json';
 // 旧 per-month legacy JSON（combined は 2025/11〜2026/02 を含まないため静的 import で補完）。
@@ -168,7 +170,8 @@ const jsonLd = {
     </div>
 
     <!-- Sticky CTA（リンク型 / 三連複保有会員には JS で非表示） -->
-    <div class="sticky-cta" id="sticky-cta" style="display: none;">
+    {!ownsSanrenpuku && (
+    <div class="sticky-cta" id="sticky-cta">
         <div class="sticky-cta-content">
             <div class="sticky-cta-text">
                 <div class="sticky-cta-title">🎯 中央＋南関の三連複買い目をお求めの方へ</div>
@@ -177,25 +180,11 @@ const jsonLd = {
             <a href="/archive-sanrenpuku-all/" class="sticky-cta-button">👑 三連複プランを見る</a>
         </div>
     </div>
+    )}
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
 
     <!-- Sticky の表示制御: 三連複保有（Sanrenpuku/Combo/Full）会員には出さない。casing 非依存。 -->
-    <script is:inline>
-      (function () {
-        try {
-          var raw = localStorage.getItem('user-plan');
-          var plan = '';
-          if (raw) { try { plan = (JSON.parse(raw).plan || '').toString(); } catch (e) {} }
-          if (!plan) plan = localStorage.getItem('userPlan') || '';
-          plan = plan.toString().trim().toLowerCase();
-          var HAS_SRP = ['premium sanrenpuku','premiumsanrenpuku','premium combo','premiumcombo','premium full'];
-          if (HAS_SRP.indexOf(plan) !== -1) return;
-          var sticky = document.getElementById('sticky-cta');
-          if (sticky) sticky.style.display = '';
-        } catch (e) {}
-      })();
-    </script>
 </BaseLayout>
 
 <style is:global>

@@ -48,6 +48,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
                 <div id="success-message" class="success-message" style="display: none;"></div>
                 <div id="error-message" class="error-message" style="display: none;"></div>
+                <!-- 既に有料会員のメールが入力されたとき（auth-user が requiresMagicLink を返す）。
+                     エラーではなく、ログインページ（ログインリンクをメールで送る）へ案内する。
+                     ⚠️ メールアドレスを URL に載せない（GA4 の page_location に PII が乗るため）。 -->
+                <div id="member-login-guide" class="member-login-guide" style="display: none;">
+                    <p>このメールアドレスは<strong>有料会員として登録済み</strong>です。新しい登録は不要です。</p>
+                    <p>ログインページでメールアドレスを入力すると、ログインリンクをメールでお送りします。</p>
+                    <a href="/login/" class="member-login-btn">ログインページへ進む</a>
+                </div>
 
                 <!-- 特典説明 -->
                 <div class="benefits-section">
@@ -265,6 +273,27 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         margin: 1rem 0;
     }
 
+    .member-login-guide {
+        background: rgba(59, 130, 246, 0.15);
+        border: 1px solid rgba(59, 130, 246, 0.5);
+        color: #e5e7eb;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        margin: 1rem 0;
+        line-height: 1.7;
+    }
+
+    .member-login-btn {
+        display: inline-block;
+        margin-top: 0.5rem;
+        padding: 0.6rem 1.2rem;
+        background: #3b82f6;
+        color: #fff;
+        border-radius: 0.5rem;
+        font-weight: bold;
+        text-decoration: none;
+    }
+
     .error-message {
         background: rgba(239, 68, 68, 0.2);
         border: 1px solid rgba(239, 68, 68, 0.5);
@@ -424,6 +453,20 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 </style>
 
 <script>
+    // GA4 の無料登録ファネル（段名だけを送る。メールアドレスは送らない・public/js/funnel-analytics.js）
+    function trackSignupStep(step) {
+        try { window.AkFunnel && window.AkFunnel.freeSignupStep(step); } catch (_) {}
+    }
+    // メール欄に初めて入力した（1 ページ 1 回）
+    let signupFormStarted = false;
+    ['email-input', 'email-confirm'].forEach(function(id) {
+        document.getElementById(id).addEventListener('input', function() {
+            if (signupFormStarted) return;
+            signupFormStarted = true;
+            trackSignupStep('form_start');
+        });
+    });
+
     // メールアドレス確認用リアルタイムチェック
     document.getElementById('email-confirm').addEventListener('input', function() {
         const email = document.getElementById('email-input').value.trim();
@@ -454,21 +497,25 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         const emailConfirm = emailConfirmInput.value.trim();
 
         if (!email) {
+            trackSignupStep('input_error');
             showError('メールアドレスを入力してください');
             return;
         }
 
         if (!emailConfirm) {
+            trackSignupStep('input_error');
             showError('確認用メールアドレスを入力してください');
             return;
         }
 
         if (email !== emailConfirm) {
+            trackSignupStep('mismatch');
             showError('メールアドレスが一致しません。もう一度ご確認ください。');
             return;
         }
 
         if (!isValidEmail(email)) {
+            trackSignupStep('input_error');
             showError('有効なメールアドレスを入力してください');
             return;
         }
@@ -488,10 +535,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         }
 
         // 無料会員として登録
+        trackSignupStep('submit');
         registerFreeUser(email);
     });
 
     async function registerFreeUser(email) {
+        // サーバーの応答で段を決めたら、catch で 'error' を重ねて送らない
+        let resultTracked = false;
         try {
             showSuccess('無料会員登録を処理中...');
             
@@ -551,6 +601,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             const data = await response.json();
             
             if (data.success) {
+                // 無料会員登録の完了を GA4 へ（サーバーが新規登録を返したときだけ。既存会員のログインは数えない）
+                if (data.isNewUser === true) {
+                    window.AkFunnel && window.AkFunnel.signUpCompleted();
+                } else {
+                    trackSignupStep('existing_free');
+                }
+                resultTracked = true;
                 // LocalStorage更新（Airtableデータと同期）
                 const userData = {
                     email: email,
@@ -579,13 +636,33 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 }, 3000);
                 
             } else {
+                trackSignupStep(data.requiresMagicLink === true ? 'paid_member'
+                    : data.denied === true ? 'denied' : 'error');
+                resultTracked = true;
+                // 有料会員: 登録の失敗ではない。行き止まりにせず、ログインへ案内する。
+                if (data.requiresMagicLink === true) {
+                    showMemberLoginGuide();
+                    return;
+                }
+                // 拒否（退会/停止/期限切れ等）: サーバーの文言をそのまま出す（「登録に失敗」と書かない）
+                if (data.denied === true) {
+                    showError(data.message || 'このメールアドレスではご利用いただけません。サポートにお問い合わせください。');
+                    return;
+                }
                 throw new Error(data.message || 'サーバーエラー');
             }
             
         } catch (error) {
+            if (!resultTracked) trackSignupStep('error');
             console.error('Registration error:', error);
             showError('登録に失敗しました。再度お試しください。' + (error.message ? ' (' + error.message + ')' : ''));
         }
+    }
+
+    function showMemberLoginGuide() {
+        document.getElementById('success-message').style.display = 'none';
+        document.getElementById('error-message').style.display = 'none';
+        document.getElementById('member-login-guide').style.display = 'block';
     }
 
     function showSuccess(message) {
@@ -595,6 +672,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         successDiv.textContent = message;
         successDiv.style.display = 'block';
         errorDiv.style.display = 'none';
+        document.getElementById('member-login-guide').style.display = 'none';
     }
 
     function showError(message) {
@@ -604,6 +682,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         errorDiv.textContent = message;
         errorDiv.style.display = 'block';
         successDiv.style.display = 'none';
+        document.getElementById('member-login-guide').style.display = 'none';
     }
 
     function isValidEmail(email) {

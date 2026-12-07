@@ -17,6 +17,8 @@ const gate = await gatePaidPage({
 });
 if (!gate.ok) return isTransientDenyReason(gate.reason) ? gate.response : Astro.redirect('/premium-prediction/nankan/', 302);
 for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複を購入済みの方には購入 CTA を出さない（サーバーの権利で判定）
+const ownsSanrenpuku = gate.entitlements?.canViewSanrenpuku === true;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import jraData from '../../data/archiveSanrenpukuResultsJra.json';
 import nankanCombined from '../../data/archiveSanrenpukuResults.json';
@@ -120,7 +122,8 @@ const jsonLd = {
         </div>
 
         <!-- CTA（premium 馬単会員へのアップセル / 三連複保有会員には JS で非表示） -->
-        <div class="cta-box" id="cta-upsell-box" style="display: none;">
+        {!ownsSanrenpuku && (
+        <div class="cta-box" id="cta-upsell-box">
             <h2 class="cta-title">🎯 中央＋南関、両方の三連複がこの一つで</h2>
             <p class="cta-text">
                 <strong>Premium Sanrenpuku なら中央（JRA）と南関、両方の三連複が使えます。</strong><br>
@@ -141,10 +144,11 @@ const jsonLd = {
                     <div class="recommended-badge">おすすめ</div>
                     <div class="plan-header"><span class="plan-name">🏦 Sanrenpuku Lifetime（中央＋南関）</span></div>
                     <div class="plan-price">¥78,000<span class="plan-period">（買い切り）</span></div>
-                    <div class="plan-description">特別価格：¥108,000 → ¥78,000 ／ 中央・南関の三連複が両方使えます</div>
+                    <div class="plan-description">今だけ特別価格：¥108,000 → ¥78,000 ／ 中央・南関の三連複が両方使えます</div>
                 </button>
             </div>
         </div>
+        )}
 
         <!-- 会場タブ（中央 / 南関）。的中実績は会場ごとに独立表示（合算しない）。 -->
         <div class="venue-tabs">
@@ -340,7 +344,8 @@ const jsonLd = {
     </div>
 
     <!-- Sticky CTA（三連複保有会員には JS で非表示） -->
-    <div class="sticky-cta" id="sticky-cta" style="display: none;">
+    {!ownsSanrenpuku && (
+    <div class="sticky-cta" id="sticky-cta">
         <div class="sticky-cta-content">
             <div class="sticky-cta-text">
                 <div class="sticky-cta-title">🎯 中央＋南関の三連複買い目をお求めの方へ</div>
@@ -351,6 +356,7 @@ const jsonLd = {
             </button>
         </div>
     </div>
+    )}
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
 
@@ -368,24 +374,6 @@ const jsonLd = {
       });
     </script>
 
-    <!-- CTA / Sticky の表示制御: 三連複保有（Sanrenpuku/Combo/Full）会員には出さない。casing 非依存。 -->
-    <script is:inline>
-      (function () {
-        try {
-          var raw = localStorage.getItem('user-plan');
-          var plan = '';
-          if (raw) { try { plan = (JSON.parse(raw).plan || '').toString(); } catch (e) {} }
-          if (!plan) plan = localStorage.getItem('userPlan') || '';
-          plan = plan.toString().trim().toLowerCase();
-          var HAS_SRP = ['premium sanrenpuku','premiumsanrenpuku','premium combo','premiumcombo','premium full'];
-          if (HAS_SRP.indexOf(plan) !== -1) return;
-          var box = document.getElementById('cta-upsell-box');
-          var sticky = document.getElementById('sticky-cta');
-          if (box) box.style.display = '';
-          if (sticky) sticky.style.display = '';
-        } catch (e) {}
-      })();
-    </script>
 
     <!-- 銀行振込モーダル JS（JRA archive と同型 / 送信プラン=Premium Sanrenpuku Lifetime） -->
     <script is:inline>

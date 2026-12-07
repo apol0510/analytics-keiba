@@ -27,11 +27,6 @@ const gate = await gatePaidPage({
   env: process.env,
 });
 if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
-// 7/31 版と同じ導線: 三連複の権利が無い Premium 会員は三連複の紹介（/sanrenpuku-demo/）へ
-if (!gate.ok && gate.reason === 'entitlement_denied') {
-  const premiumGate = await gatePaidPage({ request: Astro.request, requiredPlan: 'premium', env: process.env });
-  if (premiumGate.ok) return Astro.redirect('/sanrenpuku-demo/', 302);
-}
 for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 // 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
 const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
@@ -92,7 +87,7 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
       {gate.ok && <SessionKeepAlive />}
 
         <!-- 三連複予想コンテンツ（Premium Sanrenpuku / Premium Full会員向け） -->
-        <div id="sanrenpuku-content" class="page-container" style="display: none;">
+        <div id="sanrenpuku-content" class="page-container">
             <!-- ヘッダーセクション -->
             <div class="header-section">
                 <div class="ai-badge premium-select-badge">
@@ -291,21 +286,6 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
         <AccordionClickClose />
         <RaceAccordionClickClose />
 
-        <!-- 表示: サーバー（gatePaidPage）が三連複の権利を確認したときだけ本文が HTML に入る。
-             入っていれば表示する（localStorage のプラン名では判定しない） -->
-        <script is:inline>
-            (function() {
-                function show() {
-                    var el = document.getElementById('sanrenpuku-content');
-                    if (el) el.style.display = 'block';
-                }
-                if (document.readyState === 'loading') {
-                    document.addEventListener('DOMContentLoaded', show);
-                } else {
-                    show();
-                }
-            })();
-        </script>
     </AccessControl>
 </BaseLayout>
 

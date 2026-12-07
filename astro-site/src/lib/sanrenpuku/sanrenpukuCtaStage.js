@@ -60,6 +60,15 @@ export function isFunnelTarget(planRaw, lifetimeSanrenpuku = false) {
 }
 
 /**
+ * 既に三連複を持っているか（Sanrenpuku / Combo / Full のプラン、または買い切りの追加権）。
+ * 追加購入 CTA を出さない判定に使う（2026-09-02 の事故・plan 文字列だけで判定しない）。
+ */
+export function ownsSanrenpuku(planRaw, lifetimeSanrenpuku = false) {
+  if (lifetimeSanrenpuku === true) return true;
+  return HAS_SRP.indexOf(normalizePlanKey(planRaw)) !== -1;
+}
+
+/**
  * 経過ミリ秒 → 段階（何日目か）。
  * 負値・非数は 1日目（HIDDEN）として安全側に倒す。
  */

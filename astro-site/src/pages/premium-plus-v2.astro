@@ -1,4 +1,9 @@
 ---
+import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
+import SessionKeepAlive from '../components/SessionKeepAlive.astro';
+// 申込モーダル内のクーポン適用（既存会員のクーポン。未所持なら何も描画しない・金額はサーバーの単一源）
+import PremiumPlusCouponApply from '../components/PremiumPlusCouponApply.astro';
+import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 export const prerender = false;
 /**
  * Premium Plus — 1 日 1 鞍・三連単フォーメーションの単品商品
@@ -31,6 +36,19 @@ import PremiumPlusReceiptCardV2 from '../components/premium-plus/PremiumPlusRece
 import { PP_RELEASE_COPY, intakeCopy } from '../lib/premiumPlus/premiumPlusRelease.js';
 import { resolveUpsellForCustomer, UPSELL_CHANNEL } from '../lib/upsell/upsellTarget.js';
 import { lookupCustomerFields } from '../lib/premiumPlus/purchaseAnchorLookup.js';
+// 受付休止ページ（停止中に直 URL で来たお客様を 404 で追い返さない）
+import {
+  readReopenCoupon, describeCouponForMember, isReopenCouponEnabled,
+  PP_REOPEN_COUPON_SOURCE,
+} from '../lib/premiumPlus/premiumPlusReopenCoupon.js';
+import { renderPauseNoticeHtml } from '../lib/premiumPlus/premiumPlusPauseNoticePage.js';
+// 再募集の開始日時（`reopenStartsAt`）の単一源。**全ての面がここから読む**。
+// ⚠️ ここで言う期限はクーポンの利用期限（開始 + 14 日）。会員権の期限とは無関係で、
+//    このページは会員判定を一切再実装しない（正本は resolveEntitlements）。
+import { loadReopenStart } from '../lib/premiumPlus/premiumPlusReopenStartStore.js';
+import { withReopenStart } from '../lib/premiumPlus/premiumPlusReopenStart.js';
+// 「取得できるか」の単一源（**販売停止フラグでは決めない**）
+import { resolveCouponAccess } from '../lib/premiumPlus/premiumPlusCouponAccess.js';
 
 // --- SSR プラン認可（真実源） ---
 const access = await verifyPlanAccess({
@@ -70,6 +88,53 @@ const ppUpsell = resolveUpsellForCustomer({
 });
 const ppRelease = ppUpsell.plusRelease;
 if (ppUpsell.channel !== UPSELL_CHANNEL.PLUS || !ppRelease.showProductPage) {
+  // ── 販売を一時停止している対象会員だけは 404 にしない ──────────────
+  // 以前この URL を保存されたお客様を「ページが消えた」扱いで追い返さないため、
+  // 受付休止のご案内と、募集再開時の優待クーポン取得だけを出す。
+  // ⚠️ 購入 CTA・価格・申込経路は 1 つも出さない（販売停止は維持したまま）。
+  //    誰に出すかの判定は単一源 `pauseNotice`（停止を外したら商品ページを
+  //    見られたはずの人だけ）。それ以外は従来どおり 404 のまま。
+  if (ppUpsell.pauseNotice?.showPauseNotice === true) {
+    const ppCoupon = readReopenCoupon(ppFields);
+    // ⚠️ 再募集の開始は**会員ごと**。必ず**この会員の** recordId で読む
+    //    （サイト全体で 1 個の開始日時は存在しない）。
+    const ppReopen = await loadReopenStart({
+      recordId: access.payload?.sub || null, env: process.env,
+    });
+    // ⚠️ 取得できるかは**停止中かどうかではない**。その会員の再募集が開始済みで期限内か。
+    //    未開始の会員には取得 CTA を出さない（「募集再開のご案内をお待ちください」になる）。
+    const ppCouponAccess = resolveCouponAccess({
+      audience: ppUpsell.plusAudience?.isPlusAudience === true,
+      // ここは販売停止中の会員に出す受付休止ページ。配る相手はまさに「買えない人」
+      salePaused: ppRelease.salePaused === true,
+      reopen: ppReopen,
+      fields: ppFields,
+      nowMs: ppNow,
+      storageReady: isReopenCouponEnabled(process.env),
+    });
+    const ppCouponView = describeCouponForMember({
+      coupon: ppCoupon,
+      paused: true,
+      claimable: ppCouponAccess.canClaim,
+      storageReady: isReopenCouponEnabled(process.env),
+      def: withReopenStart(ppReopen.startsAtIso),
+    });
+    return new Response(
+      renderPauseNoticeHtml({
+        coupon: ppCouponView,
+        source: PP_REOPEN_COUPON_SOURCE.PAUSE_NOTICE,
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'private, no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+          Vary: 'Cookie',
+        },
+      },
+    );
+  }
   // PHASE 1 / 2 は商品ページ自体を公開しない。認可 NG と同じ 404（存在秘匿）。
   return new Response('Not Found', {
     status: 404,
@@ -1322,6 +1387,8 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
         </ol>
       </div>
 
+      <PremiumPlusCouponApply />
+
       <form id="bankTransferForm" class="form">
         <div class="form-group">
           <label for="fullName" class="form-label">お名前 <span class="required">*</span></label>
@@ -1418,33 +1485,13 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
   </AccessControl>
 
   <!-- 送信完了画面の共通処理（旧版はこの読み込みが無く、送信成功時に何も表示されなかった） -->
-  <script is:inline src="/js/submission-result.js"></script>
+  <script is:inline src={publicJsSrc('submission-result')}></script>
+  {/* ak_session の idle TTL 延長。実装は SessionKeepAlive.astro が単一源 */}
+  <SessionKeepAlive />
 
   <script is:inline>
     // 実績カード・数値はサーバー側（Astro）で台帳から描画済み。ここでは何もしない。
 
-    // ── ak_session キープアライブ（会員の再ログイン負担軽減＋鮮度担保）─────────────
-    // このページは SSR で ak_session を検証済み（会員のみ到達）。表示のたびに
-    // refresh-session を叩き、Airtable で契約状態を再照会したうえで Cookie を延長する。
-    // 退会・期限切れなら refresh 側が Cookie を削除するので、次回遷移で 404（fail closed）。
-    // 認可はサーバーが真実源。ここは延長トリガのみで、失敗は無視（表示済み内容は変えない）。
-    (function () {
-      var pinging = false;
-      function keepAlive() {
-        if (pinging) return;
-        pinging = true;
-        fetch('/.netlify/functions/refresh-session', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}',
-        }).catch(function () {}).then(function () { pinging = false; });
-      }
-      keepAlive();
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') keepAlive();
-      });
-    })();
 
     // ── モーダル ───────────────────────────────────────────────
     // 段階公開: PHASE 4 未満 / 本日の受付終了(CLOSED) では申込モーダルを開かせない。
@@ -1571,6 +1618,8 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
         transferName: document.getElementById('fullName').value,
         remarks: document.getElementById('remarks').value,
         productName: 'Premium Plus (¥68,000)',
+        // 選択したクーポン（id だけ。割引額・最終価格は送らない＝サーバーが決める）
+        couponId: (typeof window.__akPpCouponId === 'function' ? window.__akPpCouponId() : ''),
           paymentCompletedConfirm: document.getElementById('paymentCompletedConfirm').checked,
         timestamp: new Date().toISOString(),
       };
@@ -1607,7 +1656,7 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
         });
       } catch (error) {
         console.error('Form submission error:', error);
-        formMessage.textContent = '❌ 送信に失敗しました。もう一度お試しいただくか、nankan-analytics@keiba.link までご連絡ください。';
+        formMessage.textContent = '❌ 送信に失敗しました。もう一度お試しいただくか、support@keiba.link までご連絡ください。';
         formMessage.className = 'form-message error';
         formMessage.style.display = 'block';
         submitButton.disabled = false;
@@ -1676,5 +1725,6 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
       }
     });
   </script>
+  <BankApplicationEmailLock />
 </body>
 </html>

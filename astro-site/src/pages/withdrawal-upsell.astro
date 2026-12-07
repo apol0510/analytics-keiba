@@ -1,4 +1,5 @@
 ---
+import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 export const prerender = true;
 // 退会前アップセル専用ページ
 // クライアントサイドで日付計算（デプロイ不要）
@@ -852,63 +853,10 @@ export const prerender = true;
           modal.style.display = 'none';
         });
 
-        confirmBtn.addEventListener('click', async function() {
-        const reason = reasonTextarea.value || '理由未記入';
-        const email = localStorage.getItem('userEmail') || '';
-
-        if (!email) {
-          alert('メールアドレスが取得できませんでした。ダッシュボードから再度お試しください。');
-          return;
-        }
-
-        // ボタンを無効化
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = '処理中...';
-
-        try {
-          // 退会処理APIを呼び出し
-          const response = await fetch('/.netlify/functions/process-withdrawal', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              email: email,
-              reason: reason
-            })
-          });
-
-          const result = await response.json();
-
-          if (response.ok) {
-            // 退会モーダル内のコンテンツを送信完了画面に置き換える
-            const modalContent = modal.querySelector('div');
-            if (window.SubmissionResult) {
-              window.SubmissionResult.recordSubmission({
-                type: 'withdrawal',
-                label: '退会申請',
-                status: 'completed',
-                details: { email: email, reason: reason }
-              });
-              if (modalContent) {
-                modalContent.innerHTML = window.SubmissionResult.buildSuccessHtml({
-                  title: '退会申請を受け付けました',
-                  message: '退会申請を受け付けました。',
-                  subMessage: '確認メールをお送りしましたのでご確認ください。マイページから送信履歴を確認できます。'
-                });
-              }
-            } else {
-              alert('退会申請を受け付けました。確認メールをお送りしましたのでご確認ください。');
-              window.location.href = '/';
-            }
-          } else {
-            throw new Error(result.error || '退会申請の送信に失敗しました');
-          }
-        } catch (error) {
-          alert(`エラーが発生しました: ${error.message}\n\nお手数ですが、お問い合わせフォームからご連絡ください。`);
-          confirmBtn.disabled = false;
-          confirmBtn.textContent = '退会する';
-        }
+        // 退会の確定は今のマイページの確認画面で行う（メールアドレスだけで退会させる旧 API process-withdrawal は廃止・410）。
+        // 7/31 版の確認モーダルはそのまま出し、「退会する」でマイページの退会確認へ進む。
+        confirmBtn.addEventListener('click', function() {
+          window.location.href = '/dashboard/?withdraw=1';
         });
 
         // モーダル外クリックで閉じる
@@ -1177,5 +1125,6 @@ export const prerender = true;
     }
   });
 </script>
+  <BankApplicationEmailLock />
 </body>
 </html>

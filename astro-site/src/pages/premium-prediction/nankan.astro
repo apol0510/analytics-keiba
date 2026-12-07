@@ -374,16 +374,18 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                 var resultEl = document.getElementById('sanrenpuku-yesterday-results');
                 if (!teaserEl && !ctaEl) return;
                 var planRaw = '';
-                try { var raw = localStorage.getItem('user-plan'); if (raw) planRaw = (JSON.parse(raw).plan || ''); } catch (e) {}
+                // 三連複は買い切りの追加権（プランは 'Premium' のまま LifetimeSanrenpuku=true）。購入済みの方に追加購入 CTA を出さない
+                var srpLifetime = false;
+                try { var raw = localStorage.getItem('user-plan'); if (raw) { var up = JSON.parse(raw); planRaw = (up.plan || ''); srpLifetime = up.lifetimeSanrenpuku === true; } } catch (e) {}
                 if (!planRaw) { try { planRaw = localStorage.getItem('userPlan') || ''; } catch (e) {} }
-                if (!isFunnelTarget(planRaw)) return; // 三連複保有・無料・未ログイン → 既存ゲートが担当
+                if (!isFunnelTarget(planRaw, srpLifetime)) return; // 三連複保有・無料・未ログイン → 既存ゲートが担当
                 var now = Date.now();
                 var firstSeen = 0;
                 try { firstSeen = parseInt(localStorage.getItem('ak-umatan-first-seen') || '0', 10) || 0; } catch (e) {}
                 if (!firstSeen) { firstSeen = now; try { localStorage.setItem('ak-umatan-first-seen', String(now)); } catch (e) {} }
                 var dismissed = false;
                 try { dismissed = localStorage.getItem('ak-srp-cta-dismissed') === '1'; } catch (e) {}
-                var view = planSanrenpukuDisplay({ planRaw: planRaw, dismissed: dismissed, firstSeen: firstSeen, now: now, hasResultSection: !!resultEl });
+                var view = planSanrenpukuDisplay({ planRaw: planRaw, lifetimeSanrenpuku: srpLifetime, dismissed: dismissed, firstSeen: firstSeen, now: now, hasResultSection: !!resultEl });
                 // 予告カード（2日目=day2 / 3日目=day3。4日目以降は none で下の CTA に切替＝排他）
                 if (teaserEl) {
                     var day2 = teaserEl.querySelector('.srp-teaser-day2');
@@ -1137,7 +1139,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
 
                 <h2 class="modal-title">🔄 三連複予想の買い切り購入</h2>
                 <p class="modal-subtitle">
-                    🔥 特別価格：¥108,000 → <strong>¥78,000</strong>（永久アクセス）
+                    🔥 今だけ特別価格：¥108,000 → <strong>¥78,000</strong>（永久アクセス）
                 </p>
 
                 <!-- 安心メッセージ -->
@@ -1170,7 +1172,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                         <button class="btn-plan combo" onclick="openBankModal('Premium Sanrenpuku Lifetime', 78000, 'lifetime')">
                             🏦 銀行振込で申し込む
                         </button>
-                        <p class="plan-note">🔥 特別価格：¥108,000 → ¥78,000</p>
+                        <p class="plan-note">🔥 今だけ特別価格：¥108,000 → ¥78,000</p>
                     </div>
 
                 </div>
