@@ -1,4 +1,6 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 import { RECOVERY_ALL } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
@@ -596,7 +598,8 @@ const canonical = "https://analytics.keiba.link/blog/course/urawa-800m/";
                     {RECOVERY_ALL && (
                     <div class="trust-item">
                         <span class="trust-value">{RECOVERY_ALL.percent}%</span>
-                        <span class="trust-label">平均回収率（シミュレーション）</span>
+                        <span class="trust-label">平均回収率</span>
+                        <RecoveryCondition />
                     </div>
                     )}
                     <div class="trust-item">
@@ -1006,6 +1009,7 @@ const canonical = "https://analytics.keiba.link/blog/course/urawa-800m/";
             console.log('✅ 浦和800m グラフ初期化完了');
         });
     </script>
+<RecoveryFooter light />
 </BaseLayout>
 
 <style>

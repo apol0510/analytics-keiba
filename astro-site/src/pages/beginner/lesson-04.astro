@@ -1,4 +1,9 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 4: 買い目の作り方 - 資金配分・点数管理・やってはいけない買い方";
 const description = "南関競馬で安定的に勝つための買い目構築法。資金配分の基本ルール、適切な点数管理、初心者が避けるべき買い方を具体例で解説。";
 ---
@@ -552,15 +557,16 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                                 <span class="stat-value gold">76.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value">203.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value">{LR.percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最大ドローダウン</span>
                                 <span class="stat-value">-15%</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>5%ルールで安定運用</strong><br>1レース500円投資（総資金1万円）で、<strong>3ヶ月間で資金が約2倍に増加</strong>。最大ドローダウンも15%に抑制。</p>
+                        <RecoveryCondition />
+                        <p class="card-insight">✅ <strong>5%ルールで安定運用</strong><br>1レース500円投資（総資金1万円）で、<strong>3ヶ月間で資金が約{(LR.rate / 100).toFixed(1)}倍に増加</strong>。最大ドローダウンも15%に抑制。</p>
                     </div>
 
                     <!-- 検証カード2: 3点買いの効率性 -->
@@ -575,38 +581,11 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                                 <span class="stat-value">81.7%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value gold">215.4%</span>
-                            </div>
-                            <div class="stat-row">
                                 <span class="stat-label">平均配当</span>
                                 <span class="stat-value">792円</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>3点買いで回収率200%超</strong><br>軸1頭+相手2頭の3点買いで、<strong>回収率215.4%</strong>。的中率81.7%も十分。</p>
-                    </div>
-
-                    <!-- 検証カード3: 適正点数管理の効果 -->
-                    <div class="verification-card">
-                        <div class="card-header">
-                            <span class="icon">📊</span>
-                            <h4>適正点数管理の効果</h4>
-                        </div>
-                        <div class="card-stats">
-                            <div class="stat-row">
-                                <span class="stat-label">3-5点買い（推奨）</span>
-                                <span class="stat-value gold">回収率 186.3%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">6-9点買い</span>
-                                <span class="stat-value warning">回収率 123.8%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">10点以上買い</span>
-                                <span class="stat-value">回収率 230.2%</span>
-                            </div>
-                        </div>
-                        <p class="card-insight">⚠️ <strong>6-9点買いで効率低下</strong><br>6-9点買いは的中率57.4%、<strong>回収率は123.8%まで低下</strong>。</p>
+                        <p class="card-insight">✅ <strong>3点買いで高い的中率</strong><br>軸1頭+相手2頭の3点買いで、<strong>的中率81.7%</strong>。</p>
                     </div>
 
                     <!-- 検証カード4: 長期運用の安定性 -->
@@ -636,9 +615,9 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                 <div class="key-takeaway">
                     <h4>🎯 実データから分かった重要ポイント</h4>
                     <ul>
-                        <li><strong>5%ルールで回収率203.6%（シミュレーション）</strong> - 3ヶ月で資金約2倍、最大ドローダウン15%で安定運用</li>
-                        <li><strong>3点買いで回収率215.4%</strong> - 軸1頭+相手2頭で的中率81.7%・高回収率を両立</li>
-                        <li><strong>6-9点買いは効率低下</strong> - 的中率57.4%・回収率123.8%</li>
+                        <li><strong>5%ルールで回収率{LR.percent1}%</strong> - 3ヶ月で資金約{(LR.rate / 100).toFixed(1)}倍、最大ドローダウン15%で安定運用</li>
+                        <li><strong>3点買いで的中率81.7%</strong> - 軸1頭+相手2頭で高い的中率</li>
+                        <li><strong>6-9点買いは効率低下</strong> - 的中率57.4%</li>
                         <li><strong>5連敗でも資金77.4%残存</strong> - 5%ルールで破産リスク回避、長期運用可能</li>
                     </ul>
                 </div>
@@ -2482,5 +2461,6 @@ const description = "南関競馬で安定的に勝つための買い目構築�
             }
         });
     </script>
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

@@ -74,7 +74,7 @@ test('旧固定の代表値（87% / 87.3% / 72% / 78% / 89% / 203% / 265% / 平�
   }
 });
 
-test('回収率・期待リターンは旧固定値（73% / 173%）を出さず、データから数えた値をシミュレーションの区別つきで出す・的中率はアーカイブの実測値（7/31 版）', () => {
+test('回収率・期待リターンは旧固定値（73% / 173%）を出さず、データから数えた値を出す（回収率の横に文言を足さない・MK 2026-12-07）・的中率はアーカイブの実測値（7/31 版）', () => {
   // RECOVERY_RATE_PUBLIC は AI レース別算定（aiBetPoints.js・7/31 版に無い方式）を画面につなぐスイッチ。7/31 版の回収率はこれを使わない
   assert.equal(RECOVERY_RATE_PUBLIC, false);
   assert.equal(publicRate(73), null);
@@ -89,15 +89,15 @@ test('回収率・期待リターンは旧固定値（73% / 173%）を出さず�
     }
   }
   // 7/31 版: 的中率は固定値ではなく、アーカイブから数えた値（lib/marketing/siteHitRate.js）を出す。
-  // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち・既定は出さない）の句 RECOVERY_ALL_PHRASE だけで差し込む
+  // 回収率は表示方式（lib/results/recoveryMode.js・既定 C）の句 RECOVERY_ALL_PHRASE だけで差し込む
   const layout = read('src/layouts/BaseLayout.astro');
   assert.match(layout, /import \{ UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE \} from '\.\.\/lib\/marketing\/siteHitRate\.js';/);
   assert.ok(layout.includes('的中率${UMATAN_ALL.percent}%${RECOVERY_ALL_PHRASE}を実現'), 'BaseLayout の既定 description');
   const index = read('src/pages/index.astro');
   assert.ok(index.includes('的中率${UMATAN_ALL.percent}%${RECOVERY_ALL_PHRASE}を実現'), 'トップの meta description');
-  // 句は方式が出す値のときだけ「回収率X%（シミュレーション）」・既定（出さない）では空
+  // 句は「回収率X%」だけ（数値の横に「（シミュレーション）」「※」を置かない・MK 2026-12-07 最終指示）
   const site = read('src/lib/marketing/siteHitRate.js');
-  assert.match(site, /recoveryPhrase = \(r\) => \(r \? `、回収率\$\{r\.percent\}%（シミュレーション）` : ''\)/);
+  assert.match(site, /recoveryPhrase = \(r\) => \(r \? `、回収率\$\{r\.percent\}%` : ''\)/);
   assert.match(site, /RECOVERY_ALL = umatanRecovery\(/);
   assert.doesNotMatch(site, /RECOVERY_(ALL|NANKAN|JRA) = recoveryView/, '7/31 版の 5 点の式を回収率に使わない');
   assert.match(index, /data-target=\{UMATAN_ALL\.percent1\} data-suffix="%"/);
@@ -128,10 +128,11 @@ test('非採用の回収率方式の名称・数値を公開面に出さない�
     assert.doesNotMatch(s, NAMES, `${p}: 非採用の方式の名称`);
     assert.doesNotMatch(s, RATES, `${p}: 非採用の回収率`);
     assert.doesNotMatch(s, BACKDOOR, `${p}: 旧固定の収支`);
-    // 収支はデータから数えた値だけ・シミュレーションの区別つき（§5）
+    // 収支はデータから数えた値だけ（静的ページはビルドで差し込む目印・MK 2026-12-07 方式 C）・横に文言を足さない
     for (const m of s.matchAll(/累計収支[^\n]{0,60}/g)) {
-      assert.match(m[0], /シミュレーション/, `${p}: 収支にシミュレーションの区別が無い: ${m[0]}`);
+      assert.doesNotMatch(m[0], /シミュレーション/, `${p}: 収支の横の文言: ${m[0]}`);
     }
+    assert.doesNotMatch(s, /976,060|251(\.3)?\s*%/, `${p}: 記録の点数による収支・回収率`);
   }
   // 非採用の方式の回収率（211.5% / 193.7%）を置かない。7/31 版の記事の見出し（「回収率150%を目指す」）は目標の表現なので残す。
   // 口コミ・FAQ の「初月から回収率100%超え」は根拠の無い実績数値（例外 2）なので、数値の主張だけ外す（MK 2026-12-07）
@@ -206,18 +207,20 @@ test('動的な日別 / 月別 / 年別 / レース別の実績は固定値へ�
     assert.doesNotMatch(s, /(?<![\d.{])(126|62)\s*%/, `${p}: 動的実績に固定値が入っている`);
   }
   // MK 2026-12-07: 7/31 版へ完全回帰。7/31 版の実績ページはアーカイブの JSON から都度数え、回収率を出す。
-  // 回収率にはシミュレーションの区別（「（シミュレーション）」か「※」）と算定条件（RecoveryCondition）を同じページに置く（§5）
+  // 回収率の見出しは「回収率」のまま・横に文言を足さない・掲載欄の下に RecoveryCondition・最下部に RecoveryFooter（MK 2026-12-07 最終指示）
   for (const p of DYNAMIC.filter((x) => !x.includes('components/'))) {
     const s = read(p);
     assert.match(s, /archiveResults(Jra)?\.json/, `${p}: アーカイブのデータから数えていない`);
     const template = strip(s.slice(s.indexOf('\n---', 3) + 4)).replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
-    assert.match(template, /回収率（シミュレーション）|回収率※/, `${p}: 回収率にシミュレーションの区別が無い`);
-    assert.ok(template.includes('<RecoveryCondition'), `${p}: 算定条件が同じページに無い`);
+    assert.doesNotMatch(template, /回収率（シミュレーション）|回収率※/, `${p}: 回収率の横の文言`);
+    assert.ok(template.includes('<RecoveryCondition'), `${p}: 掲載欄の下の「払戻確定後の参考試算」が無い`);
+    assert.ok(template.includes('<RecoveryFooter'), `${p}: ページ最下部の算定条件が無い`);
   }
   // トップの「昨日の的中結果」も固定値ではなくアーカイブの値（7/31 版）・回収率には算定条件
   const index = read('src/pages/index.astro');
   assert.match(index, /latestResult\.totalPayout/);
-  assert.ok(index.includes('<RecoveryCondition'), 'トップの回収率に算定条件が無い');
+  assert.ok(index.includes('<RecoveryCondition'), 'トップの回収率の下の一言が無い');
+  assert.ok(index.includes('<RecoveryFooter'), 'トップの最下部の算定条件が無い');
 });
 
 test('検証対象が空でない（走査漏れの防止）', () => {
@@ -226,11 +229,15 @@ test('検証対象が空でない（走査漏れの防止）', () => {
   assert.ok(PUBLIC_UI.some((p) => p.endsWith('BaseLayout.astro')));
 });
 
-test('入門講座: 会場別の値は全体と同じ式（Σ払戻 ÷ Σ購入額）・検証できない事例 32 件と戦略効果の数値は外す（MK 2026-12-07・例外 1・2）', () => {
-  // 2025-10〜12 の記録から: 大井 208.6・川崎 178.6・船橋 218.7・浦和 208.6（日別回収率の平均の値は使わない）
-  for (const n of ['01', '02', '05', '06']) {
+test('入門講座: 回収率は方式 C で講座の期間（2025-10〜12）のデータから数える・記録の点数による値と検証できない数値は外す（MK 2026-12-07・例外 1・2）', () => {
+  // 全体・会場別とも siteHitRate.js の LESSON_RECOVERY(_BY_VENUE)（記録の点数による 203.6・208.6・178.6・218.7 と日別平均の値は使わない）
+  for (const n of ['01', '02', '04', '05', '06', '07']) {
     const s = read(`src/pages/beginner/lesson-${n}.astro`);
     assert.doesNotMatch(s, /206\.1|174\.7|194\.7|200\.2/, `lesson-${n}: 日別平均の会場別回収率`);
+    assert.doesNotMatch(s, /203\.6|208\.6|178\.6|218\.7/, `lesson-${n}: 記録の点数による回収率`);
+    assert.doesNotMatch(s, /点数×100円で計算したシミュレーション/, `lesson-${n}: 旧方式の注記`);
+    assert.match(s, /LESSON_RECOVERY/, `lesson-${n}: 講座の期間の値を使っていない`);
+    assert.ok(s.includes('<RecoveryFooter period="lesson"'), `lesson-${n}: 最下部の算定条件`);
   }
   // 事例（lesson-03・04・06・07 の 8 件ずつ）はアーカイブに同じレース・同じ払戻が無いので、払戻・回収率・総合成績の数値を出さない
   for (const n of ['03', '04', '06', '07']) {
@@ -241,8 +248,8 @@ test('入門講座: 会場別の値は全体と同じ式（Σ払戻 ÷ Σ購入�
   // lesson-07 のチェックリスト効果（215%/82% 等・月別 178/189/215%・+37%）は検証できないので数値を外す
   const l7 = read('src/pages/beginner/lesson-07.astro');
   assert.doesNotMatch(l7, /回収率 (215|82|201|68|198|145)%|\+37%|\+28\.3%|\+12\.5%|82\.7%|218\.6%|new Chart/, 'lesson-07: 検証できない戦略効果の数値');
-  // 点数別（3 点買い 215.4% 等）は 2025-10〜12 の記録で再現できるので残す
-  assert.match(read('src/pages/beginner/lesson-04.astro'), /215\.4%/);
+  // 点数別（3 点買い 215.4%・3〜5 点 186.3%・6〜9 点 123.8%・10 点以上 230.2%）は記録の点数による値で、方式 C では出せない（例外 2）
+  assert.doesNotMatch(read('src/pages/beginner/lesson-04.astro'), /215\.4%|186\.3%|123\.8%|230\.2%/);
   // lesson-02 の事例 8 件はアーカイブと同じ払戻なので残す
   assert.match(read('src/pages/beginner/lesson-02.astro'), /30,240/);
 });

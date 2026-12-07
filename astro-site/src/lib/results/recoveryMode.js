@@ -15,8 +15,34 @@ import { simulatedSummary } from './simulatedRateDisplay.js';
 
 export const RECOVERY_MODES = Object.freeze({ DELIVERED: 'delivered', HIDDEN: 'hidden', SIM_V2: 'sim-v2' });
 
-/** 🔀 MK の回答で切り替える（既定 B = hidden） */
-export const RECOVERY_MODE = RECOVERY_MODES.HIDDEN;
+/**
+ * 🔀 方式（MK 2026-12-07 決定: C = 今の事後シミュレーション ak-sim-v2。決定時の値は南関 146.2%・中央 156.9%）。
+ * 値は archive から毎回数える（固定値にしない）。南関は v2 の定義どおり 2026-04-15 以降（現在基準）だけを数える。
+ */
+export const RECOVERY_MODE = RECOVERY_MODES.SIM_V2;
+
+/**
+ * 掲載欄（カード・表・段落）のすぐ下に置く一言（MK 2026-12-07 最終指示）。見出しは「回収率」のまま・数値の横には何も足さない。
+ * 詳しい算定条件はページ最下部（RecoveryFooter.astro）にまとめる。
+ */
+export const RECOVERY_SUBNOTE = '払戻確定後の参考試算';
+
+/** v2 で南関を数え始める日（2026-04-15 より前は旧基準の判定で、現在の集計に含めない・BET_POINT_LOGIC.md） */
+export const NANKAN_SIM_FROM = '2026-04-15';
+const NANKAN_VENUES = new Set(['大井', '川崎', '船橋', '浦和']);
+/** 南関の日か（会場名で判定。会場の無い旧 snapshot も南関） */
+export function isNankanEntry(entry) {
+  const names = String(entry?.venue || '').split(/[・,、\s]+/).filter(Boolean);
+  return names.length === 0 || names.some((v) => NANKAN_VENUES.has(v));
+}
+/** 的中したレースすべてに払戻の記録がある日か（払戻の確定前・記録漏れの日を 0% と数えない） */
+export function payoutConfirmed(entry) {
+  const races = Array.isArray(entry?.races) ? entry.races : [];
+  return races.length > 0 && races.every((r) => !(r?.isHit ?? r?.hit) || Number(r?.umatan?.payout ?? r?.payout) > 0);
+}
+/** v2 の対象の日だけ（南関の 2026-04-15 より前と、払戻が確定していない日を除く） */
+export const simEligible = (entries) => (Array.isArray(entries) ? entries : [])
+  .filter((e) => e && !(isNankanEntry(e) && String(e.date || '') < NANKAN_SIM_FROM) && payoutConfirmed(e));
 
 /**
  * 三連複の回収率を出すか。記録の点数（1 レース 9 点 / 12 点）はその日の払戻を見て決めた点数で、配信した組数
@@ -56,9 +82,11 @@ export function umatanRecovery(entries, mode = RECOVERY_MODE) {
     const dates = datesOf(full);
     r = { rate: s.recoveryRate, points: s.points, investment: s.investment, payout: s.payout, races: s.totalRaces, days: full.length, from: dates[0] || null, to: dates[dates.length - 1] || null };
   } else {
-    const s = simulatedSummary(list.map(forSimulation));
+    const eligible = simEligible(list);
+    if (eligible.length === 0) return null;
+    const s = simulatedSummary(eligible.map(forSimulation));
     if (!s) return null;
-    const dates = datesOf(list);
+    const dates = datesOf(eligible);
     r = { rate: s.weightedRate, points: s.points, investment: s.investment, payout: s.payout, races: s.races, days: s.days, from: dates[0] || null, to: dates[dates.length - 1] || null };
   }
   return {

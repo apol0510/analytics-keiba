@@ -1,4 +1,6 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 // 静的化（内容はビルド時に決まる。SSR のままだと 1 アクセスごとに Function が起動する）
 export const prerender = true;
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
@@ -1317,7 +1319,8 @@ import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/mark
                 {RECOVERY_ALL && (
                 <div class="ai-stat-card">
                     <div class="ai-stat-value">{RECOVERY_ALL.percent1}%</div>
-                    <div class="ai-stat-label">回収率（シミュレーション）</div>
+                    <div class="ai-stat-label">回収率</div>
+                    <RecoveryCondition />
                 </div>
                 )}
             </div>
@@ -1606,5 +1609,6 @@ import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/mark
             });
         });
     </script>
+    <RecoveryFooter light />
 </body>
 </html>

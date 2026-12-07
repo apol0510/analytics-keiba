@@ -20,7 +20,7 @@
     </script>
 </head>
 <body>
-  <div class="urgent-banner">今週の南関競馬AI予想を無料公開中 ― 2026年3月の最終7開催日で7勝0敗</div>
+  <div class="urgent-banner">今週の南関競馬AI予想を無料公開中 ― 2026年3月の最終7開催日で%%AK:seo.last7%%</div>
   <header>
     <h1>【完全初心者向け】南関競馬の始め方ガイド｜馬券購入から予想まで</h1>
     <p>南関競馬を始めたい初心者向けに、馬券の買い方・予想のコツ・おすすめの始め方を解説。</p>
@@ -52,15 +52,15 @@
       <p>KEIBA AnalyticsのAI予想を780レースで検証した結果：</p>
       <div class="kpi-row">
         <div class="kpi-card"><div class="num">73%</div><div class="label">的中率</div></div>
-        <div class="kpi-card"><div class="num">251%</div><div class="label">回収率（シミュレーション）</div></div>
-        <div class="kpi-card"><div class="num">+976,060円</div><div class="label">累計収支（シミュレーション）</div></div>
-      </div>
-      <p style="font-size:.85rem;color:#888;text-align:center">※ 2026年1月〜3月の実績。回収率・累計収支は買い目の点数×100円で計算したシミュレーションです。</p>
+        <div class="kpi-card"><div class="num">%%AK:seo.percent%%%</div><div class="label">回収率</div></div>
+        <div class="kpi-card"><div class="num">+%%AK:seo.profit%%円</div><div class="label">累計収支</div></div>
+      </div><p class="recovery-subnote" style="font-size:.72rem;line-height:1.4;opacity:.8;text-align:center;margin:4px 0 0">払戻確定後の参考試算</p>
+      <p style="font-size:.85rem;color:#888;text-align:center">※ 2026年1月〜3月の実績。</p>
     </div>
     <div class="cta-section">
-      <span class="badge">2026年1〜3月 65連勝</span>
+      <span class="badge">2026年1〜3月 %%AK:seo.streak%%連勝</span>
       <h2>このデータを見て、まだ感覚で買いますか。</h2>
-      <p>780レース検証済み。累計+976,060円（シミュレーション）。すでに使っている人との差は毎日開いています。</p>
+      <p>780レース検証済み。累計+%%AK:seo.profit%%円。すでに使っている人との差は毎日開いています。</p>
       <a href="/lp/" class="cta-button" onclick="typeof gtag!=='undefined'&&gtag('event','cta_click',{event_category:'conversion',event_label:'nankan_analytics_cta',cta_position:'middle',source:'nankan-keiba-hajimekata'})">無料で今日の予想を見る →</a>
       <div class="cta-note">無料 ｜ 登録不要 ｜ 今日の予想をすぐ確認</div>
     </div>
@@ -76,8 +76,8 @@
       </div>
     </div>
     <div class="cta-section">
-      <span class="badge">3月の最終10開催日 10勝0敗</span>
-      <h2>1分後、あなたは回収率251%（シミュレーション）のAI予想を手にしています。</h2>
+      <span class="badge">3月の最終10開催日 %%AK:seo.last10%%</span>
+      <h2>1分後、あなたは回収率%%AK:seo.percent%%%のAI予想を手にしています。</h2>
       <p>会員登録不要。今すぐ無料予想を確認できます。</p>
       <a href="/lp/" class="cta-button" onclick="typeof gtag!=='undefined'&&gtag('event','cta_click',{event_category:'conversion',event_label:'nankan_analytics_cta',cta_position:'bottom',source:'nankan-keiba-hajimekata'})">無料で今日の予想を見る →</a>
       <div class="cta-note">無料 ｜ 登録不要 ｜ 今日の予想をすぐ確認</div>
@@ -87,5 +87,6 @@
     <p style="margin-bottom:12px"><a href="/lp/">無料で今日の予想を見る →</a> ｜ <a href="/lp/">無料で今日の予想を見る →</a></p>
     <p>&copy; 2026 KEIBA Analytics</p>
   </footer>
+<!--%%AK:recovery-footer%%-->
 </body>
 </html>

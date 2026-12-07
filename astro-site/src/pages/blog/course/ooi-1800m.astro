@@ -1,4 +1,6 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 // 静的化（内容はビルド時に決まる。SSR のままだと 1 アクセスごとに Function が起動する）
 export const prerender = true;
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
@@ -1365,7 +1367,8 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1800m.png";
                 {RECOVERY_ALL && (
                 <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
                     <div style="font-size: 32px; font-weight: bold; color: #f5576c;">{RECOVERY_ALL.percent1}%</div>
-                    <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">回収率（シミュレーション）</div>
+                    <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">回収率</div>
+                    <RecoveryCondition />
                 </div>
                 )}
             </div>
@@ -1692,5 +1695,6 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1800m.png";
         // Astroのページ遷移対応
         document.addEventListener('astro:page-load', initCharts);
     </script>
+    <RecoveryFooter light />
 </body>
 </html>

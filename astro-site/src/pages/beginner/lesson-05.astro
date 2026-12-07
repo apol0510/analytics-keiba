@@ -1,4 +1,9 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 5: 配当の考え方 - 的中率≠回収率、期待値の超入門";
 const description = "南関競馬で長期的に勝つための配当理論。的中率と回収率の違い、期待値計算の基本、控除率を超える考え方を解説。";
 ---
@@ -41,12 +46,13 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             <span class="value">76.8%</span>
                         </div>
                         <div class="data-point highlight">
-                            <span class="label">平均回収率（シミュレーション）</span>
-                            <span class="value">203.6%</span>
+                            <span class="label">平均回収率</span>
+                            <span class="value">{LR.percent1}%</span>
                         </div>
                     </div>
-                    <p class="key-finding">🎯 <strong>重要な発見:</strong> 的中率70.5%でも回収率208.6%（シミュレーション）を達成（浦和競馬場）</p>
-                    <p class="note">※ 以下の事例は全て上記期間の実績値です。回収率は買い目の点数×100円で計算したシミュレーションです。</p>
+                    <RecoveryCondition />
+                    <p class="key-finding">🎯 <strong>重要な発見:</strong> 的中率70.5%でも回収率{LV['浦和'].percent1}%を達成（浦和競馬場）</p>
+                    <p class="note">※ 以下の事例は全て上記期間の実績値です</p>
                 </div>
             </section>
 
@@ -134,16 +140,17 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">70.5%</span>
                             </div>
                             <div class="stat-row highlight">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value big">208.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value big">{LV['浦和'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">開催日数</span>
                                 <span class="stat-value">11日</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <div class="card-lesson">
-                            <p><strong>💡 学べるポイント:</strong> 的中率が低くても、高配当を狙えば回収率2倍を達成できる</p>
+                            <p><strong>💡 学べるポイント:</strong> 的中率が低くても、高配当を狙えば回収率{LV['浦和'].percent1}%を達成できる</p>
                         </div>
                     </div>
 
@@ -158,16 +165,17 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value big">82.1%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value">218.7%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value">{LV['船橋'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">開催日数</span>
                                 <span class="stat-value">13日</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <div class="card-lesson">
-                            <p><strong>💡 学べるポイント:</strong> 高的中率でも回収率2倍近く。予想精度が高ければ両立可能</p>
+                            <p><strong>💡 学べるポイント:</strong> 高的中率でも回収率{LV['船橋'].percent1}%。予想精度が高ければ両立可能</p>
                         </div>
                     </div>
 
@@ -182,14 +190,15 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">79.2%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value big">208.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value big">{LV['大井'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">開催日数</span>
                                 <span class="stat-value">27日</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <div class="card-lesson">
                             <p><strong>💡 学べるポイント:</strong> 的中率・回収率の両方を高水準で維持する理想形</p>
                         </div>
@@ -205,16 +214,17 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">72.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value">178.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value">{LV['川崎'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">開催日数</span>
                                 <span class="stat-value">15日</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <div class="card-lesson">
-                            <p><strong>💡 学べるポイント:</strong> 的中率70%台でも回収率170%超。期待値プラスの証明</p>
+                            <p><strong>💡 学べるポイント:</strong> 的中率70%台でも回収率{floorTens(LV['川崎'].rate)}%超。期待値プラスの証明</p>
                         </div>
                     </div>
                 </div>
@@ -222,7 +232,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                 <div class="key-insight">
                     <h4>🎯 重要な洞察</h4>
                     <ul>
-                        <li><strong>全ての競馬場で回収率170%超を達成</strong> - これは控除率25%を大幅に超えている</li>
+                        <li><strong>全ての競馬場で回収率{floorTens(LX.min.rate)}%超を達成</strong> - これは控除率25%を大幅に超えている</li>
                         <li><strong>的中率と回収率は必ずしも比例しない</strong> - 浦和（70.5%）より川崎（72.8%）の方が的中率は高いが、回収率は浦和が上</li>
                         <li><strong>最も重要なのは期待値プラスの馬券を選ぶこと</strong> - 的中率だけを追い求めると、Aさんのように赤字になる</li>
                     </ul>
@@ -241,17 +251,17 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                         <div class="explanation-card">
                             <div class="explanation-icon">🎯</div>
                             <h5>的中率と回収率は比例しない</h5>
-                            <p>船橋は最高的中率（82.1%）で回収率も218.7%。浦和は的中率70.5%でも回収率208.6%。<strong>的中率が低くても回収率は確保できる</strong>。</p>
+                            <p>船橋は最高的中率（82.1%）で回収率も{LV['船橋'].percent1}%。浦和は的中率70.5%でも回収率{LV['浦和'].percent1}%。<strong>的中率が低くても回収率は確保できる</strong>。</p>
                         </div>
                         <div class="explanation-card">
                             <div class="explanation-icon">💰</div>
                             <h5>全会場で控除率25%を大幅に超える</h5>
-                            <p>最低でも川崎の178.6%、最高で船橋の218.7%。<strong>期待値プラスの馬券選択が実現できている証拠</strong>。</p>
+                            <p>最低でも{LX.min.venue}の{LX.min.percent1}%、最高で{LX.max.venue}の{LX.max.percent1}%。<strong>期待値プラスの馬券選択が実現できている証拠</strong>。</p>
                         </div>
                         <div class="explanation-card">
                             <div class="explanation-icon">📊</div>
                             <h5>会場ごとに特性がある</h5>
-                            <p>大井はバランス型（79.2%/208.6%）、浦和は高配当型（70.5%/208.6%）。<strong>会場特性を理解すると戦略が立てやすい</strong>。</p>
+                            <p>大井はバランス型（79.2%/{LV['大井'].percent1}%）、浦和は高配当型（70.5%/{LV['浦和'].percent1}%）。<strong>会場特性を理解すると戦略が立てやすい</strong>。</p>
                         </div>
                         <div class="explanation-card">
                             <div class="explanation-icon">🎓</div>
@@ -845,7 +855,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="success-detail-value">1,600円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">1,890%</span>
                             </div>
                         </div>
@@ -874,7 +884,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="success-detail-value">900円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">1,988%</span>
                             </div>
                         </div>
@@ -903,7 +913,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="success-detail-value">1,300円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">2,188%</span>
                             </div>
                         </div>
@@ -932,7 +942,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="success-detail-value">1,500円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">1,265%</span>
                             </div>
                         </div>
@@ -978,7 +988,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">597%</span>
                             </div>
                         </div>
@@ -1007,7 +1017,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">453%</span>
                             </div>
                         </div>
@@ -1036,7 +1046,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">287%</span>
                             </div>
                         </div>
@@ -1065,7 +1075,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stable-detail-value">200円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">365%</span>
                             </div>
                         </div>
@@ -1079,7 +1089,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                     <h4>🎯 安定的中レースから学ぶポイント</h4>
                     <ul>
                         <li><strong>500円〜2,000円でも十分に稼げる</strong> - 回収率200%〜600%を実現、Aさんの80%赤字とは雲泥の差</li>
-                        <li><strong>高配当と中配当のバランスが重要</strong> - 月に数回の高配当 + 毎週の安定的中 = 回収率200%超</li>
+                        <li><strong>高配当と中配当のバランスが重要</strong> - 月に数回の高配当 + 毎週の安定的中 = 回収率{floorTens(LR.rate)}%超</li>
                         <li><strong>的中率70%〜80%を維持しながら中配当を狙う</strong> - これがKEIBA Analyticsの戦略、Bさんの成功パターン</li>
                     </ul>
                 </div>
@@ -2459,7 +2469,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
     <!-- 的中率 vs 回収率グラフ -->
-    <script>
+    <script define:vars={{ venueRates: VENUE_RATES }}>
         document.addEventListener('DOMContentLoaded', function() {
             const ctx = document.getElementById('hitRateRecoveryChart');
             if (!ctx) return;
@@ -2479,8 +2489,8 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             order: 2
                         },
                         {
-                            label: '回収率 (%・シミュレーション)',
-                            data: [208.6, 218.7, 208.6, 178.6],
+                            label: '回収率 (%)',
+                            data: [venueRates['浦和'], venueRates['船橋'], venueRates['大井'], venueRates['川崎']],
                             backgroundColor: 'rgba(16, 185, 129, 0.7)',
                             borderColor: 'rgba(16, 185, 129, 1)',
                             borderWidth: 2,
@@ -2594,5 +2604,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
             });
         });
     </script>
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

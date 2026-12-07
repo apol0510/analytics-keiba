@@ -21,6 +21,8 @@ import {
   tallyArchive, tallyArchiveBetween, sumTallies, hitRateView, recoveryView, sanrenpukuDayInvestment,
 } from './archiveHitRate.js';
 import { umatanRecovery, SANRENPUKU_RECOVERY_SHOWN } from '../results/recoveryMode.js';
+import { deliveredRecovery } from '../results/deliveredRecovery.js';
+import { flattenArchive, periodRecovery } from '../results/periodRecovery.js';
 
 const sorted = (mods) => Object.keys(mods).sort().map((k) => mods[k]);
 
@@ -50,8 +52,12 @@ export const RECOVERY_NANKAN = umatanRecovery(nankanEntries);
 export const RECOVERY_JRA = umatanRecovery(jraEntries);
 export const RECOVERY_ALL = umatanRecovery([...nankanEntries, ...jraEntries]);
 /** 説明文に差し込む句（「的中率X%{ここ}を実現」）。表示しない方式では空 */
-export const recoveryPhrase = (r) => (r ? `、回収率${r.percent}%（シミュレーション）` : '');
+// 数値の横には何も足さない（MK 2026-12-07 最終指示）。「払戻確定後の参考試算」は掲載欄の下・算定条件はページ最下部
+export const recoveryPhrase = (r) => (r ? `、回収率${r.percent}%` : '');
 export const RECOVERY_ALL_PHRASE = recoveryPhrase(RECOVERY_ALL);
+/** 配信全組の成績（発走前に配信した全組を各 100 円で購入した場合・ページ最下部の算定条件に出す） */
+export const DELIVERED_NANKAN = deliveredRecovery(nankanEntries);
+export const DELIVERED_JRA = deliveredRecovery(jraEntries);
 
 const srpNankan = tallyArchive(sanrenpukuNankanSources, sanrenpukuDayInvestment);
 const srpJra = tallyArchive(sanrenpukuJraSources, sanrenpukuDayInvestment);
@@ -69,3 +75,32 @@ function lastYear(sources, latest) {
 const srpNankan1y = lastYear(sanrenpukuNankanSources, srpNankan.to);
 export const SANRENPUKU_NANKAN_1Y = hitRateView(srpNankan1y);
 export const SANRENPUKU_NANKAN_1Y_RECOVERY = SANRENPUKU_RECOVERY_SHOWN ? recoveryView(srpNankan1y) : null;
+
+// ── 期間を決めて書いた記事（入門講座・SEO 記事・LP）の回収率・収支（同じ方式 C・その記事の期間の南関のデータ）──
+// 入門講座は「2025年10月〜12月」、SEO 記事・LP は「2026年1〜3月・780レース」を対象に書いてある。
+const articleEntries = sorted(umatanNankanMonthly).flatMap(flattenArchive);
+const VENUES = ['大井', '川崎', '船橋', '浦和'];
+const byVenue = (period) => Object.freeze(Object.fromEntries(
+  VENUES.map((v) => [v, periodRecovery(articleEntries, { ...period, venue: v })]),
+));
+/** 入門講座（2025-10-01〜12-31） */
+export const LESSON_PERIOD = Object.freeze({ from: '2025-10-01', to: '2025-12-31' });
+export const LESSON_RECOVERY = periodRecovery(articleEntries, LESSON_PERIOD);
+export const LESSON_RECOVERY_BY_VENUE = byVenue(LESSON_PERIOD);
+/** SEO 記事・LP（2026-01-01〜03-31） */
+export const SEO_PERIOD = Object.freeze({ from: '2026-01-01', to: '2026-03-31' });
+export const SEO_RECOVERY = periodRecovery(articleEntries, SEO_PERIOD);
+
+/** 会場別の最低・最高（{ venue, ...recovery }） */
+export const venueExtremes = (by) => {
+  const list = Object.entries(by).filter(([, r]) => r).map(([venue, r]) => ({ venue, ...r }))
+    .sort((a, b) => a.rate - b.rate);
+  return { min: list[0] || null, max: list[list.length - 1] || null };
+};
+/** 「回収率 N%超」の N（10 の位で切り捨て。例: 138.7 → 130） */
+export const floorTens = (rate) => Math.floor(Number(rate) / 10) * 10;
+/** 円を「13万8,700円」の形に */
+export const manYen = (yen) => {
+  const n = Math.round(Number(yen)); const man = Math.floor(n / 10000); const rest = n % 10000;
+  return `${man > 0 ? `${man.toLocaleString('ja-JP')}万` : ''}${rest > 0 || man === 0 ? rest.toLocaleString('ja-JP') : ''}円`;
+};

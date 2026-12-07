@@ -299,7 +299,7 @@ test('集計は単一源の値をそのまま使う（一覧から数え直さ�
   assert.equal(p.recoveryRate, view.recoveryRate == null ? null : Number(view.recoveryRate));
 });
 
-test('回収率が無い日は null（0% などを捏造しない）', () => {
+test('回収率が無い日は null（0% などを捏造しない・的中レースの払戻が記録されていない日は数えない）', () => {
   const day = makeDay();
   delete day.recoveryRate;
   day.races = day.races.map(({ bettingLines, ...r }) => r); // 点数を数える買い目行が無い日

@@ -1,4 +1,5 @@
 ---
+import RecoveryFooter from '../../../../../components/RecoveryFooter.astro';
 import RecoveryCondition from '../../../../../components/RecoveryCondition.astro';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
@@ -101,7 +102,8 @@ const pageDescription = hasData
           {recoveryRateMonth != null && (
             <div class="stat-card">
               <div class="stat-value">{recoveryRateMonth}%</div>
-              <div class="stat-label">月間回収率（シミュレーション）</div>
+              <div class="stat-label">月間回収率</div>
+              <RecoveryCondition />
             </div>
           )}
           <div class="stat-card">
@@ -140,7 +142,7 @@ const pageDescription = hasData
                 </div>
                 {hasInvestment && (
                   <div class="summary-item">
-                    📈 回収率※: <span class="summary-value">{recoveryRate}%</span>
+                    📈 回収率: <span class="summary-value">{recoveryRate}%</span>
                   </div>
                 )}
                 {totalBetPoints > 0 && (
@@ -176,6 +178,7 @@ const pageDescription = hasData
           );
         })}
 
+        <RecoveryCondition />
         <div class="back-link">
           <a href={`/archive/nankan/${year}/`}>← {year}年のアーカイブ</a> |
           <a href="/archive/nankan/">アーカイブトップ</a> |
@@ -201,8 +204,8 @@ const pageDescription = hasData
         </a>
       </div>
     </div>
-    <RecoveryCondition />
   </div>
+<RecoveryFooter />
 </BaseLayout>
 
 <style>

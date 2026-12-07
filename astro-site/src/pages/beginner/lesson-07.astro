@@ -1,4 +1,9 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 7: 実戦チェックリスト - 継続的に勝つための最終確認";
 const description = "南関競馬で継続的に利益を上げるための実戦チェックリスト。購入前・レース中・結果分析の3段階で完全サポート。";
 ---
@@ -473,14 +478,15 @@ const description = "南関競馬で継続的に利益を上げるための実�
                             <div class="summary-label">総合的中率</div>
                         </div>
                         <div class="summary-card main">
-                            <div class="summary-value">203.6%</div>
-                            <div class="summary-label">総合回収率（シミュレーション）</div>
+                            <div class="summary-value">{LR.percent1}%</div>
+                            <div class="summary-label">総合回収率</div>
                         </div>
                         <div class="summary-card">
                             <div class="summary-value">780R</div>
                             <div class="summary-label">分析レース</div>
                         </div>
                     </div>
+                    <RecoveryCondition />
                 </div>
 
                 <div class="checklist-effectiveness">
@@ -544,14 +550,15 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="stat-value highlight">76.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value highlight">203.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value highlight">{LR.percent1}%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">純利益（シミュレーション）</span>
+                                <span class="stat-label">純利益</span>
                                 <span class="stat-value profit">+719,950円</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                     </div>
 
                     <div class="verification-card">
@@ -3424,5 +3431,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
         }
     </style>
 
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

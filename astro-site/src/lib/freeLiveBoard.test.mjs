@@ -270,13 +270,17 @@ test('applyLive: 順次反映するが archive の確定値は上書きしない
   assert.equal(races[2].startAt, '2026-11-04T06:40:00.000Z');
 });
 
-test('guard: 無料予想に埋め込む実績バナーは 7/31 版の形（的中数/レース数・回収率はシミュレーションの区別と算定条件つき）', () => {
+test('guard: 無料予想に埋め込む実績バナーは 7/31 版の形（的中数/レース数・回収率の横に文言を足さず、バナーの下に「払戻確定後の参考試算」）', () => {
   // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md・§2 で共通原則の「分母を出さない」より優先）
   const src = readFileSync(new URL('../components/ResultsShowcaseBanner.astro', import.meta.url), 'utf-8');
   const markup = src.split('---').slice(2).join('---');
   assert.match(markup, /\{view\.hitRaces\}\/\{view\.totalRaces\}/, '7/31 版の的中数/レース数');
-  assert.match(markup, /（シミュレーション）/, '回収率にシミュレーションの区別が無い');
-  assert.match(markup, /<RecoveryCondition /, '算定条件が無い');
+  assert.doesNotMatch(markup, /（シミュレーション）|回収率※/, '回収率の横の文言（MK 2026-12-07 最終指示で外す）');
+  assert.match(markup, /<RecoveryCondition /, 'バナーの下の一言が無い');
+  // バナーを置く無料予想のページには最下部の算定条件
+  for (const page of ['../pages/free-prediction/nankan.astro', '../pages/free-prediction/jra.astro']) {
+    assert.match(readFileSync(new URL(page, import.meta.url), 'utf-8'), /<RecoveryFooter /, `${page}: 最下部の算定条件`);
+  }
 });
 
 // ── ポーリングの間引き（Functions 起動の削減・2026-12-02）──────────────────

@@ -66,8 +66,8 @@ const MONTH_CARD_PAGES = [
 /** 値（{…simulatedRate}% / {simulatedMonth}% / {monthSimulatedRate}%）の直後のラベル */
 const SIM_LABEL = /\{[\w.]*[sS]imulated(Rate|Month)\w*\}%<\/div>\s*<div class="(month-)?stat-label">([^<]*)<\/div>/;
 
-test('月別カードは 7/31 版のまま的中率と回収率を出す（7/31 版の算定・シミュレーションの区別と算定条件つき）・v2 の算定値と注記は出さない', () => {
-  // MK 2026-12-07 完全回帰（docs/ak-restore-202607.md §5）: 回収率は 7/31 版の表示箇所・算定方法で出す。
+test('月別カードは 7/31 版の場所で的中率と回収率を出す（見出しは「回収率」・掲載欄の下に「払戻確定後の参考試算」・最下部に算定条件）', () => {
+  // MK 2026-12-07 完全回帰（docs/ak-restore-202607.md §5）: 回収率は 7/31 版の表示箇所で、方式 C（recoveryMode.js）の値を出す。
   // 事後シミュレーション v2（simulatedMonthRate）と、その注記（SimulatedCardNote）は 7/31 版に無いので使わない。
   for (const p of MONTH_CARD_PAGES) {
     const s = read(p);
@@ -75,8 +75,9 @@ test('月別カードは 7/31 版のまま的中率と回収率を出す（7/31 
     assert.ok(s.includes('的中率</div>'), `${p}: 的中率のカード`);
     const shown = s.replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.match(shown, /回収率/, `${p}: 7/31 版の回収率が無い`);
-    assert.match(shown, /回収率（シミュレーション）|回収率※/, `${p}: シミュレーションの区別が無い`);
-    assert.ok(shown.includes('<RecoveryCondition'), `${p}: 算定条件が同じページに無い`);
+    assert.doesNotMatch(shown, /回収率（シミュレーション）|回収率※/, `${p}: 数値の横の文言（MK 2026-12-07 最終指示で外す）`);
+    assert.ok(shown.includes('<RecoveryCondition'), `${p}: 掲載欄の下の「払戻確定後の参考試算」が無い`);
+    assert.ok(shown.includes('<RecoveryFooter'), `${p}: ページ最下部の算定条件が無い`);
     assert.doesNotMatch(s, /<SimulatedCardNote\b|simulatedMonthRate\(/, `${p}: v2 の算定値・注記`);
   }
 });

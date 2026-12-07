@@ -160,12 +160,13 @@ const templateOf = (s) => s.replace(/^---[\s\S]*?^---/m, '')
   .replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
   .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
 
-test('実績ページ（7/31 版）は回収率を出すとき「シミュレーション」の表記と算定条件つき・値は表示方式（recoveryMode.js）から出す', () => {
+test('実績ページ（7/31 版）は回収率を出すとき見出しは「回収率」のまま・掲載欄の下に一言・最下部に算定条件・値は表示方式（recoveryMode.js）から出す', () => {
   for (const p of NO_RATE_PAGES) {
     const t = templateOf(read(p));
     if (!/回収率/.test(t)) continue; // 7/31 版で回収率を出していないページ（南関アーカイブの入口）
-    assert.match(t, /シミュレーション|回収率※/, `${p}: シミュレーションの区別が無い`);
-    assert.ok(t.includes('<RecoveryCondition'), `${p}: 算定条件が同じページに無い`);
+    assert.doesNotMatch(t, /回収率（シミュレーション）|回収率※/, `${p}: 回収率の横の文言（MK 2026-12-07 最終指示で外す）`);
+    assert.ok(t.includes('<RecoveryCondition'), `${p}: 掲載欄の下の「払戻確定後の参考試算」が無い`);
+    assert.ok(t.includes('<RecoveryFooter'), `${p}: ページ最下部の算定条件が無い`);
   }
   for (const p of ['src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/archive/jra/[year]/[month]/index.astro']) {
     assert.match(templateOf(read(p)), /回収率/, `${p}: 7/31 版の月間回収率が無い`);

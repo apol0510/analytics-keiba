@@ -256,7 +256,19 @@ const recoveryRate      = Math.round((totalPayout / totalInvestment) * 1000) / 1
 
 ### 公開
 
-月別カードの表示名は「回収率」（2026-12-02 MK・11-06 の「回収率（Sim）」を置き換え・部品 `SimulatedCardNote.astro`・ページ最下部に 1 回だけ・算定方法 `/archive/simulation-method/`）。計算とパラメータは同じ。
+2026-12-07 MK 決定（方式 C・仕様書 §5・KAO PR #277）: 7/31 版で回収率を載せていた全ページの回収率を、この v2 で出す（`recoveryMode.js` の既定 `SIM_V2`）。
+値は archive から毎回数える（固定値にしない）。南関は 2026-04-15 以降、中央は全期間。的中したレースの払戻が記録されていない日は数えない。
+
+- 見出しは「回収率」のまま。数値の横に文言（「（シミュレーション）」「※」等）を足さない
+- 掲載欄（カード・表・段落）のすぐ下に「払戻確定後の参考試算」（`RecoveryCondition.astro`・小さめ・控えめ）
+- ページ最下部に算定条件を 1 回（`RecoveryFooter.astro`・文は `recoveryDisclosure.js`）: ① 払戻の確定後に点数を調整する方式 ② 配信全組の回収率とは異なる
+  ③ 配信全組の成績（発走前に配信した全組を各 100 円で購入した場合・`deliveredRecovery.js`・2026-11-05 までは本線、11-06 からは本線＋抑え・払戻表で精算）
+- 期間を書いた記事は、その期間の値を同じ方式で数える（`periodRecovery.js`）: 入門講座 2025-10〜12（780 レース）、SEO 記事・LP 2026-01〜03（780 レース）。
+  静的 HTML（public/seo・public/lp）は `%%AK:<key>%%` の目印を置き、ビルド後に `scripts/inject-static-recovery.mjs` が差し込む（`staticRecovery.js`）。
+  点数別の回収率など、この方式で数えられない値は出さない
+- 三連複の回収率は出さない（`SANRENPUKU_RECOVERY_SHOWN = false`）。Premium Plus の期待リターンは別の算定（1 点 1,000 円・配信の記録）
+- 検査: `npm run test:recovery-methods`（`recoveryDisplay.test.mjs` の 5 点）・ビルド後 `npm run check:recovery-display`
+
 
 単一の入口は `simulatedRateDisplay.js`。月の値は加重。中央と南関は合算せず別々に出す。公開先と禁止事項は `docs/spec.md`。
 

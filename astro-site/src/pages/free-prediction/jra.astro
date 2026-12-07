@@ -1,4 +1,5 @@
 ---
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 import { OWN_INDEX_FACTORS } from '../../utils/ownIndex.js';
 // Force rebuild: 2026-02-27
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -2902,4 +2903,5 @@ if (!error && Array.isArray(venues) && venues.length > 0) {
   </script>
   <AccordionClickClose />
   <RaceAccordionClickClose />
+<RecoveryFooter />
 </BaseLayout>

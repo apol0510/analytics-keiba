@@ -1,4 +1,5 @@
 ---
+import RecoveryFooter from '../../../../components/RecoveryFooter.astro';
 import RecoveryCondition from '../../../../components/RecoveryCondition.astro';
 import { umatanRecovery } from '../../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
@@ -139,7 +140,8 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
           {yearRecoveryRate != null && (
             <div class="stat-card">
               <div class="stat-value">{yearRecoveryRate}%</div>
-              <div class="stat-label">年間回収率（シミュレーション）</div>
+              <div class="stat-label">年間回収率</div>
+              <RecoveryCondition />
             </div>
           )}
           <div class="stat-card">
@@ -206,8 +208,8 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       <a href="/archive/nankan/">← アーカイブトップ</a>
       <a href="/pricing/">プレミアム予想</a>
     </div>
-    <RecoveryCondition />
   </div>
+<RecoveryFooter />
 </BaseLayout>
 
 <style>

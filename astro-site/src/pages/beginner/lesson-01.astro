@@ -1,4 +1,9 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 1: 馬券の基本 - 券種・オッズ・控除率の超要点";
 const description = "南関競馬の馬券種類と特徴、オッズの見方、控除率25%を考慮した期待値の基本を初心者向けに解説。";
 ---
@@ -45,8 +50,8 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                             <span class="value">76.8%</span>
                         </div>
                     </div>
-                    <p class="key-finding">🎯 <strong>重要な発見:</strong> 馬単（1・2着を順番通り）で平均的中率76.8%・回収率203.6%（シミュレーション）を達成</p>
-                    <p class="note">※ 以下の券種別データは全て上記期間の実績値です。回収率は買い目の点数×100円で計算したシミュレーションです。</p>
+                    <p class="key-finding">🎯 <strong>重要な発見:</strong> 馬単（1・2着を順番通り）で平均的中率76.8%・回収率{LR.percent1}%を達成</p>
+                    <p class="note">※ 以下の券種別データは全て上記期間の実績値です</p>
                 </div>
             </section>
 
@@ -171,16 +176,17 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="stat-value big">76.8%</span>
                             </div>
                             <div class="stat-row highlight">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value big">203.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value big">{LR.percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">平均配当</span>
                                 <span class="stat-value">2,363円</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <div class="card-lesson">
-                            <p><strong>💡 重要ポイント:</strong> データ分析を使えば、「難しい」と言われる馬単でも76.8%の的中率を実現できる。回収率203.6%は投資額の約2倍を回収している計算。</p>
+                            <p><strong>💡 重要ポイント:</strong> データ分析を使えば、「難しい」と言われる馬単でも76.8%の的中率を実現できる。回収率{LR.percent1}%は投資額の約{(LR.rate / 100).toFixed(1)}倍を回収している計算。</p>
                         </div>
                     </div>
 
@@ -192,23 +198,24 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                         <div class="card-body">
                             <div class="stat-row">
                                 <span class="stat-label">大井競馬場</span>
-                                <span class="stat-value">79.2% / 208.6%</span>
+                                <span class="stat-value">79.2% / {LV['大井'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">船橋競馬場</span>
-                                <span class="stat-value">82.1% / 218.7%</span>
+                                <span class="stat-value">82.1% / {LV['船橋'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">川崎競馬場</span>
-                                <span class="stat-value">72.8% / 178.6%</span>
+                                <span class="stat-value">72.8% / {LV['川崎'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">浦和競馬場</span>
-                                <span class="stat-value">70.5% / 208.6%</span>
+                                <span class="stat-value">70.5% / {LV['浦和'].percent1}%</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <div class="card-lesson">
-                            <p><strong>💡 重要ポイント:</strong> 全ての競馬場で的中率70%超・回収率170%超を達成。会場ごとに特性があるが、データ分析で対応可能。</p>
+                            <p><strong>💡 重要ポイント:</strong> 全ての競馬場で的中率70%超・回収率{floorTens(LX.min.rate)}%超を達成。会場ごとに特性があるが、データ分析で対応可能。</p>
                         </div>
                     </div>
 
@@ -245,7 +252,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                     <h4>🎯 実データから分かる重要な真実</h4>
                     <ul>
                         <li><strong>「馬単は初心者に難しい」は誤解</strong> - データ分析を使えば76.8%の的中率を実現可能。経験ではなく、データが重要。</li>
-                        <li><strong>回収率203.6%の意味</strong> - 10万円投資すれば20万3,600円回収。月間利益+9万円超の計算。控除率25%を大幅に超えている。</li>
+                        <li><strong>回収率{LR.percent1}%の意味</strong> - 10万円投資すれば{manYen(LR.rate * 1000)}回収。利益+{Math.floor((LR.rate - 100) / 10)}万円超の計算。控除率25%を大幅に超えている。</li>
                         <li><strong>配当のバランスが重要</strong> - 安定配当（500円〜2,000円）が半数以上、高配当（10,000円以上）が月数回。この組み合わせが高回収率の秘訣。</li>
                         <li><strong>初心者こそデータ分析を使うべき</strong> - 経験がなくても、データに基づいた予想なら上級者以上の成績を出せる。KEIBA Analyticsがその証明。</li>
                     </ul>
@@ -463,7 +470,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="success-detail-value">1,600円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">1,890%</span>
                             </div>
                         </div>
@@ -492,7 +499,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="success-detail-value">900円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">1,988%</span>
                             </div>
                         </div>
@@ -521,7 +528,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="success-detail-value">1,300円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">2,188%</span>
                             </div>
                         </div>
@@ -550,7 +557,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="success-detail-value">1,500円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-label">回収率</span>
                                 <span class="success-detail-value">1,265%</span>
                             </div>
                         </div>
@@ -587,7 +594,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">597%</span>
                             </div>
                         </div>
@@ -616,7 +623,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">453%</span>
                             </div>
                         </div>
@@ -645,7 +652,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">287%</span>
                             </div>
                         </div>
@@ -674,7 +681,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                                 <span class="stable-detail-value">200円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-label">回収率</span>
                                 <span class="stable-detail-value">365%</span>
                             </div>
                         </div>
@@ -688,7 +695,7 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
                     <h4>🎯 馬単で学ぶべき重要ポイント</h4>
                     <ul>
                         <li><strong>「複勝やワイドから始めるべき」は誤解</strong> - データ分析を使えば、初心者でも馬単で76.8%の的中率を実現できる。</li>
-                        <li><strong>配当のバランスが重要</strong> - 高配当（10,000円以上）月5〜6回 + 安定配当（500円〜2,000円）月100回以上 = 回収率203.6%（シミュレーション）。</li>
+                        <li><strong>配当のバランスが重要</strong> - 高配当（10,000円以上）月5〜6回 + 安定配当（500円〜2,000円）月100回以上 = 回収率{LR.percent1}%。</li>
                         <li><strong>馬単は初心者こそ選ぶべき券種</strong> - 複勝やワイドは的中率が高くても配当が低すぎて稼げない。馬単は配当と的中率のバランスが最適。</li>
                         <li><strong>経験ではなくデータが重要</strong> - KEIBA Analyticsの実績が証明。初心者でもデータに基づいた予想なら上級者以上の成績を出せる。</li>
                     </ul>
@@ -1660,5 +1667,6 @@ const description = "南関競馬の馬券種類と特徴、オッズの見方�
             });
         });
     </script>
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

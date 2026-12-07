@@ -1,4 +1,6 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
@@ -1320,7 +1322,8 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
                 {RECOVERY_ALL && (
                 <div class="ai-stat-card">
                     <div class="ai-stat-value">{RECOVERY_ALL.percent1}%</div>
-                    <div class="ai-stat-label">回収率（シミュレーション）</div>
+                    <div class="ai-stat-label">回収率</div>
+                    <RecoveryCondition />
                 </div>
                 )}
             </div>
@@ -1384,4 +1387,5 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
         console.log('船橋2400mは1レースのみの極少データのため、グラフ表示を行いません');
         console.log('データ不足による統計的価値なしのため、視覚的表現を避けています');
     </script>
+<RecoveryFooter light />
 </BaseLayout>

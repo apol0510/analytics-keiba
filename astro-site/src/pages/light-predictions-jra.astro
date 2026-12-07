@@ -1,4 +1,5 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
 import { UMATAN_JRA, RECOVERY_JRA } from '../lib/marketing/siteHitRate.js';
 import RecoveryCondition from '../components/RecoveryCondition.astro';
 export const prerender = false;
@@ -201,7 +202,8 @@ const latestResult = getLatestDayDataJra();
                 {RECOVERY_JRA && (
                 <div class="metric">
                     <div class="metric-value">{RECOVERY_JRA.percent}%</div>
-                    <div class="metric-label">平均回収率（シミュレーション）</div>
+                    <div class="metric-label">平均回収率</div>
+                    <RecoveryCondition />
                 </div>
                 )}
                 <div class="metric">
@@ -213,7 +215,6 @@ const latestResult = getLatestDayDataJra();
                     <div class="metric-label">AI 総合推奨度</div>
                 </div>
             </div>
-            <RecoveryCondition from={RECOVERY_JRA?.from} to={RECOVERY_JRA?.to} races={RECOVERY_JRA?.totalRaces} />
         </div>
 
         <!-- 昨日の結果セクション -->
@@ -244,7 +245,7 @@ const latestResult = getLatestDayDataJra();
                     </div>
                     {yesterdayResults.recoveryRate != null && (
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
+                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
                         <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                     </div>
                     )}
@@ -495,6 +496,7 @@ const latestResult = getLatestDayDataJra();
     </AccessControl>
     <AccordionClickClose />
     <RaceAccordionClickClose />
+<RecoveryFooter />
 </BaseLayout>
 
 <script is:inline>

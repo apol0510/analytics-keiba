@@ -1,4 +1,9 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 6: コース別の最初の一手 - 場と距離で変わる鉄板戦略";
 const description = "南関東4競馬場の各距離における最適な初手戦略。大井・川崎・船橋・浦和の特徴を活かした実戦的アプローチ法。";
 ---
@@ -439,15 +444,16 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value gold">79.2%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value">208.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value">{LV['大井'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最高効率距離</span>
                                 <span class="stat-value">1200m外回り</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>先行馬複勝戦略が最強</strong><br>大井1200m外回りで<strong>先行馬を複勝軸にして的中率79.2%・回収率208.6%</strong>を達成。南関最大の競馬場で最も安定。</p>
+                        <RecoveryCondition />
+                        <p class="card-insight">✅ <strong>先行馬複勝戦略が最強</strong><br>大井1200m外回りで<strong>先行馬を複勝軸にして的中率79.2%・回収率{LV['大井'].percent1}%</strong>を達成。南関最大の競馬場で最も安定。</p>
                     </div>
 
                     <!-- 検証カード2: 川崎競馬場 -->
@@ -462,15 +468,16 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">72.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value gold">178.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value gold">{LV['川崎'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最高効率距離</span>
                                 <span class="stat-value">900m</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>900m内枠戦略で回収率170%超</strong><br>川崎900mで<strong>内枠逃げ馬を軸にして回収率178.6%</strong>。短距離逃げ馬天国で高配当獲得。</p>
+                        <RecoveryCondition />
+                        <p class="card-insight">✅ <strong>900m内枠戦略で回収率{floorTens(LV['川崎'].rate)}%超</strong><br>川崎900mで<strong>内枠逃げ馬を軸にして回収率{LV['川崎'].percent1}%</strong>。短距離逃げ馬天国で高配当獲得。</p>
                     </div>
 
                     <!-- 検証カード3: 船橋競馬場 -->
@@ -485,14 +492,15 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value gold">82.1%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value">218.7%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value">{LV['船橋'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最高効率距離</span>
                                 <span class="stat-value">1000m</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
                         <p class="card-insight">✅ <strong>的中率トップ82.1%</strong><br>船橋1000mで<strong>内枠先行馬戦略により4場で最高的中率82.1%</strong>を達成。テクニカルコースの特性理解で高確率的中。</p>
                     </div>
 
@@ -508,25 +516,26 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">70.5%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率（シミュレーション）</span>
-                                <span class="stat-value gold">208.6%</span>
+                                <span class="stat-label">回収率</span>
+                                <span class="stat-value gold">{LV['浦和'].percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最高効率距離</span>
                                 <span class="stat-value">800m</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>逃げ馬戦略で回収率200%超</strong><br>浦和800mで<strong>逃げ馬一択戦略により回収率208.6%</strong>。直線220mの極端なコースで逃げ馬天国。</p>
+                        <RecoveryCondition />
+                        <p class="card-insight">✅ <strong>逃げ馬戦略で回収率{floorTens(LV['浦和'].rate)}%超</strong><br>浦和800mで<strong>逃げ馬一択戦略により回収率{LV['浦和'].percent1}%</strong>。直線220mの極端なコースで逃げ馬天国。</p>
                     </div>
                 </div>
 
                 <div class="key-takeaway">
                     <h4>🎯 実データから分かった重要ポイント</h4>
                     <ul>
-                        <li><strong>大井1200m外回り先行馬戦略</strong> - 的中率79.2%・回収率208.6%で最も安定、初心者最推奨</li>
-                        <li><strong>川崎900m内枠逃げ馬戦略</strong> - 回収率178.6%、短距離逃げ馬天国で高配当</li>
+                        <li><strong>大井1200m外回り先行馬戦略</strong> - 的中率79.2%・回収率{LV['大井'].percent1}%で最も安定、初心者最推奨</li>
+                        <li><strong>川崎900m内枠逃げ馬戦略</strong> - 回収率{LV['川崎'].percent1}%、短距離逃げ馬天国で高配当</li>
                         <li><strong>船橋1000m内枠戦略</strong> - 的中率82.1%で4場トップ、テクニカルコース理解で高確率</li>
-                        <li><strong>浦和800m逃げ馬戦略</strong> - 回収率208.6%、直線220mで逃げ馬一択が鉄板</li>
+                        <li><strong>浦和800m逃げ馬戦略</strong> - 回収率{LV['浦和'].percent1}%、直線220mで逃げ馬一択が鉄板</li>
                     </ul>
                 </div>
             </div>
@@ -2821,7 +2830,7 @@ const description = "南関東4競馬場の各距離における最適な初手�
     </style>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
+    <script define:vars={{ venueRates: VENUE_RATES }}>
         document.addEventListener('DOMContentLoaded', function() {
             const ctx = document.getElementById('venueComparisonChart');
             if (ctx) {
@@ -2837,8 +2846,8 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 borderRadius: 8
                             },
                             {
-                                label: '回収率（%・シミュレーション）',
-                                data: [208.6, 178.6, 218.7, 208.6],
+                                label: '回収率（%）',
+                                data: [venueRates['大井'], venueRates['川崎'], venueRates['船橋'], venueRates['浦和']],
                                 backgroundColor: ['rgba(59, 130, 246, 0.3)', 'rgba(16, 185, 129, 0.3)', 'rgba(245, 158, 11, 0.3)', 'rgba(236, 72, 153, 0.3)'],
                                 borderRadius: 8
                             }
@@ -2871,5 +2880,6 @@ const description = "南関東4競馬場の各距離における最適な初手�
             }
         });
     </script>
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

@@ -1,4 +1,5 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
 import { UMATAN_NANKAN, RECOVERY_NANKAN } from '../lib/marketing/siteHitRate.js';
 import RecoveryCondition from '../components/RecoveryCondition.astro';
 export const prerender = false;
@@ -250,7 +251,8 @@ export const dailyResultsData = {
                 {RECOVERY_NANKAN && (
                 <div class="metric">
                     <div class="metric-value">{RECOVERY_NANKAN.percent}%</div>
-                    <div class="metric-label">平均回収率（シミュレーション）</div>
+                    <div class="metric-label">平均回収率</div>
+                    <RecoveryCondition />
                 </div>
                 )}
                 <div class="metric">
@@ -262,7 +264,6 @@ export const dailyResultsData = {
                     <div class="metric-label">AI 総合推奨度</div>
                 </div>
             </div>
-            <RecoveryCondition from={RECOVERY_NANKAN?.from} to={RECOVERY_NANKAN?.to} races={RECOVERY_NANKAN?.totalRaces} />
         </div>
 
         <!-- 穴馬ページリンク -->
@@ -304,7 +305,7 @@ export const dailyResultsData = {
                     </div>
                     {yesterdayResults.recoveryRate != null && (
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
+                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
                         <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                     </div>
                     )}
@@ -583,6 +584,7 @@ export const dailyResultsData = {
     </AccessControl>
     <AccordionClickClose />
     <RaceAccordionClickClose />
+<RecoveryFooter />
 </BaseLayout>
     <!-- 銀行振込モーダル -->
     <div class="bank-modal" id="bankModal">
@@ -704,6 +706,7 @@ export const dailyResultsData = {
         </div>
       </div>
     </div>
+<RecoveryFooter />
 </BaseLayout>
 
 <script is:inline>

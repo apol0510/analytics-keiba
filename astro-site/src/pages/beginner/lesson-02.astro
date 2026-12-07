@@ -1,4 +1,9 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 2: 南関の特徴 - 4場の違いと番組・距離のクセ";
 const description = "大井・川崎・船橋・浦和、南関東4競馬場それぞれの特徴と攻略法。番組編成と距離別の傾向を初心者向けに解説。";
 ---
@@ -45,11 +50,12 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                             <span class="value">76.8%</span>
                         </div>
                         <div class="data-point">
-                            <span class="label">平均回収率（シミュレーション）</span>
-                            <span class="value">203.6%</span>
+                            <span class="label">平均回収率</span>
+                            <span class="value">{LR.percent1}%</span>
                         </div>
                     </div>
-                    <p class="note">※ 以下の統計データは全て上記期間の実績値です。回収率は買い目の点数×100円で計算したシミュレーションです。</p>
+                    <RecoveryCondition />
+                    <p class="note">※ 以下の統計データは全て上記期間の実績値です</p>
                 </div>
             </section>
 
@@ -133,14 +139,15 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value gold">82.1%</span>
                                 </div>
                                 <div class="stat-row">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value">218.7%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value">{LV['船橋'].percent1}%</span>
                                 </div>
                                 <div class="stat-row">
                                     <span class="stat-label">開催日数</span>
                                     <span class="stat-value">13日</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
                             <p class="card-insight">✅ <strong>南関4場で最高的中率</strong><br>テクニカルコースの船橋は、<strong>コース特性を理解すれば82.1%の高確率で的中</strong>。直線が短く先行有利という理論通りの結果。</p>
                         </div>
 
@@ -155,15 +162,16 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value">70.5%</span>
                                 </div>
                                 <div class="stat-row">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value gold">208.6%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value gold">{LV['浦和'].percent1}%</span>
                                 </div>
                                 <div class="stat-row">
                                     <span class="stat-label">開催日数</span>
                                     <span class="stat-value">11日</span>
                                 </div>
                             </div>
-                            <p class="card-insight">✅ <strong>回収率200%超</strong><br>逃げ馬天国の浦和は、<strong>的中率は低めでも回収率208.6%</strong>。逃げ馬を軸にした穴馬狙いが高配当を生む。</p>
+                            <RecoveryCondition />
+                            <p class="card-insight">✅ <strong>回収率{floorTens(LV['浦和'].rate)}%超</strong><br>逃げ馬天国の浦和は、<strong>的中率は低めでも回収率{LV['浦和'].percent1}%</strong>。逃げ馬を軸にした穴馬狙いが高配当を生む。</p>
                         </div>
 
                         <div class="verification-card">
@@ -177,14 +185,15 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value">79.2%</span>
                                 </div>
                                 <div class="stat-row">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value">208.6%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value">{LV['大井'].percent1}%</span>
                                 </div>
                                 <div class="stat-row">
                                     <span class="stat-label">開催日数</span>
                                     <span class="stat-value">27日</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
                             <p class="card-insight">✅ <strong>的中率・回収率ともに高水準</strong><br>南関最大規模の大井は、<strong>距離によるコース変化を理解すれば安定した成績</strong>。外回り・内回りの違いが重要。</p>
                         </div>
 
@@ -199,14 +208,15 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value">72.8%</span>
                                 </div>
                                 <div class="stat-row">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value">178.6%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value">{LV['川崎'].percent1}%</span>
                                 </div>
                                 <div class="stat-row">
                                     <span class="stat-label">開催日数</span>
                                     <span class="stat-value">15日</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
                             <p class="card-insight">⚠️ <strong>小回りスピードコースの難しさ</strong><br>川崎は<strong>的中率72.8%とやや低め</strong>だが、900m戦の逃げ・先行重視で回収率は確保。砂が深くパワーが必要。</p>
                         </div>
                     </div>
@@ -215,8 +225,8 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                         <h4>🎯 実データから分かった重要ポイント</h4>
                         <ul>
                             <li><strong>船橋は的中率トップ82.1%</strong> - テクニカルコースの特性理解で高確率的中</li>
-                            <li><strong>浦和は回収率208.6%</strong> - 逃げ馬軸+穴馬狙いで高配当獲得</li>
-                            <li><strong>大井は的中率79.2%・回収率208.6%の両立</strong> - 距離別コース変化の理解が鍵</li>
+                            <li><strong>浦和は回収率{LV['浦和'].percent1}%</strong> - 逃げ馬軸+穴馬狙いで高配当獲得</li>
+                            <li><strong>大井は的中率79.2%・回収率{LV['大井'].percent1}%の両立</strong> - 距離別コース変化の理解が鍵</li>
                             <li><strong>川崎は900m戦に特化すべき</strong> - 小回りコースは展開が読みにくいが900mは明確</li>
                         </ul>
                     </div>
@@ -245,10 +255,11 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value">79.2%</span>
                                 </div>
                                 <div class="stat-item">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value">208.6%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value">{LV['大井'].percent1}%</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
                         </div>
                         <div class="features">
                             <h5>特徴：</h5>
@@ -297,10 +308,11 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value">72.8%</span>
                                 </div>
                                 <div class="stat-item">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value">178.6%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value">{LV['川崎'].percent1}%</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
                         </div>
                         <div class="features">
                             <h5>特徴：</h5>
@@ -345,10 +357,11 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value highlight">82.1%</span>
                                 </div>
                                 <div class="stat-item">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value">218.7%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value">{LV['船橋'].percent1}%</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
                             <p class="best-performance">🏆 南関4場で最高的中率を記録</p>
                         </div>
                         <div class="features">
@@ -394,11 +407,12 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                     <span class="stat-value">70.5%</span>
                                 </div>
                                 <div class="stat-item">
-                                    <span class="stat-label">回収率（シミュレーション）</span>
-                                    <span class="stat-value highlight">208.6%</span>
+                                    <span class="stat-label">回収率</span>
+                                    <span class="stat-value highlight">{LV['浦和'].percent1}%</span>
                                 </div>
                             </div>
-                            <p class="best-performance">💰 回収率200%超を記録</p>
+                            <RecoveryCondition />
+                            <p class="best-performance">💰 回収率{floorTens(LV['浦和'].rate)}%超を記録</p>
                         </div>
                         <div class="features">
                             <h5>特徴：</h5>
@@ -2326,7 +2340,7 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
     </style>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script>
+    <script define:vars={{ venueRates: VENUE_RATES }}>
         document.addEventListener('DOMContentLoaded', function() {
             const ctx = document.getElementById('venuePerformanceChart');
             if (ctx) {
@@ -2344,8 +2358,8 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
                                 yAxisID: 'y'
                             },
                             {
-                                label: '回収率 (%・シミュレーション)',
-                                data: [208.6, 178.6, 218.7, 208.6],
+                                label: '回収率 (%)',
+                                data: [venueRates['大井'], venueRates['川崎'], venueRates['船橋'], venueRates['浦和']],
                                 backgroundColor: 'rgba(16, 185, 129, 0.7)',
                                 borderColor: 'rgb(16, 185, 129)',
                                 borderWidth: 2,
@@ -2413,5 +2427,6 @@ const description = "大井・川崎・船橋・浦和、南関東4競馬場そ�
             }
         });
     </script>
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

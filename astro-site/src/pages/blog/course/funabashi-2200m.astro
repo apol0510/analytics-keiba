@@ -1,4 +1,6 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
@@ -1350,7 +1352,8 @@ const description = "船橋競馬場2200m長距離レースの馬番別・人気
                     {RECOVERY_ALL && (
                     <div class="ai-stat-card">
                         <div class="ai-stat-value">{RECOVERY_ALL.percent1}%</div>
-                        <div class="ai-stat-label">回収率（シミュレーション）</div>
+                        <div class="ai-stat-label">回収率</div>
+                        <RecoveryCondition />
                     </div>
                     )}
                 </div>
@@ -1689,4 +1692,5 @@ const description = "船橋競馬場2200m長距離レースの馬番別・人気
             initBackToTop();
         }
     </script>
+<RecoveryFooter light />
 </BaseLayout>

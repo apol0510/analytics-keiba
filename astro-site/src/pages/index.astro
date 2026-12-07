@@ -1,4 +1,5 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../lib/marketing/siteHitRate.js';
 import { umatanDayRecovery, umatanDayPointsShown, racePointsShown } from '../lib/results/recoveryMode.js';
 import { OWN_INDEX_FACTORS } from '../utils/ownIndex.js';
@@ -299,8 +300,9 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 平均回収率
                             </div>
                             <div style="color: var(--accent-text-color); font-size: 0.75rem; line-height: 1.3;">
-                                投資効率最大化（シミュレーション）
+                                投資効率最大化
                             </div>
+                            <RecoveryCondition />
                         </div>
                         )}
 
@@ -317,7 +319,6 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                             </div>
                         </div>
                     </div>
-                    <RecoveryCondition from={RECOVERY_ALL?.from} to={RECOVERY_ALL?.to} races={RECOVERY_ALL?.totalRaces} />
                 </div>
             </section>
 
@@ -383,7 +384,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                             </div>
                             {yesterdayResults.recoveryRate != null && (
                             <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
+                                <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
                                 <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                             </div>
                             )}
@@ -398,6 +399,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                             </div>
                         </div>
+                        <RecoveryCondition />
 
                         <!-- レース一覧（的中レースのみ表示） -->
                         <div style="display: grid; gap: 12px;">
@@ -426,7 +428,6 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                             ))}
                         </div>
 
-                        <RecoveryCondition from={latestResult.date} to={latestResult.date} races={latestResult.totalRaces} />
                         <!-- アーカイブリンク -->
                         <div style="text-align: center; margin-top: 30px;">
                             <a href="/archive/nankan/" style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: transform 0.3s;">
@@ -460,7 +461,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 </div>
                                 {yesterdayJraResults.recoveryRate != null && (
                                 <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
+                                    <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
                                     <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.recoveryRate}%</span>
                                 </div>
                                 )}
@@ -475,10 +476,10 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                     <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>
                                 </div>
                             </div>
+                            <RecoveryCondition />
 
                             <!-- レース個別一覧は /archive/jra/ で確認できるため、トップでは南関同様コンパクト表示 -->
 
-                            <RecoveryCondition from={latestJraResult.date} to={latestJraResult.date} races={latestJraResult.totalRaces} />
                             <!-- アーカイブリンク -->
                             <div style="text-align: center; margin-top: 30px;">
                                 <a href="/archive/jra/" style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: transform 0.3s;">
@@ -614,6 +615,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                     </div>
                 </div>
             </section>
+<RecoveryFooter />
 </BaseLayout>
 
 <style>
