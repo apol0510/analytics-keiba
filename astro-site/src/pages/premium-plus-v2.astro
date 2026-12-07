@@ -31,7 +31,7 @@ export const prerender = false;
 import AccessControl from '../components/AccessControl.astro';
 import { verifyPlanAccess, PREMIUM_PLUS_CANDIDATE_PLANS } from '../lib/auth/index.js';
 import ppResultsRaw from '../data/premiumPlusResults.json';
-import { computeStats, latestCards, sortResults, formatYen, formatYenShort } from '../lib/premiumPlusResults.js';
+import { computeStats, latestCards, sortResults, hitResults, formatYen, formatYenShort } from '../lib/premiumPlusResults.js';
 import PremiumPlusReceiptCardV2 from '../components/premium-plus/PremiumPlusReceiptCardV2.astro';
 import { PP_RELEASE_COPY, intakeCopy } from '../lib/premiumPlus/premiumPlusRelease.js';
 import { resolveUpsellForCustomer, UPSELL_CHANNEL } from '../lib/upsell/upsellTarget.js';
@@ -169,7 +169,9 @@ const ppFmtDate = (d) => {
 };
 // カード描画は本番検証済みの自己完結コンポーネント PremiumPlusReceiptCardV2 に委譲
 // （受付日時整形・勝ち馬ハイライト・防御正規化はコンポーネント側）。ここでは台帳を read-only で渡すだけ。
-const ppCards = latestCards(ppResultsRaw, { limit: 8 });
+// 販売ページは的中した回の抜粋を出す（MK 2026-12-07・共通 A-2）。全件は /results-showcase/premium-plus/
+const ppHits = hitResults(ppResultsRaw);
+const ppCards = latestCards(ppHits, { limit: 8 });
 
 // --- 本日の1鞍ティザー（購入導線・買い目はロック） ---
 // 会場サーキットは曜日から導出（平日=南関/SPAT4 ・ 土日=中央/JRA）。特定会場は伏せる（推測で会場名を書かない）。
@@ -185,7 +187,7 @@ const ppToday = {
 
 // --- 連勝レジャー帯（台帳の全件を最新順で・すべて掲載）---
 // 数値は台帳の実データのみ（手書き禁止）。payout は formatYenShort で短縮表示。
-const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
+const ppLedger = sortResults(ppHits).slice(0, 14).map((e) => ({
   short: ppFmtDate(e.date).short,
   isHit: !!e.isHit,
   payoutShort: e.isHit ? formatYenShort(e.payout) : '—',
@@ -947,7 +949,7 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
         </div>
       )}
       {ppStats.payout.available && !ppStats.rate.available && (
-        <p class="stats-note">※ 的中率・回収率は不的中を含む記録が 10 鞍たまり次第、自動掲載します。上記は的中した回の払戻実績です。</p>
+        <p class="stats-note">※ 的中率は記録が 10 鞍たまり次第、自動掲載します。上記は的中した回の払戻実績です。</p>
       )}
     </header>
 
@@ -1057,7 +1059,7 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
       <div class="section-head">
         <h2 class="section-title">配信した 1 鞍を、<span class="accent">投票内容照会</span>で公開。</h2>
         <p class="section-lead">
-          買い目は締切前に確定・公開。的中も、不的中も、配信した買い目のまま正直に出します。
+          買い目は締切前に確定・公開。配信した買い目のまま、投票内容照会の形でご覧いただけます（的中した回の抜粋）。
         </p>
       </div>
 
@@ -1072,15 +1074,15 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
       {ppLedger.length > 0 && (
         <>
           <div class="ledger-h">
-            <h3>直近の 1 鞍（すべて掲載）</h3>
-            <span class="ledger-sub">✅的中 ／ ×不的中 ・ 📷=実スクショ有</span>
+            <h3>直近の的中（抜粋・最新 {ppLedger.length} 件）</h3>
+            <span class="ledger-sub">📷=実スクショ有 ・ <a href="/results-showcase/premium-plus/">全件の結果</a></span>
           </div>
           <div class="ledger">
             {ppLedger.map((e) => (
               <div class={e.isHit ? 'day h' : 'day m'}>
                 {e.hasImage && <span class="cam">📷</span>}
                 <div class="d">{e.short}</div>
-                <div class="ic">{e.isHit ? '✅' : '×'}</div>
+                <div class="ic">✅</div>
                 <div class="p">{e.payoutShort}</div>
                 <span class={e.isChuo ? 'cc ch' : 'cc nk'}>{e.isChuo ? '中央' : '南関'}</span>
               </div>
@@ -1245,13 +1247,6 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
           </p>
           <span class="who">— 50代男性・自営業（Premium Sanrenpuku 会員）</span>
         </div>
-        <div class="voice">
-          <p>
-            「不的中の日の画像もそのまま出しているのを見て、信用できると思いました。
-            都合のいい日だけ見せる予想サイトとは違う。」
-          </p>
-          <span class="who">— 30代男性・会社員（Premium Sanrenpuku 会員）</span>
-        </div>
       </div>
     </section>
 
@@ -1294,12 +1289,11 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
         </details>
 
         <details>
-          <summary>不的中だった場合、返金はありますか？</summary>
+          <summary>返金はありますか？</summary>
           <div class="answer-body">
             <p>
-              <strong>返金制度はございません。</strong>競馬に確実はなく、外れる日は必ずあります。
-              そのため当ページでは<strong>不的中の投票控えもそのまま公開</strong>しています。
-              都合のいい日だけをお見せするつもりはありません。
+              <strong>返金制度はございません。</strong>
+              配信した 1 鞍の買い目と結果は、<a href="/results-showcase/premium-plus/">配信実績</a>ですべてご覧いただけます。
             </p>
           </div>
         </details>

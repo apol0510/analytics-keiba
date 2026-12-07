@@ -35,7 +35,8 @@ test('販売ページのカードは的中した回だけから作る', () => {
 test('販売ページは的中だけを渡し、不的中の表示・口コミ・FAQ を持たない', () => {
   const page = read('pages/premium-plus-v2.astro');
   assert.match(page, /const ppHits = hitResults\(ppResultsRaw\)/);
-  assert.match(page, /latestCards\(ppHits\)/);
+  // MK 2026-12-07: カードは 7/31 版の枚数（limit 8）のまま、的中だけを渡す
+  assert.match(page, /latestCards\(ppHits\b/);
   assert.match(page, /sortResults\(ppHits\)/);
   assert.ok(!page.includes('latestCards(ppResultsRaw)'), 'カードに全件を渡している');
   assert.ok(!page.includes('sortResults(ppResultsRaw)'), '帯に全件を渡している');
