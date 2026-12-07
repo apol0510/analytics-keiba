@@ -607,12 +607,13 @@ exports.handler = async (event, context) => {
       }
     }
 
-    // ── ログイン中の申込: すでにお持ちの商品・上位プランを、メール送信・書き込みより前に止める（2026-12-07）──
-    //   有効な Premium 会員の Light 申込は、入金確認で Light に下がり期限も延びない。三連複の 2 回目も同じく
-    //   お金が動く前に止める。判定は resolveDuplicatePurchase（下の書き込み時・確定リンクと同じ単一源）。
+    // ── ログイン中の申込: 有効な上位プラン・Premium 買い切りを下げる申込を、メール送信・書き込みより前に止める（2026-12-07）──
+    //   Premium 買い切りの会員の Premium 年払いは、入金確認で PlanType が Annual・期限が 1 年後になり、買い切りの権利が消える。
+    //   有効な Premium 会員の Light も入金確認で Light に下がる。三連複の 2 回目も同じくお金が動く前に止める。
+    //   判定は resolveDuplicatePurchase（下の書き込み時・確定リンクと同じ単一源）。入金確認でも isLowerThanActivePlan で下げない。
     // ⚠️ 未ログインの申込はここで判定しない（そのアドレスが何を持っているかを他人に明かさない）。
     //    既存のお客様の未ログイン申込は確定リンク（handleOwnerAction）で同じ判定をする。
-    // ⚠️ 会員レコードを読めないときは止めない（fail open）。入金確認（buildConfirmationFields）でも下げない。
+    // ⚠️ 会員レコードを読めないときは止めない（fail open）。入金確認でも下げない。
     if (authenticated && !isPremiumPlusOrder
         && process.env.AIRTABLE_API_KEY && process.env.AIRTABLE_BASE_ID) {
       let early = null;
@@ -634,6 +635,7 @@ exports.handler = async (event, context) => {
               planType: d.planType,
               entitlements: resolveEntitlements(fromAirtableFields(rec0.fields || {}), Date.now()),
               currentPlanType: (rec0.fields || {}).PlanType || null,
+              currentExpiration: (rec0.fields || {})['有効期限'] || (rec0.fields || {}).ExpiryDate || null,
             });
           }
         }
@@ -1125,7 +1127,9 @@ exports.handler = async (event, context) => {
             ? resolveEntitlements(fromAirtableFields(ownedFields), Date.now())
             : {};
           const dup = resolveDuplicatePurchase({
-            planName, planType, entitlements: ownedEnt, currentPlanType: ownedFields ? ownedFields.PlanType || null : null,
+            planName, planType, entitlements: ownedEnt,
+            currentPlanType: ownedFields ? ownedFields.PlanType || null : null,
+            currentExpiration: ownedFields ? ownedFields['有効期限'] || ownedFields.ExpiryDate || null : null,
           });
           if (dup.blocked) {
             console.warn('🚫 [bank-transfer] すでにお持ちの商品のため申込を停止:', {
@@ -1631,6 +1635,7 @@ async function handleOwnerAction({ action, token, headers }) {
       planName: p.planName, planType: p.planType,
       entitlements: resolveEntitlements(fromAirtableFields(fields), Date.now()),
       currentPlanType: fields.PlanType || null,
+      currentExpiration: fields['有効期限'] || fields.ExpiryDate || null,
     });
     if (dup.blocked) {
       return respond(409, { success: false, code: dup.reason, error: dup.message });

@@ -120,6 +120,22 @@ test('入金確認: Premium 買い切りの会員の Premium 月額・年払い�
   }
 });
 
+// 本番の買い切り会員の形: PlanType は Monthly のまま、有効期限 2099-12-31 だけで買い切りを表す（2026-12-07 本番の読み取り確認・#977 と同じ判定）
+const legacyLifetimePremium = { status: 'active', plan: 'Premium', planType: 'Monthly', expiration: '2099-12-31' };
+
+test('入金確認: 本番の形の買い切り会員（Monthly・2099-12-31）も Premium 月額・年払い・Light で下げない', () => {
+  for (const [plan, type] of [['Premium', 'Monthly'], ['Premium', 'Annual'], ['Light', 'Monthly']]) {
+    assert.equal(isLowerThanActivePlan({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current: legacyLifetimePremium }), true, plan + type);
+    assert.equal(buildConfirmationFields({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current: legacyLifetimePremium }), null, plan + type);
+    assert.equal(buildV2ConfirmationFields({
+      requestedPlan: plan, requestedPlanType: type, confirmedAt, recordId: 'recTEST', current: legacyLifetimePremium,
+    }), null, plan + type);
+  }
+  // 年払いの会員（Monthly・1 年後）は買い切りではない: Premium の更新は従来どおり昇格する
+  const annualShaped = { status: 'active', plan: 'Premium', planType: 'Monthly', expiration: '2027-12-07' };
+  assert.equal(isLowerThanActivePlan({ requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, current: annualShaped }), false);
+});
+
 test('入金確認: 月額・年払いの Premium 会員の Premium 更新、買い切り会員の三連複、期限切れの買い切りでない会員は従来どおり', () => {
   const monthly = { status: 'active', plan: 'Premium', planType: 'Monthly', expiration: '2027-01-10' };
   assert.equal(isLowerThanActivePlan({ requestedPlan: 'Premium', requestedPlanType: 'Annual', confirmedAt, current: monthly }), false);

@@ -234,7 +234,8 @@ exports.handler = async (event) => {
         });
 
     if (!confirmation) {
-      // フォーム未経由 / 二重実行 / PlanType 不明。推測で昇格させず管理者へ通知する
+      // フォーム未経由 / 二重実行 / PlanType 不明 / 有効な上位プラン・買い切りを下げる申込。
+      // 推測で昇格させず管理者へ通知する
       const downgrade = isLowerThanActivePlan({
         requestedPlan: fields['RequestedPlan'],
         requestedPlanType: fields['RequestedPlanType'],
@@ -247,7 +248,7 @@ exports.handler = async (event) => {
         },
       });
       const reason = downgrade
-        ? `有効な上位プラン（${fields['プラン']}）を下位の申込（${fields['RequestedPlan']}）で上書きしないため、昇格を止めました`
+        ? `有効な上位プラン（${fields['プラン']} / ${fields['PlanType'] || '-'}）を申込（${fields['RequestedPlan']} / ${fields['RequestedPlanType'] || '-'}）で上書きしないため、昇格を止めました`
         : fields['RequestedPlan']
         ? `RequestedPlanType が不正: ${fields['RequestedPlanType']}`
         : 'RequestedPlan が空（申込フォーム未経由、または既に処理済み）';
@@ -261,7 +262,7 @@ exports.handler = async (event) => {
           html: `<p>${email}（recordId: ${recordId}）の PaymentConfirmed が押されましたが、自動昇格をスキップしました。</p>
                  <p>理由: ${reason}</p>
                  ${downgrade
-                   ? '<p>上位プランはそのままです。お申し込みの内容をご確認ください。</p>'
+                   ? '<p>上位プラン・買い切りはそのままです。お申し込みの内容（返金・別商品への振替など）をご確認ください。</p>'
                    : '<p>Airtable でプラン・PlanType・有効期限・Status を手動で設定してください。</p>'}`
         }).catch((e) => console.error('管理者通知メール失敗:', e.message));
       }

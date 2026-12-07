@@ -306,14 +306,13 @@ test('繰り越し: プランの表記揺れ（大小・別名）でも同じプ
   assert.equal(r.fields['有効期限'], '2028-01-31');
 });
 
-test('繰り越さない: 期限切れ・当日期限・非 active・別プラン・永久・不正な日付は入金確認日起点（従来どおり）', () => {
+test('繰り越さない: 期限切れ・当日期限・非 active・別プラン・不正な日付は入金確認日起点（従来どおり）', () => {
   const cases = [
     { status: 'active', plan: 'Premium', expiration: '2026-12-01' }, // 期限切れ
     { status: 'active', plan: 'Premium', expiration: '2026-12-05' }, // 当日（JST）
     { status: 'pending', plan: 'Premium', expiration: '2026-12-20' }, // 非 active
     { status: 'expired', plan: 'Premium', expiration: '2026-12-20' },
     { status: 'active', plan: 'Light', expiration: '2026-12-20' }, // Light → Premium の切替
-    { status: 'active', plan: 'Premium', expiration: LIFETIME_EXPIRATION },
     { status: 'active', plan: 'Premium', expiration: '2026-02-30' }, // 実在しない日付
     { status: 'active', plan: 'Premium', expiration: 'not-a-date' },
     { status: 'active', plan: 'Premium', expiration: null },
@@ -325,6 +324,16 @@ test('繰り越さない: 期限切れ・当日期限・非 active・別プラ�
     });
     assert.equal(r.fields['有効期限'], '2027-12-05', JSON.stringify(current));
     assert.equal(r.carriedFrom, null, JSON.stringify(current));
+  }
+});
+
+test('永久（買い切り）の有効な Premium は、期間のある Premium で上書きしない（2026-12-07・昇格しない）', () => {
+  for (const requestedPlanType of ['Annual', 'Monthly']) {
+    const r = buildConfirmationFields({
+      requestedPlan: 'Premium', requestedPlanType, confirmedAt: CONFIRMED_JST_1205,
+      current: { status: 'active', plan: 'Premium', expiration: LIFETIME_EXPIRATION },
+    });
+    assert.equal(r, null, requestedPlanType);
   }
 });
 

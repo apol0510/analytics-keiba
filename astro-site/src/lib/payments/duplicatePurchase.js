@@ -20,6 +20,8 @@
  *    二重課金は入金確認（人の目）で気づけるが、買えないことには誰も気づけない。
  */
 
+import { isPermanentMembership } from './bankPaymentFlow.js';
+
 /** 断る理由（呼び出し側はそのまま返す） */
 export const DUPLICATE_PURCHASE = Object.freeze({
   SANRENPUKU_OWNED: 'sanrenpuku_already_owned',
@@ -36,37 +38,36 @@ const MESSAGE = Object.freeze({
 });
 
 /**
- * @param {{ planName?: string, planType?: string, entitlements?: object, currentPlanType?: string|null }} input
+ * @param {{ planName?: string, planType?: string, entitlements?: object,
+ *   currentPlanType?: string|null, currentExpiration?: string|null }} input
  *   `planName` / `planType` は申込 Function の語彙（`RequestedPlan` / `RequestedPlanType`）。
- *   `currentPlanType` は会員レコードの今の `PlanType`（買い切りの判定に使う）
+ *   `currentPlanType` / `currentExpiration` は会員レコードの今の `PlanType` / `有効期限`（買い切りの判定に使う。
+ *   本番には PlanType=Monthly・有効期限 2099-12-31 の買い切り会員がいる）
  * @returns {{ blocked: boolean, reason: string, message: string }}
  */
-export function resolveDuplicatePurchase({ planName, planType, entitlements, currentPlanType = null } = {}) {
+export function resolveDuplicatePurchase({
+  planName, planType, entitlements, currentPlanType = null, currentExpiration = null,
+} = {}) {
   const ok = { blocked: false, reason: '', message: '' };
   const e = entitlements || {};
   const name = String(planName || '').trim().toLowerCase();
-  // 有料の Premium 買い切り（PlanType=Lifetime）の会員が Premium を申し込んだ: 入金確認で買い切りが
-  // 月額・年払いに変わり、期限が縮む（2026-12-07 確認用サイト）。もう一度の買い切りも二重購入になる。
-  if (name === 'premium' && String(currentPlanType || '').trim().toLowerCase() === 'lifetime'
-      && (e.paidPremiumActive === true || e.paidPremiumVenueActive === true)) {
-    return {
-      blocked: true,
-      reason: DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE,
-      message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
-    };
+  const paidPremium = e.paidPremiumActive === true || e.paidPremiumVenueActive === true;
+  const higherPlanActive = {
+    blocked: true,
+    reason: DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE,
+    message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
+  };
+
+  // 有料の Premium 買い切り（PlanType=Lifetime または有効期限が永久）の会員が Premium を申し込んだ: 入金確認で買い切りが
+  // 年払い等に変わり、有効期限が 2099-12-31 から 1 年後へ縮む（2026-12-07）。もう一度の買い切りも二重購入になる。
+  if (name === 'premium' && paidPremium
+      && isPermanentMembership({ planType: currentPlanType, expiration: currentExpiration })) {
+    return higherPlanActive;
   }
 
-  // 有効な有料 Premium（両会場・会場限定とも）の会員が Light を申し込んだ: 入金確認で Light に下がり、
-  // 期限も延びない（2026-12-07）。上位プランの更新・乗り換えではないので受け付けない。
+  // 有効な有料 Premium（両会場・会場限定とも）の会員が Light を申し込んだ: 入金確認で Light に下がる。
   // ⚠️ 無料特典の Premium は有料契約ではないので止めない（Light の購入で特典は消えない）。
-  if (name === 'light') {
-    if (e.paidPremiumActive !== true && e.paidPremiumVenueActive !== true) return ok;
-    return {
-      blocked: true,
-      reason: DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE,
-      message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
-    };
-  }
+  if (name === 'light') return paidPremium ? higherPlanActive : ok;
 
   // 三連複の申込だけを見る（他の商品は更新・乗り換えがあるので止めない）
   if (name !== 'premium sanrenpuku') return ok;
