@@ -25,6 +25,14 @@ export interface Props {
 
 const { requiredPlan, showUpgrade = true, serverVerified = false, serverTier = '', serverDenied = false, serverDenyReason = '' } = Astro.props;
 const deniedSignedIn = serverDenied && serverDenyReason === 'entitlement_denied';
+// 2026-12-07 例外 9（顧客視点の最終検査）: ログイン済みの会員に「会員登録が必要です」「ログイン」を出さない。
+// 表示名はクライアントの getPlanDisplayName（7/31 版）と同じ。
+const REQUIRED_PLAN_NAME: Record<string, string> = {
+    'free': '無料プラン', 'standard': 'Lightプラン', 'premium': 'プレミアムプラン', 'Premium Predictions': 'Premium Predictions（馬単）',
+    'Premium Sanrenpuku': 'Premium Sanrenpuku（馬単+三連複）', 'Premium Combo': 'Premium Combo（馬単+三連複）', 'Premium Plus': 'Premium Plus（1鞍超精密）',
+};
+const requiredPlanName = REQUIRED_PLAN_NAME[requiredPlan] || 'プレミアムプラン';
+const memberTitle = `このコンテンツは「${requiredPlanName}」でご覧いただけます`;
 ---
 
 <div id="access-control" data-required-plan={requiredPlan} data-server-verified={serverVerified ? '1' : '0'} data-server-tier={serverTier} data-server-denied={serverDenied ? '1' : '0'} data-server-denied-signed-in={deniedSignedIn ? '1' : '0'}>
@@ -42,13 +50,14 @@ const deniedSignedIn = serverDenied && serverDenyReason === 'entitlement_denied'
     <!-- アクセス拒否メッセージ -->
     <div id="access-denied" class:list={['access-denied', { hidden: !serverDenied }]}>
         <div class="denied-icon">🔒</div>
-        <h2>このコンテンツをご覧いただくには会員登録が必要です</h2>
+        <h2 class="denied-title" data-member-title={memberTitle}>{deniedSignedIn ? memberTitle : 'このコンテンツをご覧いただくには会員登録が必要です'}</h2>
         <p class="denied-message">{serverDenied && !deniedSignedIn ? 'より詳細な予想をご覧いただくには、会員登録とプランのアップグレードが必要です。' : ''}</p>
         
         {showUpgrade && (
             <div class="upgrade-options">
-                <a href="/pricing/" class="upgrade-btn primary">料金プランを見る</a>
-                <a href="/login/" class="upgrade-btn secondary">ログイン</a>
+                <!-- ゲスト: 7/31 版（料金プランを見る / ログイン）。ログイン済みの会員: アップグレード（三連複は Premium 会員ならマイページの「三連複を追加」） -->
+                <a href="/pricing/" class="upgrade-btn primary denied-primary">{deniedSignedIn ? 'プランをアップグレード' : '料金プランを見る'}</a>
+                {!deniedSignedIn && <a href="/login/" class="upgrade-btn secondary denied-login">ログイン</a>}
             </div>
         )}
     </div>
@@ -387,6 +396,42 @@ const deniedSignedIn = serverDenied && serverDenyReason === 'entitlement_denied'
         } catch (e) { /* 表示用の補正なので失敗しても閲覧は通す */ }
     }
 
+    /** 表示用の実効プラン（退会・期限切れは Free）。権限の判定には使わない */
+    function displayEffectivePlan(plan) {
+        try {
+            if (localStorage.getItem('isWithdrawalRequested') === 'true' || localStorage.getItem('isExpired') === 'true') return 'Free';
+            const validUntil = localStorage.getItem('validUntil');
+            if (validUntil && validUntil !== 'null' && new Date(validUntil) < new Date()) return 'Free';
+        } catch (e) { /* 読めなければ plan のまま */ }
+        return normalizePlanName(plan || 'Free');
+    }
+
+    /**
+     * ログイン済みの会員向けの案内（2026-12-07 例外 9）。「会員登録が必要です」「ログイン」は出さない。
+     * 三連複のページで、三連複を買える Premium 会員（馬単）は、マイページの「三連複を追加」へ送る
+     * （料金ページには三連複が無い）。それ以外の会員は料金ページのアップグレードへ。
+     */
+    function showMemberDenied(accessDenied, requiredPlan, plan) {
+        const effective = displayEffectivePlan(plan);
+        const name = getPlanDisplayName(effective);
+        const title = accessDenied.querySelector('.denied-title');
+        if (title && title.dataset.memberTitle) title.textContent = title.dataset.memberTitle;
+        const deniedMessage = accessDenied.querySelector('.denied-message');
+        if (deniedMessage) deniedMessage.textContent = `現在のプラン: ${name !== '不明なプラン' ? name : '無料プラン'}`;
+        const login = accessDenied.querySelector('.denied-login');
+        if (login) login.remove();
+        const primary = accessDenied.querySelector('.denied-primary');
+        if (!primary) return;
+        const canAddSanrenpuku = requiredPlan === 'Premium Sanrenpuku' && (effective === 'Premium' || effective === 'Premium Predictions');
+        if (canAddSanrenpuku) {
+            primary.setAttribute('href', '/dashboard/#add-sanrenpuku');
+            primary.textContent = '三連複を追加';
+        } else {
+            primary.setAttribute('href', '/pricing/');
+            primary.textContent = 'プランをアップグレード';
+        }
+    }
+
     async function checkAccess() {
         const accessControl = document.getElementById('access-control');
         const loadingState = document.getElementById('loading-state');
@@ -400,14 +445,9 @@ const deniedSignedIn = serverDenied && serverDenyReason === 'entitlement_denied'
             loadingState.classList.add('hidden');
             accessDenied.classList.remove('hidden');
             if (accessControl.dataset.serverDeniedSignedIn === '1') {
-                let currentPlanName = '無料プラン';
-                try {
-                    const { plan } = getCurrentUserPlan();
-                    const name = getPlanDisplayName(plan);
-                    if (plan && name !== '不明なプラン') currentPlanName = name;
-                } catch (e) { /* 表示用。読めなければ無料プランとして案内する */ }
-                const deniedMessage = accessDenied.querySelector('.denied-message');
-                if (deniedMessage) deniedMessage.textContent = `現在のプラン: ${currentPlanName}\nこのコンテンツには「${getPlanDisplayName(requiredPlan)}」以上のプランが必要です。`;
+                let plan = null;
+                try { plan = getCurrentUserPlan().plan; } catch (e) { /* 表示用。読めなければ無料プランとして案内する */ }
+                showMemberDenied(accessDenied, requiredPlan, plan);
             }
             return;
         }
@@ -485,10 +525,7 @@ const deniedSignedIn = serverDenied && serverDenyReason === 'entitlement_denied'
                         deniedMessage.textContent = 'より詳細な予想をご覧いただくには、会員登録とプランのアップグレードが必要です。';
                     }
                 } else {
-                    const currentPlanName = getPlanDisplayName(plan);
-                    const requiredPlanName = getPlanDisplayName(requiredPlan);
-                    
-                    deniedMessage.textContent = `現在のプラン: ${currentPlanName}\nこのコンテンツには「${requiredPlanName}」以上のプランが必要です。`;
+                    showMemberDenied(accessDenied, requiredPlan, plan);
                 }
             }
         } catch (error) {

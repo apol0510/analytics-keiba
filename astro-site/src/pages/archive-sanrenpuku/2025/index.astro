@@ -248,7 +248,6 @@ const yearHitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 1
       transition: all 0.3s;
       display: inline-block;
       width: 100%;
-    box-sizing: border-box;
       border: 1px solid rgba(245, 158, 11, 0.3);
       backdrop-filter: blur(8px);
     }
@@ -261,6 +260,8 @@ const yearHitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 1
     }
 
     @media (max-width: 768px) {
+      /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
+      .view-details-button { box-sizing: border-box; }
       .title {
         font-size: 1.8rem;
       }

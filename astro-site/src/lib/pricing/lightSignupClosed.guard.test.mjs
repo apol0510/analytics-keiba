@@ -87,10 +87,12 @@ test('キャンペーン割引でも Light を案内しない（無料・期限�
   }
 });
 
-test('Light 向けページの未加入案内は 7/31 版どおり「Lightプラン」以上として出す（Light は申し込める・MK 2026-12-07）', () => {
+// 2026-12-07 例外 9（顧客視点の最終検査）: ログイン済みの会員には「このコンテンツは「Lightプラン」でご覧いただけます」と
+// アップグレードのボタンを出す（「会員登録が必要です」「ログイン」は出さない・accessControlMemberDenied.guard.test.mjs）。
+test('Light 向けページの未加入案内は「Lightプラン」として出す（Light は申し込める・MK 2026-12-07）', () => {
   const ac = read('src/components/AccessControl.astro');
   assert.match(ac, /'standard': 'Lightプラン',/);
-  assert.match(ac, /このコンテンツには「\$\{requiredPlanName\}」以上のプランが必要です。/);
+  assert.match(ac, /const memberTitle = `このコンテンツは「\$\{requiredPlanName\}」でご覧いただけます`;/);
 });
 
 test('既存の権利は変えない: 永久無料 Light・期限付き無償 Light・有料 Light は閲覧できる', () => {

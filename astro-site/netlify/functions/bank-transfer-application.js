@@ -18,6 +18,7 @@ import { resolveOrderPricing } from '../../src/lib/premiumPlus/premiumPlusCoupon
 // 全会員向けキャンペーン割引。**価格はサーバーが決める**（クライアントの申告は読まない）
 import { resolveCampaignPricing, isCampaignActive } from '../../src/lib/promotions/campaignOffers.js';
 import { derivePlanFromProductName, hasOwnSpecialPrice } from '../../src/lib/payments/productName.js';
+import { customerProductName } from '../../src/lib/payments/planDisplayName.js';
 import { campaignControlStore } from '../../src/lib/promotions/campaignControlStore.js';
 import { resolveCampaignAllowed } from '../../src/lib/promotions/campaignControl.js';
 import { fromAirtableFields, resolveEntitlements } from '../../src/lib/entitlements/resolveEntitlements.js';
@@ -665,6 +666,8 @@ exports.handler = async (event, context) => {
       fullName: escapeHtml(fullName),
       email: escapeHtml(email),
       orderProductName: escapeHtml(orderProductName),
+      // お客様向けメールは料金ページと同じ日本語のプラン名（表示だけ・2026-12-07 例外 9）
+      customerProductName: escapeHtml(customerProductName(orderProductName)),
       transferDate: escapeHtml(transferDate),
       transferName: escapeHtml(transferName),
       remarks: escapeHtml(remarks),
@@ -791,7 +794,7 @@ exports.handler = async (event, context) => {
     const userEmailData = {
       personalizations: [{
         to: [{ email: email }],
-        subject: `【入金完了報告受付】KEIBA Analytics ${orderProductName}`
+        subject: `【入金完了報告受付】KEIBA Analytics ${customerProductName(orderProductName)}`
       }],
       from: { email: FROM_EMAIL, name: 'KEIBA Analytics' },
       content: [{
@@ -836,7 +839,7 @@ exports.handler = async (event, context) => {
       </div>
       <div class="info-row">
         <span class="label">商品:</span>
-        <span class="value">${h.orderProductName}</span>
+        <span class="value">${h.customerProductName}</span>
       </div>
       <div class="info-row">
         <span class="label">振込完了日:</span>
@@ -867,7 +870,7 @@ exports.handler = async (event, context) => {
         </li>
         <li style="margin-bottom: 10px;">
           <strong>アクセス情報送付</strong><br>
-          ${h.orderProductName} のアクセス方法をメールでお送りいたします
+          ${h.customerProductName} のアクセス方法をメールでお送りいたします
         </li>
       </ol>
     </div>
@@ -1570,7 +1573,7 @@ function buildOwnerConfirmationMail({ email, confirmUrl, productName, transferDa
   <p>このメールアドレスはすでにご登録があるため、<strong>ご本人の確認がとれるまでご登録内容には反映していません</strong>。
   下のボタンから内容をご確認のうえ「確定する」を押してください。</p>
   <ul>
-    <li>商品: ${escapeHtml(productName)}</li>
+    <li>商品: ${escapeHtml(customerProductName(productName))}</li>
     <li>振込完了日: ${escapeHtml(transferDate)}</li>
     <li>振込金額: ${Number.isFinite(amount) ? `¥${amount.toLocaleString()}` : '-'}</li>
   </ul>

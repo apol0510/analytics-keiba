@@ -277,6 +277,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   let currentAmount = 0;
   let currentPlanType = 'lifetime';
 
+  // お客様に見せるプラン名は料金ページと同じ日本語に（送信する productName は変えない・2026-12-07 例外 9）
+  function shownPlanName(n) { return String(n || '').replace(/^Premium Annual( - Campaign)?/, 'プレミアム年払い').replace(/^Premium Monthly/, 'プレミアム月払い').replace(/^Premium Lifetime/, 'プレミアム買い切り'); }
   function openBankModal(planName, amount, planType = 'lifetime') {
     currentPlan = planName;
     currentAmount = amount;
@@ -286,7 +288,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     if (planType === 'lifetime') periodText = '・永久アクセス';
     else if (planType === 'annual') periodText = '/年';
     else periodText = '/30日';
-    document.getElementById('modalPlanInfo').textContent = `プラン: ${planName} (¥${amount.toLocaleString()}${periodText})`;
+    document.getElementById('modalPlanInfo').textContent = `プラン: ${shownPlanName(planName)} (¥${amount.toLocaleString()}${periodText})`;
     document.getElementById('modalAmount').textContent = `¥${amount.toLocaleString()}`;
     document.getElementById('transferAmount').value = amount;
     document.getElementById('bankModal').classList.add('active');
@@ -382,12 +384,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               messageEl: formMessage,
               options: {
                 title: 'お申し込みを受け付けました',
-                message: `${formData.productName} のお申し込みを受け付けました。`,
+                message: `${shownPlanName(formData.productName)} のお申し込みを受け付けました。`,
                 subMessage: '確認メールをお送りしましたのでご確認ください。マイページから申請状況も確認できます。'
               },
               history: {
                 type: 'bank-transfer',
-                label: `銀行振込お申し込み: ${formData.productName}`,
+                label: `銀行振込お申し込み: ${shownPlanName(formData.productName)}`,
                 status: 'pending',
                 details: { email: formData.email, transferAmount: formData.transferAmount, transferDate: formData.transferDate, productName: formData.productName }
               }

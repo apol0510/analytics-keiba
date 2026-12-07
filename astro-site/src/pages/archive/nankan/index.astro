@@ -283,7 +283,6 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
     transition: all 0.3s;
     display: inline-block;
     width: 100%;
-    box-sizing: border-box;
     border: 1px solid rgba(245, 158, 11, 0.3);
   }
   .view-details-button:hover {
@@ -321,6 +320,13 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
   }
 
   @media (max-width: 768px) {
+    /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
+    .view-details-button { box-sizing: border-box; }
+    .years-grid { grid-template-columns: minmax(0, 1fr); }
+    .year-card { padding: 1.5rem; }
+    .year-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    .year-stat { padding: 1rem 0.5rem; }
+    .year-stat-value { font-size: 1.4rem; }
     .title { font-size: 1.8rem; }
     .year-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
     .year-title { font-size: 2rem; }

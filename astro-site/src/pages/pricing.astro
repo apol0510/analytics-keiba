@@ -606,6 +606,8 @@ const planTierByToken = buildPlanTierByToken();
   let currentAmount = 0;
   let currentPlanType = 'monthly';
 
+  // お客様に見せるプラン名は料金ページと同じ日本語に（送信する productName は変えない・2026-12-07 例外 9）
+  function shownPlanName(n) { return String(n || '').replace(/^Premium Annual( - Campaign)?/, 'プレミアム年払い').replace(/^Premium Monthly/, 'プレミアム月払い').replace(/^Premium Lifetime/, 'プレミアム買い切り'); }
   function openBankModal(planName, amount, planType = 'monthly') {
     currentPlan = planName;
     currentAmount = amount;
@@ -620,7 +622,7 @@ const planTierByToken = buildPlanTierByToken();
       periodText = '/30日';
     }
 
-    document.getElementById('modalPlanInfo').textContent = `プラン: ${planName} (¥${amount.toLocaleString()}${periodText})`;
+    document.getElementById('modalPlanInfo').textContent = `プラン: ${shownPlanName(planName)} (¥${amount.toLocaleString()}${periodText})`;
     document.getElementById('modalAmount').textContent = `¥${amount.toLocaleString()}`;
     document.getElementById('transferAmount').value = amount;
     document.getElementById('bankModal').classList.add('active');
@@ -761,12 +763,12 @@ const planTierByToken = buildPlanTierByToken();
               messageEl: formMessage,
               options: {
                 title: '入金完了のご報告を受け付けました',
-                message: `${formData.productName} のご報告を受け付けました。`,
+                message: `${shownPlanName(formData.productName)} のご報告を受け付けました。`,
                 subMessage: '確認メールをお送りしましたのでご確認ください。マイページから申請状況も確認できます。'
               },
               history: {
                 type: 'bank-transfer',
-                label: `銀行振込お申し込み: ${formData.productName}`,
+                label: `銀行振込お申し込み: ${shownPlanName(formData.productName)}`,
                 status: 'pending',
                 details: { email: formData.email, transferAmount: formData.transferAmount, transferDate: formData.transferDate, productName: formData.productName }
               }
@@ -1234,6 +1236,8 @@ const planTierByToken = buildPlanTierByToken();
 
     /* レスポンシブ */
     @media (max-width: 768px) {
+        /* 2026-12-07 例外 9（スマホ表示の崩れ）: 無料会員登録のボタン（<a>）がカードをはみ出し、料金ページが横にずれていた。スマホだけ枠内に収める（PC は 7/31 版のまま） */
+        .plan-button { box-sizing: border-box; }
         .pricing-title {
             font-size: 2rem;
         }

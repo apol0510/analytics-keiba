@@ -1451,6 +1451,11 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                 // 有効な純Premium 会員で三連複未所有：三連複追加ボタン表示（完成条件1）
                 planChangeSection.style.display = 'block';
                 planChangeBtn.innerHTML = '<span class="btn-icon">➕</span><span class="btn-text">三連複を追加</span>';
+                // 三連複のページの「三連複を追加」（/dashboard/#add-sanrenpuku）から来たら、購入の画面を開く（2026-12-07 例外 9・1 回だけ）
+                if (location.hash === '#add-sanrenpuku' && !window.__akAddSanrenpukuOpened) {
+                    window.__akAddSanrenpukuOpened = true;
+                    setTimeout(() => { planChangeSection.scrollIntoView({ block: 'center' }); planChangeBtn.click(); }, 0);
+                }
             } else if (isLightPlan(d.plan)) {
                 // Light会員（旧 Standard / ライト 含む）：プランアップグレードボタン表示
                 planChangeSection.style.display = 'block';
