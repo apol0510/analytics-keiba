@@ -175,3 +175,53 @@ test('実績の月ページ: 画面用にまとめた日（buildMergedMonthData�
     assert.equal(merged.rate, raw.rate, `${y}-${m}`);
   }
 });
+
+// ── 実績の年・月のカードの回収率（MK 2026-12-07「回収率カード入れて」）と「詳細を見る」の幅 ──────────────
+
+test('実績の年・月のカード: 南関・中央とも的中率の次に回収率のカード（同じ形・説明文なし）・値は方式 C の計算値', async () => {
+  const { cardExpected } = await import('../../../scripts/check-recovery-display.mjs');
+  const CARDS = [
+    ['src/pages/archive/nankan/index.astro', 'year-stat', '年間的中率', '年間回収率', /summary\.recovery\.percent/],
+    ['src/pages/archive/nankan/[year]/index.astro', 'month-stat', '的中率', '回収率', /summary\.recovery\.percent/],
+    ['src/pages/archive/jra/index.astro', 'month-stat', '的中率', '回収率', /monthData\.returnRate/],
+    ['src/pages/archive/jra/[year]/index.astro', 'month-stat', '的中率', '回収率', /m\.returnRate/],
+  ];
+  for (const [p, cls, before, label, value] of CARDS) {
+    const t = template(read(p));
+    const i = t.indexOf(`<div class="${cls}-label">${before}</div>`);
+    assert.ok(i > 0, `${p}: ${before}のカード`);
+    const next = t.slice(i, i + 700);
+    const card = new RegExp(`<div class="${cls}">\\s*<div class=(?:"${cls}-value"|\\{\`${cls}-value [^\`]*\`\\})>\\{[^}]*\\}%</div>\\s*<div class="${cls}-label">${label}</div>\\s*</div>`);
+    assert.match(next, card, `${p}: ${before}の次に「${label}」のカード（ほかのカードと同じ形）`);
+    assert.match(next, value, `${p}: 値はデータから数えた値`);
+    assert.doesNotMatch(next, /参考試算|シミュレーション|※/, `${p}: カードの中の説明文`);
+  }
+  // 南関は旧基準の月（2025 年・2026-04-15 より前）も払戻だけで数える。講座の 2025-10〜12 と同じ値
+  const y2025 = cardExpected('nankan', '2025');
+  assert.equal(y2025.percent1, periodRecovery(monthlySnapshots.flatMap(flattenArchive), { from: '2025-10-01', to: '2025-12-31' }).percent1);
+  // 現在基準の年はサイトの通算（2026-04-15 以降）と同じ
+  assert.equal(cardExpected('nankan', '2026').percent1, umatanRecovery(nankan).percent1);
+  for (const m of ['10', '11', '12']) assert.ok(cardExpected('nankan', '2025', m), `2025-${m}`);
+  for (const m of ['01', '02', '03', '04', '05', '11']) assert.ok(cardExpected('nankan', '2026', m), `2026-${m}`);
+  assert.equal(cardExpected('jra', '2026', '11').percent1, umatanRecovery(jra.filter((e) => e.date.startsWith('2026-11'))).percent1);
+});
+
+test('「詳細を見る」のボタンはカードの幅を越えない（幅 100% のボタンは PC でも border-box）', () => {
+  const pages = ['src/pages/archive/nankan/index.astro', 'src/pages/archive/nankan/[year]/index.astro', 'src/pages/archive/jra/index.astro',
+    'src/pages/archive/jra/[year]/index.astro', 'src/pages/archive-sanrenpuku/2025/index.astro', 'src/pages/archive-sanrenpuku/2026/index.astro'];
+  for (const p of pages) {
+    const css = (read(p).match(/<style[\s\S]*?<\/style>/g) || []).join('\n');
+    // メディアクエリの外の基本の規則（PC にも効く）
+    const base = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    const rule = /\.view-details-button\s*\{([^}]*)\}/.exec(base);
+    assert.ok(rule, `${p}: .view-details-button の規則`);
+    const body = rule[1].replace(/\s+/g, '');
+    if (/width:100%/.test(body)) assert.match(body, /box-sizing:border-box/, `${p}: 幅 100% + padding + border でカードの右の枠を越える`);
+  }
+});
+
+test('南関の一覧の年のカードは 6 枚（回収率を含む）を 3 枚 × 2 行で並べる（1 行 6 枚だと的中レース数がカードの幅を越える）', () => {
+  const css = (read('src/pages/archive/nankan/index.astro').match(/<style[\s\S]*?<\/style>/g) || []).join('\n');
+  const base = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  assert.match(base, /\.year-stats-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+});

@@ -2,7 +2,9 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { buildMergedMonthData, aggregateMonthByBasis } from '../../../lib/archiveMonthlyView.js';
+import { buildMergedMonthData, aggregateMonthByBasis, splitMonthByBasis } from '../../../lib/archiveMonthlyView.js';
+import { archiveCardRecovery } from '../../../lib/results/recoveryMode.js';
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
 
 export const prerender = true;
 
@@ -65,11 +67,14 @@ const yearSummaries = years.map(year => {
 
   const cur = { days: 0, hitRaces: 0, totalRaces: 0, payout: 0, perfectDays: 0, months: new Set<string>() };
   const leg = { days: 0, hitRaces: 0, totalRaces: 0, payout: 0, perfectDays: 0, months: new Set<string>() };
+  const curDays: any[] = []; const legDays: any[] = [];
 
   months.forEach(month => {
     const snapshot = loadSnapshot(year, month);
     const monthData = buildMergedMonthData(archiveResults, snapshot, year, month);
     const { current, legacy } = aggregateMonthByBasis(monthData, year, month);
+    const split = splitMonthByBasis(monthData, year, month);
+    curDays.push(...split.current); legDays.push(...split.legacy);
     cur.days += current.days; cur.hitRaces += current.hitRaces; cur.totalRaces += current.totalRaces; cur.payout += current.payout; cur.perfectDays += current.perfectDays; if (current.days > 0) cur.months.add(month);
     leg.days += legacy.days; leg.hitRaces += legacy.hitRaces; leg.totalRaces += legacy.totalRaces; leg.payout += legacy.payout; leg.perfectDays += legacy.perfectDays; if (legacy.days > 0) leg.months.add(month);
   });
@@ -78,8 +83,12 @@ const yearSummaries = years.map(year => {
   const shown = hasCurrent ? cur : leg;                 // 現在基準が無い年は旧基準値を参考表示
   const hitRate = shown.totalRaces > 0 ? Math.round((shown.hitRaces / shown.totalRaces) * 100) : 0;
 
+  // 年間回収率: カードのほかの数値と同じ日（現在基準の年は 2026-04-15 以降・旧基準だけの年はその年の日）を方式 C で数える
+  const recovery = archiveCardRecovery(hasCurrent ? curDays : legDays);
+
   return {
     year,
+    recovery,
     isLegacyReference: !hasCurrent,                     // 全期間が旧基準の年（参考）
     hasLegacyMonths: hasCurrent && leg.days > 0,        // 現在基準の年だが旧基準の参考月も含む
     perfectDays: shown.perfectDays,
@@ -91,6 +100,9 @@ const yearSummaries = years.map(year => {
     monthsCount: (hasCurrent ? cur.months : leg.months).size
   };
 });
+
+// 最下部の算定条件の集計期間（カードに出した日の範囲。古い順）
+const footerPeriods = yearSummaries.map((y) => y.recovery).filter(Boolean).reverse();
 
 const pageTitle = '南関競馬的中実績アーカイブ';
 const pageDescription = '南関競馬の全的中実績アーカイブ。マリーンカップ・日本テレビ盃等の重賞レース含む年別・月別の的中記録と配当金額。';
@@ -126,6 +138,12 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
               <div class="year-stat-value">{summary.hitRate}%</div>
               <div class="year-stat-label">年間的中率</div>
             </div>
+            {summary.recovery && (
+            <div class="year-stat">
+              <div class="year-stat-value">{summary.recovery.percent}%</div>
+              <div class="year-stat-label">年間回収率</div>
+            </div>
+            )}
             <div class="year-stat">
               <div class="year-stat-value">{summary.monthsCount}ヶ月</div>
               <div class="year-stat-label">開催月数</div>
@@ -155,6 +173,7 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
       <a href="/pricing/">プレミアム予想</a>
     </div>
   </div>
+{footerPeriods.length > 0 && <RecoveryFooter nankanPeriods={footerPeriods} />}
 </BaseLayout>
 
 <style>
@@ -214,7 +233,8 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
 
   .year-stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    /* 回収率を足して 6 枚。1 行 6 枚だと「1533/2076」がカードの幅を越えるので 3 枚 × 2 行（MK 2026-12-07） */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.5rem;
   }
 
@@ -277,6 +297,7 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
     display: inline-block;
     width: 100%;
     border: 1px solid rgba(245, 158, 11, 0.3);
+    box-sizing: border-box;
   }
   .view-details-button:hover {
     background: rgba(245, 158, 11, 0.25);
@@ -300,9 +321,12 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
     margin: 0 0 1rem;
   }
 
+  @media (max-width: 1024px) {
+    .year-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
   @media (max-width: 768px) {
     /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
-    .view-details-button { box-sizing: border-box; }
     .years-grid { grid-template-columns: minmax(0, 1fr); }
     .year-card { padding: 1.5rem; }
     .year-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
