@@ -208,6 +208,17 @@ export function isCurrentBasisEntry(year, month, dayKey, dayData) {
  * 現在基準は live 由来かつ 2026-04-15 以降のみ（snapshot 由来は日付に関わらず legacy）。
  * @returns {{current:Object, legacy:Object}} 各 {days,hitRaces,totalRaces,payout,perfectDays}
  */
+/** buildMergedMonthData の返り値（南関）を「現在基準」「旧基準」の日の配列に分ける（aggregateMonthByBasis と同じ分け方） */
+export function splitMonthByBasis(monthData, year, month) {
+  const current = [], legacy = [];
+  for (const [key, d] of Object.entries(monthData || {})) {
+    if (String(key).endsWith('j') || d?.category === 'jra') continue; // 南関のみ
+    const day = d?.date ? d : { ...d, date: `${year}-${month}-${String(key).replace(/\D/g, '').padStart(2, '0')}` };
+    (isCurrentBasisEntry(year, month, key, d) ? current : legacy).push(day);
+  }
+  return { current, legacy };
+}
+
 export function aggregateMonthByBasis(monthData, year, month) {
   const mk = () => ({ days: 0, hitRaces: 0, totalRaces: 0, payout: 0, perfectDays: 0 });
   const current = mk(), legacy = mk();

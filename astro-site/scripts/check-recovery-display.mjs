@@ -14,7 +14,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { umatanRecovery, umatanDayRecovery } from '../src/lib/results/recoveryMode.js';
+import { umatanRecovery, umatanDayRecovery, archiveCardRecovery } from '../src/lib/results/recoveryMode.js';
+import { buildMergedMonthData, splitMonthByBasis } from '../src/lib/archiveMonthlyView.js';
 import { deliveredRecovery } from '../src/lib/results/deliveredRecovery.js';
 import { flattenArchive, periodRecovery } from '../src/lib/results/periodRecovery.js';
 import { staticRecoveryTokens } from '../src/lib/results/staticRecovery.js';
@@ -46,6 +47,42 @@ export function expectedValues(inputs = loadInputs(path.join(ROOT, 'src/data')))
   };
 }
 
+/** 実績の年・月のカードの回収率の期待値（南関は旧基準の月も払戻だけで数える・中央は方式 C） */
+export function cardExpected(market, year, month = null, dataDir = path.join(ROOT, 'src/data')) {
+  if (market === 'jra') {
+    const all = JSON.parse(fs.readFileSync(path.join(dataDir, 'archiveResultsJra.json'), 'utf8'));
+    return umatanRecovery(all.filter((e) => String(e?.date || '').startsWith(month ? `${year}-${month}` : year)));
+  }
+  const archive = JSON.parse(fs.readFileSync(path.join(dataDir, 'archiveResults.json'), 'utf8'));
+  const months = new Set(archive.filter((e) => String(e?.date || '').startsWith(`${year}-`)).map((e) => e.date.slice(5, 7)));
+  for (const f of fs.readdirSync(dataDir)) { const m = /^archiveResults_(\d{4})-(\d{2})\.json$/.exec(f); if (m && m[1] === year) months.add(m[2]); }
+  const cur = []; const leg = [];
+  for (const m of [...months].filter((x) => !month || x === month)) {
+    const p = path.join(dataDir, `archiveResults_${year}-${m}.json`);
+    const snap = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
+    const s = splitMonthByBasis(buildMergedMonthData(archive, snap, year, m), year, m);
+    cur.push(...s.current); leg.push(...s.legacy);
+  }
+  return archiveCardRecovery(cur.length ? cur : leg);
+}
+
+/** 実績の一覧・年のページのカード（<a href="/archive/<市場>/<年>/[<月>/]" class="year-card|month-card">）の回収率を照合 */
+export function cardProblems(html) {
+  const problems = [];
+  const re = /<a href="\/archive\/(nankan|jra)\/(\d{4})\/(?:(\d{2})\/)?" class="(year-card|month-card)"/g;
+  const starts = [...html.matchAll(re)];
+  starts.forEach((m, i) => {
+    const block = html.slice(m.index, i + 1 < starts.length ? starts[i + 1].index : html.indexOf('</a>', m.index) + 4);
+    const v = /stat-value[^"]*"[^>]*>\s*([\d.]+)%\s*<\/div>\s*<div class="(?:year|month)-stat-label"[^>]*>(?:年間)?回収率<\/div>/.exec(block);
+    const ex = cardExpected(m[1], m[2], m[3] || null);
+    const label = `${m[1]} ${m[2]}${m[3] ? `-${m[3]}` : ''}`;
+    if (ex && !v) problems.push(`5: ${label} のカードに回収率が無い`);
+    else if (!ex && v) problems.push(`5: ${label} は計算できないのに回収率がある`);
+    else if (ex && ![String(ex.percent), ex.percent1].includes(v[1])) problems.push(`5: ${label} の回収率 ${v[1]}% が計算値（${ex.percent1}%）と違う`);
+  });
+  return { problems, cards: starts.length };
+}
+
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')
   .replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ');
 
@@ -74,6 +111,7 @@ export function checkHtml(html, kind, ex, rel = '') {
     if (ex.pp?.available && !body.includes(`${ex.pp.roi}%`)) problems.push(`4: Premium Plus の回収率（${ex.pp.roi}%）が無い`);
     if (!/Premium Plus: 配信した 1 鞍の買い目/.test(ft)) problems.push('3: Premium Plus の算定が算定条件に無い');
   }
+  if (/^archive\/(nankan|jra)\/((\d{4})\/)?(index\.html)?$/.test(rel)) problems.push(...cardProblems(html).problems);
   if (kind === 'lesson') {
     const vals = [ex.lesson, ...ex.lessonVenues].map((r) => `${r.percent1}%`);
     if (!vals.some((v) => t.includes(v))) problems.push(`4: 入門講座の回収率（${vals.join('・')}）が無い`);

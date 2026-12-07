@@ -19,14 +19,15 @@ import { computeStats } from '../lib/premiumPlusResults.js';
  *         | 'none'（馬単の回収率を載せないページ）
  * premiumPlus: Premium Plus の期待リターンを載せたページ（その算定を 1 項目足す）
  * light: 白地のページ（記事・入門講座）では #64748b（白地でコントラスト 4.7）
+ * nankanPeriods: 南関の集計期間をページの値に合わせて渡す（実績の年・月のカード。旧基準の月を含む）
  */
-const { period = 'site', light = false, premiumPlus = false } = Astro.props;
+const { period = 'site', light = false, premiumPlus = false, nankanPeriods = null } = Astro.props;
 const color = light ? '#64748b' : '#94a3b8';
 const pp = premiumPlus ? computeStats(ppResultsRaw).rate : null;
 const umatan = period === 'none' ? {}
   : period === 'lesson' ? { article: LESSON_RECOVERY }
     : period === 'seo' ? { article: SEO_RECOVERY }
-      : { nankan: RECOVERY_NANKAN, jra: RECOVERY_JRA };
+      : { nankan: nankanPeriods && nankanPeriods.length ? nankanPeriods : RECOVERY_NANKAN, jra: RECOVERY_JRA };
 const items = buildRecoveryFooterItems({
   ...umatan,
   ...(period === 'none' ? {} : { deliveredNankan: DELIVERED_NANKAN, deliveredJra: DELIVERED_JRA }),
