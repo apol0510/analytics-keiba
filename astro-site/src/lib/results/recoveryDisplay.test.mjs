@@ -125,6 +125,10 @@ test('5: 表示する値はデータから数えた値（動的なページは�
     if (out.includes('累計')) assert.ok(out.includes(`+${tokens['seo.profit']}円`) || out.includes(`+¥${tokens['seo.profit']}`), `${p}: 収支`);
   }
   assert.throws(() => applyStaticRecovery('%%AK:unknown%%', tokens), /知らない目印/);
+  // 最下部の算定条件はコメントの目印ごと置き換わり、表示される（コメントの中に残らない）
+  const page = applyStaticRecovery('<body><p>x</p><!--%%AK:recovery-footer%%-->\n</body>', tokens);
+  assert.ok(page.replace(/<!--[\s\S]*?-->/g, '').includes('data-recovery-footer'), '算定条件がコメントの中');
+  assert.equal((page.match(/data-recovery-footer-item=/g) || []).length, 3);
 });
 
 test('方式 C の値: 決定時の期間の切り方（南関 04-15〜・中央全期間）と、日ごとの点数・レースごとの収支', () => {

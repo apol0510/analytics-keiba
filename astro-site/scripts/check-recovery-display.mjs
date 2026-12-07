@@ -50,7 +50,8 @@ const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<
 /** 1 枚の HTML の問題の一覧（空なら合格） */
 export function checkHtml(html, kind, ex) {
   const problems = [];
-  const footer = /data-recovery-footer[\s\S]*?<\/(section|ul)>/.exec(html);
+  const visible = html.replace(/<!--[\s\S]*?-->/g, '');
+  const footer = /data-recovery-footer[\s\S]*?<\/(section|ul)>/.exec(visible);
   if (!footer) return ['最下部の算定条件が無い'];
   const t = text(html);
   if (/回収率(（シミュレーション）|※|（参考試算）)/.test(t)) problems.push('1: 見出しの括弧書き・※');
@@ -58,7 +59,7 @@ export function checkHtml(html, kind, ex) {
   // 静的な記事は数値の欄（KPI・累計収支・月別の図・収支ログ）があるページだけ。見出し・本文の一語は最下部の算定条件で扱う
   const hasBlock = kind !== 'seo' || /class="kpi-(row|grid)"|TOTAL PROFIT|回収率の推移|直近の収支ログ/.test(html);
   if (hasBlock && !t.includes('払戻確定後の参考試算')) problems.push('3: 「払戻確定後の参考試算」が無い');
-  const items = (html.match(/data-recovery-footer-item="\d"/g) || []).length;
+  const items = (visible.match(/data-recovery-footer-item="\d"/g) || []).length;
   if (items !== 3) problems.push(`4: 算定条件が ${items} 項目`);
   const ft = text(footer[0]);
   for (const [label, d] of [['南関', ex.delivered.nankan], ['中央', ex.delivered.jra]]) {

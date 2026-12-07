@@ -101,7 +101,9 @@ export function staticRecoveryTokens({ monthlySnapshots = [], nankanEntries = []
 
 /** HTML の目印を置き換える。知らない目印・置き換え後の残りがあれば例外（古い値のまま公開しない） */
 export function applyStaticRecovery(html, tokens) {
-  const out = String(html).replace(TOKEN, (m, key) => {
+  // HTML を差し込む目印は <!--%%AK:key%%--> の形（コメントごと置き換える。中だけ置き換えるとコメントのまま表示されない）
+  const filled = String(html).replace(/<!--\s*%%AK:([a-z0-9.-]+)%%\s*-->/g, (m, key) => `%%AK:${key}%%`);
+  const out = filled.replace(TOKEN, (m, key) => {
     if (!(key in tokens)) throw new Error(`staticRecovery: 知らない目印 ${key}`);
     return tokens[key];
   });
