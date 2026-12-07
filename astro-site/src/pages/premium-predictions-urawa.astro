@@ -1,29 +1,28 @@
 ---
-import { publicRate } from '../lib/results/recoveryVisibility.js';
-// ⚠️ SSR。有料本文を組み立てる前にサーバー側で認可を確定させる（2026-08-08）。
-//    prerender=true のままだと静的 HTML に有料本文が入り、localStorage の書き換えだけで読めてしまう。
+import { SANRENPUKU_NANKAN_1Y, SANRENPUKU_NANKAN_1Y_RECOVERY } from '../lib/marketing/siteHitRate.js';
+import { SANRENPUKU_RECOVERY_SHOWN } from '../lib/results/recoveryMode.js';
 export const prerender = false;
-import BaseLayout from '../layouts/BaseLayout.astro';
+import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../components/SessionKeepAlive.astro';
-import { gatePaidPage, PAID_PAGE_HEADERS } from '../lib/auth/paidPageGate.js';
+// 有料ページの認可（2026-12-07・7/31 版の画面へ戻す）: ak_session と Airtable の正本でサーバーが判定する。
+// 通らなければ 7/31 版と同じ案内（料金プランを見る / ログイン）をサーバーで描く（ログイン画面へ送らない・
+// 有料本文は AccessControl が描画しない＝ HTML に含めない）。一時障害だけは 503（再ログインを促さない）。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: 'premium-nankan',
+  env: process.env,
+});
+if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
+const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
+import BaseLayout from '../layouts/BaseLayout.astro';
 import RaceAccordionClickClose from '../components/RaceAccordionClickClose.astro';
 import AccessControl from '../components/AccessControl.astro';
 import ProgressBarConfidence from '../components/ProgressBarConfidence.astro';
 import { processRaceData, processUnifiedRaceData, normalizeHorseData, getRoleDisplayConfig, validateDataIntegrity, getHorseConfidenceFromMark, calculateMarkBasedConfidence, convertToStarRating, getRecommendationStars, generateStandardizedBets, calculateScoreBasedStats, getPredictionDataWithStrategies, calculateProgressBarConfidence } from '../lib/shared-prediction-logic.js';
 import { convertToSanrenpukuYesterdayResults, getLatestSanrenpukuDayData } from '../lib/archive-utils.js';
 import { pickLatestAndAdapt } from '../lib/adaptLatestPrediction.js';
-
-// ── サーバー側認可（この行より前で有料データを組み立てない）──
-// 判定は既存の単一源に委譲: ak_session（本人特定）+ resolveEntitlements（権利）。
-// requiredPlan='premium-nankan' = この会場の Premium を見られる人（両会場の Premium・無料特典も含む）。
-// 2026-10-02〜 Stripe の会場限定プランのため 'premium'（両会場）から絞った。
-const gate = await gatePaidPage({
-  request: Astro.request,
-  requiredPlan: 'premium-nankan',
-  env: process.env, // 認可ライブラリは env を直接参照しない方針のため、ページ側で注入する
-});
-if (gate.response) return gate.response;
-for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 
 // 浦和の最新予想を対象。無い場合は任意の最新 nankan データへフォールバック。
 const predictionModules = import.meta.glob('/src/data/predictions/*.json', { eager: true });
@@ -114,13 +113,12 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
 ---
 
 <BaseLayout title={`プレミアム予想 | ${raceInfo.title}`} description={`AI技術による${raceInfo.track}競馬${raceInfo.raceName}の詳細分析。機械学習モデルによる高精度予想の有料版を提供中。`} canonical="/premium-prediction/nankan/" noindex={true}>
-  {/* ak_session の idle TTL 延長（会員確定ページのみ）*/}
-  <SessionKeepAlive />
   <div style="margin:16px 0;padding:14px 18px;border:1px solid rgba(59,130,246,.4);border-radius:10px;background:rgba(59,130,246,.1);color:#e2e8f0;font-size:.95rem;line-height:1.6;">
     📢 このページは新しい<strong>南関統合 プレミアム予想ページ</strong>へ移動しました。最新の予想（大井・船橋・川崎・浦和を会場切替で表示）は
     <a href="/premium-prediction/nankan/" style="color:#60a5fa;font-weight:700;text-decoration:underline;">こちら →</a>
   </div>
-    <AccessControl requiredPlan="premium" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''}>
+    <AccessControl requiredPlan="premium" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''} serverDenied={!gate.ok} serverDenyReason={gate.reason}>
+      {gate.ok && <SessionKeepAlive />}
         <div class="page-container">
         <!-- ヘッダーセクション -->
         <div class="header-section">
@@ -168,44 +166,27 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         </div>
 
         <script>
-            // 三連複 段階表示コントローラ（単一源 sanrenpukuCtaStage.js / premium-prediction/{nankan,jra} と同型）。
-            //
-            // ⚠️ 2026-09-02: ここには以前「plan 文字列だけを見る」独自スクリプトが 3 本あり、
-            //    三連複を買い切りで保有する会員（プラン=Premium + LifetimeSanrenpuku）を
-            //    「未購入の Premium 会員」と誤読して、**購入済みの方に追加購入 CTA と
-            //    無料体験ページ（/sanrenpuku-demo/）への導線を出し続けていた**。
-            //    判定はページに書かず、正本 `isFunnelTarget` / `planSanrenpukuDisplay` に委ねる。
-            import { isFunnelTarget, planSanrenpukuDisplay } from '../lib/sanrenpuku/sanrenpukuCtaStage.js';
-            // 販売導線の選択（UpsellTarget）。plus / none 指定なら三連複は出さない（2 商品を並べない）。
-            import { canShowSanrenpukuUpsell } from '../lib/upsell/upsellClient.js';
-            (async function () {
-                if (!(await canShowSanrenpukuUpsell())) return;
-                var ctaEl = document.getElementById('sanrenpuku-cta-section');
-                var resultEl = document.getElementById('sanrenpuku-yesterday-results');
-                if (!ctaEl && !resultEl) return;
+            // 三連複の「昨日の結果」と追加購入 CTA の出し分け（7/31 版と同じ表示規則）。
+            // 判定は単一源 sanrenpukuCtaStage.js。三連複は買い切りの追加権（プランは 'Premium' のまま
+            // lifetimeSanrenpuku=true）なので、plan 文字列だけで判定しない（2026-09-02 の事故）。
+            import { normalizePlanKey, ownsSanrenpuku } from '../lib/sanrenpuku/sanrenpukuCtaStage.js';
+            (function () {
                 var planRaw = '';
                 var srpLifetime = false;
-                // 三連複の買い切り購入者は plan が 'Premium' のままなので、保有の目印は lifetimeSanrenpuku だけ。
                 try { var raw = localStorage.getItem('user-plan'); if (raw) { var up = JSON.parse(raw); planRaw = (up.plan || ''); srpLifetime = up.lifetimeSanrenpuku === true; } } catch (e) {}
                 if (!planRaw) { try { planRaw = localStorage.getItem('userPlan') || ''; } catch (e) {} }
-                if (!isFunnelTarget(planRaw, srpLifetime)) return; // 三連複保有・無料・未ログイン → 何も出さない
-                var now = Date.now();
-                var firstSeen = 0;
-                try { firstSeen = parseInt(localStorage.getItem('ak-umatan-first-seen') || '0', 10) || 0; } catch (e) {}
-                if (!firstSeen) { firstSeen = now; try { localStorage.setItem('ak-umatan-first-seen', String(now)); } catch (e) {} }
-                var dismissed = false;
-                try { dismissed = localStorage.getItem('ak-srp-cta-dismissed') === '1'; } catch (e) {}
-                var view = planSanrenpukuDisplay({ planRaw: planRaw, lifetimeSanrenpuku: srpLifetime, dismissed: dismissed, firstSeen: firstSeen, now: now, hasResultSection: !!resultEl });
-                if (resultEl && view.showResult) resultEl.style.display = 'block';
-                if (ctaEl) {
-                    ctaEl.style.display = view.showCta ? '' : 'none';
-                    if (view.showCta) {
-                        var closeBtn = ctaEl.querySelector('.srp-cta-close');
-                        if (closeBtn) closeBtn.addEventListener('click', function () {
-                            ctaEl.style.display = 'none';
-                            try { localStorage.setItem('ak-srp-cta-dismissed', '1'); } catch (e) {}
-                        });
-                    }
+                var key = normalizePlanKey(planRaw);
+
+                // 昨日の三連複結果: Light / Standard / Premium / Premium Sanrenpuku に表示（Combo は /premium-sanrenpuku/ で閲覧）
+                var resultEl = document.getElementById('sanrenpuku-yesterday-results');
+                if (resultEl && ['light', 'ライト', 'standard', 'premium', 'premium sanrenpuku'].indexOf(key) !== -1) {
+                    resultEl.style.display = 'block';
+                }
+
+                // 三連複を持っている方（買い切り含む）には追加購入 CTA を出さない
+                var ctaEl = document.getElementById('sanrenpuku-cta-section');
+                if (ctaEl && ownsSanrenpuku(planRaw, srpLifetime)) {
+                    ctaEl.style.display = 'none';
                 }
             })();
         </script>
@@ -892,8 +873,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         </div>
 
         <!-- 三連複商品への導線セクション -->
-        {/* 既定は非表示（fail closed）。段階表示コントローラが funnel 対象にだけ出す。 */}
-        <div class="sanrenpuku-upsell-section" id="sanrenpuku-cta-section" style="display: none;">
+        <div class="sanrenpuku-upsell-section" id="sanrenpuku-cta-section">
           <div class="sanrenpuku-upsell-card">
             <div class="upsell-icon-wrapper">
               <span class="new-badge">NEW</span>
@@ -901,16 +881,16 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
             <div class="upsell-content">
               <h3 class="upsell-title">馬単の買い目が絞りきれない方へ</h3>
               <p class="upsell-description">
-                <strong>三連複で狙うべきレースを AI が選別</strong><br>
-                推奨度・見送り判定・選別理由で、買うレースを選べます。
+                <strong>馬単予想 → 絞り込み機能搭載</strong><br>
+                高性能AI自動判定で買い目を絞り込む三連複がおすすめです！
               </p>
               <div class="upsell-stats">
-                <span class="stat-highlight">📊 的中率70%</span>
-                <span class="stat-highlight">👑 推奨レースの予想を取得する</span>
+                <span class="stat-highlight">📊 過去1年間：的中率{SANRENPUKU_NANKAN_1Y.percent}%{SANRENPUKU_NANKAN_1Y_RECOVERY && ` 回収率${SANRENPUKU_NANKAN_1Y_RECOVERY.percent}%`}</span>
+                <span class="stat-highlight">🎯 買い目点数：わずか7〜9点の少点数！</span>
               </div>
               <div class="upsell-buttons">
                 <a href="/sanrenpuku-demo/" class="btn-sample">
-                  👑 レース選別を実体験する
+                  ✨ 絞り込み機能を実体験する
                 </a>
                 <a href="/archive-sanrenpuku/" class="btn-archive">
                   📊 三連複の実績を見る
@@ -938,7 +918,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                     <h3>✅ 買い切りプランの特徴</h3>
                     <ul>
                         <li>💰 <strong>一度きりの支払いで永久アクセス</strong>（追加料金なし）</li>
-                        <li>🔄 <strong>即座に利用開始</strong> - 決済後すぐに三連複のレース選別（推奨レースの予想取得）が利用可能</li>
+                        <li>🔄 <strong>即座に利用開始</strong> - 決済後すぐに高性能AI三連複の自動絞り込み機能が利用可能</li>
                         <li>📈 <strong>AIは毎日進化</strong> - 長く使うほどお得（50年利用で月額換算¥130）</li>
                     </ul>
                 </div>
@@ -949,14 +929,14 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                     <div class="plan-option recommended">
                         <div class="recommended-badge">馬単予想 + 三連複予想の両方を利用する</div>
                         <h3 class="plan-option-name">Sanrenpuku Lifetime</h3>
-                        <div class="plan-option-subtitle">三連複で狙うレースを AI が選別（Premium期限内閲覧可能）</div>
+                        <div class="plan-option-subtitle">高性能AI三連複自動絞り込み（Premium期限内閲覧可能）</div>
                         <div class="plan-option-price-strike">¥108,000</div>
                         <div class="plan-option-price">¥78,000</div>
                         <div class="plan-option-discount">永久アクセス（追加料金なし）</div>
                         <ul class="plan-option-features">
-                            <li>✅ <strong>今日、三連複で狙うべきレースを AI が選別</strong></li>
-                            <li>✅ 的中率70%</li>
-                            <li>✅ 各レースに推奨度・見送り判定・選別理由</li>
+                            <li>✅ <strong>高性能AI三連複絞り込み機能</strong>を利用できます</li>
+                            <li>✅ 的中率{SANRENPUKU_NANKAN_1Y.percent}%{SANRENPUKU_NANKAN_1Y_RECOVERY && ` 回収率${SANRENPUKU_NANKAN_1Y_RECOVERY.percent}%`}</li>
+                            <li>✅ 買い目点数7-9点の少点数</li>
                             <li>✅ 永久アクセス（追加料金なし）</li>
                             <li>✅ Premium会員の間はずっと利用可能</li>
                         </ul>
@@ -972,7 +952,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                 <div class="modal-flow">
                     <h3>📋 購入後の流れ</h3>
                     <ol>
-                        <li><strong>今すぐ利用開始</strong> - 購入後すぐに三連複のレース選別が利用できます</li>
+                        <li><strong>今すぐ利用開始</strong> - 購入後すぐに高性能AI三連複の自動絞り込み機能が利用できます</li>
                         <li><strong>自動で追加</strong> - 決済後に自動でPremium会員に三連複予想が追加されます</li>
                     </ol>
                 </div>
@@ -1000,12 +980,14 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                 </div>
                                 <div style="font-size: 0.85rem; color: #94a3b8;">的中率</div>
                             </div>
-                            {publicRate(sanrenpukuLatestResult.recoveryRate) != null && (<div style="background: rgba(245, 158, 11, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">
+                            <div style="background: rgba(245, 158, 11, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">
+                                {SANRENPUKU_RECOVERY_SHOWN && (
                                 <div style="font-size: 1.8rem; font-weight: 700; color: #f59e0b; margin-bottom: 0.5rem;">
                                     {sanrenpukuLatestResult.recoveryRate}%
                                 </div>
+                                )}
                                 <div style="font-size: 0.85rem; color: #94a3b8;">回収率</div>
-                            </div>)}
+                            </div>
                             <div style="background: rgba(59, 130, 246, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">
                                 <div style="font-size: 1.8rem; font-weight: 700; color: #3b82f6; margin-bottom: 0.5rem;">
                                     ¥{sanrenpukuLatestResult.totalPayout?.toLocaleString()}
@@ -1085,8 +1067,6 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
             });
         }
 
-        // 三連複「昨日の結果」の表示可否は、上部の段階表示コントローラ
-        // （単一源 sanrenpukuCtaStage.js）が決める。ここに plan 文字列の判定を書かない。
     });
 
     // お問い合わせモーダル制御
@@ -1291,7 +1271,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座名義</span>
-            <span class="bank-info-value">ｳｴﾌﾞｹｲﾊﾞ
+            <span class="bank-info-value" style="font-size: 0.95rem;">ｳｴﾌﾞｹｲﾊﾞ
               <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ')">コピー</button>
             </span>
           </div>
@@ -1368,7 +1348,6 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         <div class="bank-warning">
           <div class="bank-warning-title">⚠️ ご注意事項</div>
           <div class="bank-warning-text">
-            ・振込手数料はお客様負担となります<br>
             ・土日祝日の場合、確認が翌営業日となる場合がございます<br>
             ・<strong>お名前と同じ名義で振込をお願いします</strong><br>
             ・名義が異なる場合は、備考欄にその旨をご記入ください<br>
@@ -2345,8 +2324,6 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         window[`toggleRace${i}R`] = createToggleFunction(i);
     }
 
-
-    // コンソールにヘルプメッセージ表示
 </script>
 
 <style>
@@ -2863,23 +2840,24 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
     .dark-horse-link-btn {
         display: flex;
         align-items: center;
-        gap: 12px;
-        background: rgba(245, 158, 11, .08);
-        border: 1px solid rgba(245, 158, 11, .28);
-        border-radius: 12px;
-        padding: 14px 18px;
+        gap: 15px;
+        background: linear-gradient(135deg, #f59e0b, #ea580c);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-radius: 16px;
+        padding: 20px 24px;
         text-decoration: none;
-        transition: background .2s ease, border-color .2s ease;
+        transition: all 0.3s ease;
         cursor: pointer;
     }
 
     .dark-horse-link-btn:hover {
-        background: rgba(245, 158, 11, .14);
-        border-color: rgba(245, 158, 11, .45);
+        transform: translateY(-3px);
+        box-shadow: 0 12px 30px rgba(245, 158, 11, 0.4);
+        border-color: rgba(245, 158, 11, 0.5);
     }
 
     .dark-horse-icon {
-        font-size: 1.35rem;
+        font-size: 2rem;
         flex-shrink: 0;
     }
 
@@ -2891,22 +2869,22 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
     }
 
     .dark-horse-title {
-        color: #fbbf24;
-        font-size: .95rem;
-        font-weight: 600;
+        color: white;
+        font-size: 1.1rem;
+        font-weight: 700;
         line-height: 1.2;
     }
 
     .dark-horse-subtitle {
-        color: rgba(226, 232, 240, .65);
-        font-size: .8rem;
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 0.9rem;
         line-height: 1.3;
     }
 
     .dark-horse-arrow {
-        color: rgba(251, 191, 36, .85);
-        font-size: 1.05rem;
-        font-weight: 600;
+        color: white;
+        font-size: 1.5rem;
+        font-weight: 700;
         transition: transform 0.3s ease;
         flex-shrink: 0;
     }
@@ -3404,20 +3382,20 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
     /* モバイル対応 */
     @media (max-width: 768px) {
         .dark-horse-link-btn {
-            padding: 12px 14px;
+            padding: 16px 20px;
             gap: 12px;
         }
 
         .dark-horse-icon {
-            font-size: 1.15rem;
+            font-size: 1.5rem;
         }
 
         .dark-horse-title {
-            font-size: .9rem;
+            font-size: 1rem;
         }
 
         .dark-horse-subtitle {
-            font-size: .78rem;
+            font-size: 0.85rem;
         }
 
         .dark-horse-arrow {

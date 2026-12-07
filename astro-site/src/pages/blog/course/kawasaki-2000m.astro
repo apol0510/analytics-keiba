@@ -1,8 +1,10 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import { RECOVERY_ALL } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
-const title = "川崎競馬場2000m完全攻略ガイド 長距離戦";
+const title = "川崎競馬場2000m完全攻略ガイド長距離戦";
 const description = "川崎競馬場2000m長距離レースの馬番別・人気別成績を徹底分析。3番枠19.1%最高勝率、1番人気59.1%複勝率。スタミナと実力が問われる本格的な長距離戦攻略法を詳しく解説。";
 const canonical = "https://analytics.keiba.link/blog/course/kawasaki-2000m/";
 ---
@@ -108,8 +110,6 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-2000m/";
         <!-- メインヘッダー -->
         <header class="article-header">
             <h1>🏇 川崎競馬場2000m完全攻略ガイド</h1>
-<p class="ak-course-compare-link" style="margin: 12px 0; font-size: 15px;"><a href="/course/compare/" style="color: #2563eb; font-weight: bold;">📊 南関4場のコースを一覧で比べる（直線・1番人気の成績・勝率の高い馬番）</a></p>
-<p class="ak-venue-hub-link" style="margin: 12px 0; font-size: 15px;"><a href="/free/nankan/kawasaki/" style="color: #2563eb; font-weight: bold;">🏇 今日の川崎競馬の無料予想と最近の的中を見る →</a></p>
             <div class="article-meta">
                 <span class="category">川崎競馬</span>
                 <time datetime="2025-09-29">2025年9月29日</time>
@@ -578,7 +578,7 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-2000m/";
                 </div>
 
                 <div class="cta-buttons">
-                    <a href="/free/nankan/kawasaki/" class="cta-button primary">
+                    <a href="/free-prediction/nankan/" class="cta-button primary">
                         <span class="button-text">無料予想を試す</span>
                         <span class="button-subtitle">全レース予想無料公開中</span>
                     </a>
@@ -589,10 +589,12 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-2000m/";
                 </div>
 
                 <div class="trust-indicators">
+                    {RECOVERY_ALL && (
                     <div class="trust-item">
-                        <span class="trust-value">95%</span>
-                        <span class="trust-label">ユーザー満足度</span>
+                        <span class="trust-value">{RECOVERY_ALL.percent}%</span>
+                        <span class="trust-label">平均回収率</span>
                     </div>
+                    )}
                     <div class="trust-item">
                         <span class="trust-value">1000+</span>
                         <span class="trust-label">的中実績</span>
@@ -975,6 +977,7 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-2000m/";
             console.log('✅ 川崎2000m グラフ初期化完了');
         });
     </script>
+<RecoveryFooter light />
 </BaseLayout>
 
 <style>

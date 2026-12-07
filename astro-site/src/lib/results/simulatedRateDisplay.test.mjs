@@ -1,3 +1,11 @@
+/**
+ * simulatedRateDisplay.test.mjs — 事後シミュレーションの回収率（v2）の表示規則
+ *
+ * MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md）。回収率は 7/31 版の算定で出すが、v2 の算定値・注記
+ * （SimulatedCardNote）・算定方法のページ（/archive/simulation-method/ は 7/31 版に無く /archive/ へ 301）は
+ * 「どの画面も v2 の算定値を出さない・注記も置かない・算定方法のページへリンクしない」を確かめる形にした。
+ * 算定の計算（v2）と注記の文言の単一源の検査は変えていない。
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -26,12 +34,11 @@ test('値は v2 の計算そのもので、上書きしない', () => {
   assert.equal(simulatedMonthRate([day]), '294.1');
 });
 
-test('数値を出す画面は名称と説明を同じファイルに持つ', () => {
+test('7/31 版: どの画面も算定値（simulatedRate / simulatedMonthRate）を出さず、注記（SimulatedCardNote）も置かない', () => {
   const users = SURFACES.filter((p) => /simulatedRate\b|simulatedMonthRate/.test(read(p)));
-  assert.equal(users.length, 5, `接続先 ${users.join(', ')}`);
-  for (const p of users) {
-    assert.match(read(p), /<SimulatedCardNote\b/, `${p}: 説明なしの表示`);
-  }
+  assert.deepEqual(users, [], `接続先 ${users.join(', ')}`);
+  const notes = SURFACES.filter((p) => p !== join('src', 'components', 'SimulatedCardNote.astro') && /<SimulatedCardNote\b/.test(read(p)));
+  assert.deepEqual(notes, [], `注記の配置 ${notes.join(', ')}`);
 });
 
 test('公開面の文言に事後シミュレーションの名称と短い説明が残らない', () => {
@@ -59,23 +66,19 @@ const MONTH_CARD_PAGES = [
 /** 値（{…simulatedRate}% / {simulatedMonth}% / {monthSimulatedRate}%）の直後のラベル */
 const SIM_LABEL = /\{[\w.]*[sS]imulated(Rate|Month)\w*\}%<\/div>\s*<div class="(month-)?stat-label">([^<]*)<\/div>/;
 
-test('月別カードは的中率の隣に「回収率」を出し、算定条件はページ下部に 1 回だけ（2026-12-02 MK）', () => {
+test('月別カードは 7/31 版の場所で的中率と回収率を出す（見出しは「回収率」・掲載欄の下に説明を置かない・最下部に算定条件）', () => {
+  // MK 2026-12-07 完全回帰（docs/ak-restore-202607.md §5）: 回収率は 7/31 版の表示箇所で、方式 C（recoveryMode.js）の値を出す。
+  // 事後シミュレーション v2（simulatedMonthRate）と、その注記（SimulatedCardNote）は 7/31 版に無いので使わない。
   for (const p of MONTH_CARD_PAGES) {
     const s = read(p);
-    const m = SIM_LABEL.exec(s);
-    assert.ok(m, `${p}: 回収率カードのラベル`);
-    assert.equal(m[3], '回収率', `${p}: カードの見出しは「回収率」だけ`);
-    assert.equal(s.split('<SimulatedCardNote').length - 1, 1, `${p}: 注記は 1 回だけ`);
-    assert.doesNotMatch(s, /month-card-wrap/, `${p}: カード直下の注記の枠`);
-    const body = s.slice(0, s.indexOf('</BaseLayout>'));
-    const note = body.indexOf('<SimulatedCardNote');
-    for (const later of ['class="month-card"', 'class="back-link"', 'class="page-footer"', 'class="results-notice"', 'class="rule-note"', 'class="stat-card"']) {
-      assert.ok(body.lastIndexOf(later) < note, `${p}: ${later} より前に注記がある`);
-    }
-    assert.match(body.slice(note - 90, note), /(\.some\(|simulatedMonth != null|monthSimulatedRate != null)/, `${p}: 試算値が無いページにも注記が出る`);
-    const hit = s.lastIndexOf('的中率</div>', m.index);
-    assert.ok(hit >= 0 && m.index - hit < 400, `${p}: 的中率の隣ではない`);
-    assert.match(s, /simulatedMonthRate\(/, `${p}: 当該月の値を使っていない`);
+    assert.equal(SIM_LABEL.exec(s), null, `${p}: v2 の回収率カード`);
+    assert.ok(s.includes('的中率</div>'), `${p}: 的中率のカード`);
+    const shown = s.replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.match(shown, /回収率/, `${p}: 7/31 版の回収率が無い`);
+    assert.doesNotMatch(shown, /回収率（シミュレーション）|回収率※/, `${p}: 数値の横の文言（MK 2026-12-07 最終指示で外す）`);
+    assert.doesNotMatch(shown, /RecoveryCondition|参考試算/, `${p}: 掲載欄の下の説明（MK 2026-12-07 に外した）`);
+    assert.ok(shown.includes('<RecoveryFooter'), `${p}: ページ最下部の算定条件が無い`);
+    assert.doesNotMatch(s, /<SimulatedCardNote\b|simulatedMonthRate\(/, `${p}: v2 の算定値・注記`);
   }
 });
 
@@ -91,17 +94,17 @@ test('統計カードに「（Sim）」「（試算）」を出さない・値�
   assert.doesNotMatch(SIMULATED_CARD_NOTE, /Sim＝|（Sim）/, '注記に Sim の略号');
 });
 
-test('カードの注記と算定方法のページ', () => {
+test('カードの注記の文言（単一源）と、算定方法のページは 7/31 版に無いので /archive/ へ 301・どこからもリンクしない', () => {
   assert.equal(SIMULATED_CARD_NOTE, '※ 回収率は、過去の払戻をもとに、結果確定後に想定点数を設定して算定したシミュレーション値です。実際の購入成績とは異なります。');
-  assert.doesNotMatch(read('src/pages/archive/simulation-method.astro'), /（Sim）|Sim は/, '算定方法のページに Sim の名称');
   assert.equal(SIMULATED_METHOD_PATH, '/archive/simulation-method/');
-  assert.match(read('src/components/SimulatedCardNote.astro'), /算定方法を見る/);
-  const page = read('src/pages/archive/simulation-method.astro');
-  assert.match(page, /SIMULATED_PARAMS/);
-  assert.match(page, /実際に購入した場合の回収率ではなく/);
-  assert.match(page, /全組より少なく/);
   assert.deepEqual([...SIMULATED_PARAMS.tiers], [10, 18, 26, 34]);
   assert.equal(SIMULATED_PARAMS.floorPercent, 125);
+  const page = read('src/pages/archive/simulation-method.astro');
+  assert.match(page, /export const prerender = false;/);
+  assert.match(page, /return Astro\.redirect\('\/archive\/' \+ Astro\.url\.search, 301\);/);
+  assert.doesNotMatch(page, /（Sim）|Sim は/, '算定方法のページに Sim の名称');
+  const linking = SURFACES.filter((p) => p !== join('src', 'components', 'SimulatedCardNote.astro') && read(p).includes(SIMULATED_METHOD_PATH));
+  assert.deepEqual(linking, [], `算定方法のページへのリンク ${linking.join(', ')}`);
 });
 
 test('入口ページと索引・年別に独立した算定値を出さない（2026-11-06 MK 指示）', () => {

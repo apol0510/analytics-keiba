@@ -19,14 +19,31 @@ const PAGES = {
   'src/pages/archive/nankan/[year]/[month]/index.astro': 'nankan',
 };
 
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版で下部固定 CTA を持つのは南関の月別ページ（インライン実装）だけ。
+//   他のアーカイブは本文の有料版リンク（/pricing/）で有料版へ導く。共通部品 ArchiveStickyCta は 7/31 版のページでは使わない。
+const STICKY_PAGE = 'src/pages/archive/nankan/[year]/[month]/index.astro';
+
 for (const [page, market] of Object.entries(PAGES)) {
-  test(`${page} は下部固定の有料版 CTA（${market}）を置く`, () => {
-    const s = read(page);
-    assert.match(s, /import ArchiveStickyCta from '(\.\.\/)+components\/ArchiveStickyCta\.astro';/);
-    assert.ok(s.includes(`<ArchiveStickyCta market="${market}" />`));
-    // 旧インライン実装（南関月別）と二重にならない
-    assert.doesNotMatch(s, /class="sticky-cta"/);
-  });
+  if (page === STICKY_PAGE) {
+    test(`${page} は下部固定の有料版 CTA（${market}・7/31 版のインライン）を置く`, () => {
+      const s = read(page);
+      const i = s.indexOf('<div class="sticky-cta">');
+      assert.ok(i > 0, '下部固定 CTA が無い');
+      const block = s.slice(i, s.indexOf('</BaseLayout>', i));
+      assert.ok(block.includes('href="/pricing/"'), '有料プランへの導線が無い');
+      assert.ok(block.includes('href="/free-prediction/nankan/"'), '南関の無料予想への導線が無い');
+      assert.match(s, /\.sticky-cta \{\s*position: fixed;\s*bottom: 0;/);
+      // 共通部品と二重にならない
+      assert.doesNotMatch(s, /<ArchiveStickyCta/);
+    });
+  } else {
+    test(`${page} は本文から有料版（/pricing/）へ導く（${market}・7/31 版は下部固定 CTA なし）`, () => {
+      const s = read(page);
+      assert.ok(s.includes('href="/pricing/"'), '有料版への導線が無い');
+      assert.doesNotMatch(s, /<ArchiveStickyCta/);
+      assert.doesNotMatch(s, /class="sticky-cta"/);
+    });
+  }
 }
 
 test('CTA は有料プランと市場別の無料予想へ導く', () => {

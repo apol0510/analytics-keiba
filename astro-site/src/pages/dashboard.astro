@@ -1451,6 +1451,11 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                 // 有効な純Premium 会員で三連複未所有：三連複追加ボタン表示（完成条件1）
                 planChangeSection.style.display = 'block';
                 planChangeBtn.innerHTML = '<span class="btn-icon">➕</span><span class="btn-text">三連複を追加</span>';
+                // 三連複のページの「三連複を追加」（/dashboard/#add-sanrenpuku）から来たら、購入の画面を開く（2026-12-07 例外 9・1 回だけ）
+                if (location.hash === '#add-sanrenpuku' && !window.__akAddSanrenpukuOpened) {
+                    window.__akAddSanrenpukuOpened = true;
+                    setTimeout(() => { planChangeSection.scrollIntoView({ block: 'center' }); planChangeBtn.click(); }, 0);
+                }
             } else if (isLightPlan(d.plan)) {
                 // Light会員（旧 Standard / ライト 含む）：プランアップグレードボタン表示
                 planChangeSection.style.display = 'block';
@@ -2163,6 +2168,16 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                 logoutButtons.forEach((b, i) => { b.disabled = false; b.textContent = prevLabels[i]; });
             }
         };
+
+        // ?logout=1（7/31 版のナビの「ログアウト」から・BaseLayout）: このページの同じ実装でログアウトする
+        try {
+            const logoutUrlParams = new URL(location.href);
+            if (logoutUrlParams.searchParams.get('logout') === '1') {
+                logoutUrlParams.searchParams.delete('logout');
+                history.replaceState(null, '', logoutUrlParams.pathname + logoutUrlParams.search + logoutUrlParams.hash);
+                window.logout();
+            }
+        } catch (e) { /* 読めなければ何もしない（ボタンからログアウトできる） */ }
 
         // ページ読み込み時の初期化（簡略化）
         document.addEventListener('DOMContentLoaded', async () => {
@@ -5791,7 +5806,6 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
         <div class="bank-warning">
           <div class="bank-warning-title">⚠️ ご注意事項</div>
           <div class="bank-warning-text">
-            ・振込手数料はお客様負担となります<br>
             ・土日祝日の場合、確認が翌営業日となる場合がございます<br>
             ・<strong>お名前と同じ名義で振込をお願いします</strong><br>
             ・名義が異なる場合は、備考欄にその旨をご記入ください<br>

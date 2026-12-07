@@ -1,17 +1,15 @@
 ---
-import { publicRate } from '../../../../lib/results/recoveryVisibility.js';
-import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
+import RecoveryFooter from '../../../../components/RecoveryFooter.astro';
+import { umatanRecovery } from '../../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
-import ArchiveStickyCta from '../../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry } from '../../../../lib/archiveMonthlyView.js';
-import { summarizeAiDays, AI_POINTS_NOTE, AI_RECOVERY_DISCLOSURE } from '../../../../lib/results/aiBetPoints.js';
-import { simulatedMonthRate } from '../../../../lib/results/simulatedRateDisplay.js';
-import SimulatedCardNote from '../../../../components/SimulatedCardNote.astro';
-import LegacyBasisNote from '../../../../components/LegacyBasisNote.astro';
 
 export const prerender = false;
+import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
+// 公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）
+setPublicCdnCache(Astro);
 
 const { year } = Astro.params as { year: string };
 
@@ -61,8 +59,8 @@ let totalDays = 0;
 let totalPayoutYear = 0;
 let totalHitRaces = 0;
 let totalRaces = 0;
-// 年間回収率用：現在基準の日だけを集める（回収率は AI レース別算定・単一源 lib/results/aiBetPoints.js）
-const currentBasisDaysYear: any[] = [];
+// 年間回収率用：現在基準の日だけを集める（年間配当と同じ基準に揃える）
+const currentBasisDays: any[] = [];
 
 const monthSummaries = months.map(month => {
   const snapshotPath = join(dataDir, `archiveResults_${year}-${month}.json`);
@@ -85,14 +83,13 @@ const monthSummaries = months.map(month => {
     totalRaces += current.totalRaces;
     for (const dayKey of Object.keys(monthData)) {
       if (isCurrentBasisEntry(year, month, dayKey, monthData[dayKey])) {
-        currentBasisDaysYear.push(monthData[dayKey]);
+        currentBasisDays.push(monthData[dayKey]);
       }
     }
   }
 
   return {
     month,
-    simulatedRate: simulatedMonthRate(Object.keys(monthData).filter((k) => isCurrentBasisEntry(year, month, k, monthData[k])).map((k) => monthData[k])),
     isLegacyReference: !hasCurrent,                 // 旧基準のみの月（参考）
     hasLegacyDays: hasCurrent && legacy.days > 0,   // 現在基準の月だが参考日を含む
     payout: shown.payout,
@@ -104,17 +101,13 @@ const monthSummaries = months.map(month => {
 });
 
 const yearHitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 100) : 0;
-const yearRecoveryRate = summarizeAiDays(currentBasisDaysYear).recoveryRate;
+// 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
+const yearRecoveryRate = umatanRecovery(currentBasisDays)?.percent ?? null;
 const hasData = months.length > 0;
+const hasCurrentBasisData = totalRaces > 0;
 
 const pageTitle = `${year}年 的中実績アーカイブ | KEIBA Analytics｜競馬アナリティクス`;
 const pageDescription = `${year}年の全月別的中実績。パーフェクト的中の記録と月間統計を確認できます。`;
-
-// 【2026-08-31・2026-12-02 改定】公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）。
-// ⚠️ ブラウザ向け Cache-Control は変えないので、利用者から見た鮮度は従来どおり。
-// ⚠️ このページは Cookie も会員判定も使っていないことが前提
-//    （check-cdn-cache-safety.mjs が CI で検査する）。
-setPublicCdnCache(Astro);
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -133,7 +126,8 @@ setPublicCdnCache(Astro);
       </div>
     ) : (
       <>
-        <!-- 年間統計 -->
+        <!-- 年間統計（現在の公開買い目基準の日が無い年は 0 が並ぶので出さない・復元仕様 例外 9） -->
+        {hasCurrentBasisData && (<>
         <div class="year-stats">
           <div class="stat-card">
             <div class="stat-value">{totalDays}日</div>
@@ -143,11 +137,10 @@ setPublicCdnCache(Astro);
             <div class="stat-value">{yearHitRate}%</div>
             <div class="stat-label">年間的中率</div>
           </div>
-          {publicRate(yearRecoveryRate) != null && (
+          {yearRecoveryRate != null && (
             <div class="stat-card">
               <div class="stat-value">{yearRecoveryRate}%</div>
               <div class="stat-label">年間回収率</div>
-              <div class="stat-sub">{AI_POINTS_NOTE}</div>
             </div>
           )}
           <div class="stat-card">
@@ -159,7 +152,8 @@ setPublicCdnCache(Astro);
             <div class="stat-label">年間的中レース数</div>
           </div>
         </div>
-        {publicRate(yearRecoveryRate) != null && <p class="recovery-note">※ {AI_RECOVERY_DISCLOSURE}</p>}
+
+        </>)}
 
         <!-- 月別一覧 -->
         <div class="months-grid">
@@ -167,9 +161,6 @@ setPublicCdnCache(Astro);
             <a href={`/archive/nankan/${year}/${summary.month}/`} class="month-card">
               <div class="month-header">
                 <h2 class="month-title">{parseInt(summary.month, 10)}月</h2>
-                {summary.isLegacyReference && (
-                  <div class="legacy-badge">旧基準（参考）</div>
-                )}
                 {!summary.isLegacyReference && summary.hitRate === 100 && summary.totalRaces > 0 && (
                   <div class="perfect-count">🏆 {summary.hitRaces}/{summary.totalRaces}的中</div>
                 )}
@@ -180,12 +171,6 @@ setPublicCdnCache(Astro);
                   <div class="month-stat-value">{summary.hitRate}%</div>
                   <div class="month-stat-label">的中率</div>
                 </div>
-                {summary.simulatedRate != null && (
-                  <div class="month-stat">
-                    <div class="month-stat-value">{summary.simulatedRate}%</div>
-                    <div class="month-stat-label">回収率</div>
-                  </div>
-                )}
                 <div class="month-stat">
                   <div class="month-stat-value">{summary.daysCount}日</div>
                   <div class="month-stat-label">開催日数</div>
@@ -213,11 +198,8 @@ setPublicCdnCache(Astro);
       <a href="/archive/nankan/">← アーカイブトップ</a>
       <a href="/pricing/">プレミアム予想</a>
     </div>
-
-    {monthSummaries.some((m) => m.isLegacyReference || m.hasLegacyDays) && <LegacyBasisNote />}
-    {monthSummaries.some((m) => m.simulatedRate != null) && <SimulatedCardNote />}
   </div>
-  <ArchiveStickyCta market="nankan" />
+{yearRecoveryRate != null && <RecoveryFooter />}
 </BaseLayout>
 
 <style>
@@ -279,8 +261,6 @@ setPublicCdnCache(Astro);
       white-space: nowrap;
     }
 
-    .stat-sub { margin-top: 4px; font-size: 0.68rem; color: rgba(203, 213, 225, 0.55); }
-    .recovery-note { margin: 12px 0 0; text-align: center; font-size: 0.78rem; line-height: 1.6; color: rgba(203, 213, 225, 0.7); }
     .stat-label {
       font-size: 0.95rem;
       color: #94a3b8;
@@ -407,8 +387,15 @@ setPublicCdnCache(Astro);
       font-size: 0.85rem;
       border: 1px solid rgba(100, 116, 139, 0.4);
     }
+    .card-legacy-note {
+      color: #94a3b8;
+      font-size: 0.8rem;
+      margin: 0 0 1rem;
+    }
 
     @media (max-width: 768px) {
+      /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
+      .view-details-button { box-sizing: border-box; }
       .title {
         font-size: 1.8rem;
       }
@@ -424,15 +411,4 @@ setPublicCdnCache(Astro);
       }
 
     }
-  @media (max-width: 768px) {
-    .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  }
-  .months-grid { grid-template-columns: minmax(0, 1fr); }
-  .month-card, .view-details-button, .year-heading { box-sizing: border-box; max-width: 100%; }
-  .month-stat { min-width: 0; }
-  @media (max-width: 768px) {
-    .month-card { padding: 1.25rem; }
-    .month-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-    .year-heading { flex-wrap: wrap; gap: 0.25rem 1rem; }
-  }
 </style>

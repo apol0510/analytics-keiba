@@ -22,6 +22,10 @@
  * 包み込みは必ず効く。よって「`is:inline` の script で定義されていること」を
  * 崩さないことが条件になる（Astro の既定の `<script>` は ES module にされ、
  * global にならない ＝ onclick ごと壊れる）。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ はカード決済（begin_checkout・途中の段）と「月額カードを先頭・振込を閉じた枠」の
+ *   並びを持たない。料金ページの 3 件を「申込は global の openBankModal と振込フォームの完了画面で計測される・カードの計測を呼ばない・
+ *   7/31 版の並び（年払い → Light → 無料）」を確かめる形に書き換えた。計測本体・測定 ID の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -148,49 +152,28 @@ test('計測本体は GA4 の測定 ID を持たない（読み込みは BaseLay
     'ローカルだけ止める（本番・Deploy Preview は送る）');
 });
 
-// ---- カード決済（PayPal 定期課金）の begin_checkout（2026-10-21）: 決済画面の URL を受け取った後だけ・遷移の前
-test('pricing: begin_checkout fires after the checkout URL is returned, before leaving', () => {
+// ---- 7/31 版の料金ページ: カード決済は無い。申込開始は global の openBankModal、成功は振込フォームの完了画面で拾う
+test('pricing (7/31): no card checkout; application start is the global openBankModal and success is the bank form result screen', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  const i = src.indexOf("if (res.ok && data.url) {");
-  assert.ok(i > 0, 'checkout success branch');
-  const branch = src.slice(i, src.indexOf('return;', i));
-  // 決済会社はサーバーが返した provider（閉じた語彙 paypal / paddle・それ以外は stripe）。Paddle は 2026-11-02〜
-  assert.match(branch, /var provider = data\.provider === 'paypal' \|\| data\.provider === 'paddle' \? data\.provider : 'stripe';/);
-  // 金額はサーバーが返した初回の請求額（特別価格・2026-11-11）。画面で計算しない
-  assert.match(branch, /AkFunnel\.checkoutStart\(planId, provider, data\.price && data\.price\.firstYen\)/);
-  assert.ok(branch.indexOf('checkoutStart') < branch.indexOf('location.href = data.url'));
+  assert.equal(/checkoutStart\(|monthly-create-checkout|if \(res\.ok && data\.url\)/.test(src), false, 'card checkout remains');
+  const inline = src.slice(src.indexOf('<script is:inline>'));
+  assert.ok(src.indexOf('<script is:inline>') > 0, 'openBankModal must be defined in an is:inline script (global for onclick)');
+  assert.match(inline, /function openBankModal\(planName, amount, planType = 'monthly'\)/);
+  assert.match(inline, /window\.SubmissionResult && window\.SubmissionResult\.showSuccessScreen\(\{/);
 });
 
-// ---- 料金ページのカード決済の途中の段（2026-10-22・docs/measurements/PRICING_CONV_2026_10.md）
-test('pricing: each card checkout step is wired (click / email_form / blocked|error / network error / section link)', () => {
+test('pricing (7/31): no card checkout steps are measured and no e-mail address is passed to analytics', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  assert.match(src, /window\.AkFunnel\.cardCheckoutStep\(planId, name\)/);
-  const clickStep = src.indexOf("btn.addEventListener('click', function () { step(");
-  const clickStart = src.indexOf("btn.addEventListener('click', function () { startMonthly(");
-  assert.ok(clickStep > 0 && clickStep < clickStart, 'button press is measured, registered before the server call');
-  assert.match(src, /err === 'email_required'\) step\(planId, 'email_form'\);\s*if \(err === 'email_required'\) return askEmail/);
-  assert.match(src, /\? 'blocked' : 'error'\);/);
-  assert.match(src, /catch \(_\) \{\s*step\(planId, 'error'\);/);
-  // 計測へメールアドレスを渡さない
-  assert.equal(/cardCheckoutStep\([^)]*email/.test(src), false);
-  assert.equal(/step\([^)]*email\b/.test(src.replace(/'email_form'/g, '')), false);
+  assert.equal(/cardCheckoutStep|AkFunnel/.test(src), false, 'card checkout step tracking remains');
+  assert.equal(/gtag\([^)]*email/.test(src), false);
 });
 
-test('pricing: monthly card plans come first; bank-transfer plans are below and closed by default (2026-11-02 MK)', () => {
+test('pricing (7/31): plan order is Premium annual (recommended) → Light → Free; no monthly card section or closed bank-plans box', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  const monthly = src.indexOf('<section class="monthly-section" id="credit-payment"');
-  const bank = src.indexOf('<details class="bank-plans" id="bank-plans" open={!showMonthly}>');
-  assert.ok(monthly > 0 && bank > 0);
-  assert.ok(monthly < bank, '月額（クレジット）が銀行振込のプランより上');
-  assert.ok(bank < src.indexOf('data-bank-plan="annual"') && bank < src.indexOf('data-bank-plan="lifetime"'), '年払い・買い切りは閉じた枠の中');
-  assert.ok(src.indexOf('</details>') > src.indexOf('data-bank-plan="lifetime"'));
-  assert.match(src, /<summary class="bank-plans-summary">🏦 銀行振込のプラン（年払い・買い切り）<\/summary>/);
-  // Light 会員（乗り換え特典は年払い）と #bank-plans で来た方には開く
-  assert.match(src, /getAttribute\('data-plan-tier'\) === '1' \|\| location\.hash === '#bank-plans'\) d\.open = true/);
-  // 閉じた枠と無料プランの間の余白: 後ろの .plans-container { margin: … } に負けない 2 クラス指定（#855 は 1 クラスで上書きされ効いていなかった）
-  assert.match(src, /\.plans-container\.plans-container--free \{ margin-top: 3rem; \}/);
-  // 先頭に置いたので枠へのリンクは撤去
-  assert.equal(/data-card-link/.test(src), false);
-  // 現在 Premium をご契約中の方には月額の枠を出さない
-  assert.match(src, /data-premium-active="1"\]\) \.monthly-section/);
+  assert.equal(/<section class="monthly-section"|<details class="bank-plans"|data-bank-plan=|data-card-link/.test(src), false);
+  const annual = src.indexOf("openBankModal('Premium Annual', 49800, 'annual')");
+  const light = src.indexOf("openBankModal('Light', 4980, 'monthly')");
+  const free = src.indexOf('<a href="/free-signup/" class="plan-button plan-button-free">');
+  assert.ok(annual > 0 && light > annual && free > light, 'plan order differs from 7/31');
+  assert.ok(src.indexOf('<div class="plan-card plan-card-recommended" data-plan-tier="2">') < annual, 'annual is the recommended card');
 });

@@ -1,4 +1,6 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
+import { RECOVERY_ALL } from '../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 const title = "南関4場コース攻略【完全ガイド】全距離データ分析と実戦戦略";
@@ -38,7 +40,6 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
                 <time datetime="2025-08-21">2025年8月21日</time>
             </div>
             <p class="lead">実データに基づいた各場・各距離の完全攻略法</p>
-            <p class="compare-link" style="margin-top: 1rem;"><a href="/course/compare/" style="color: var(--primary-color); font-weight: 700;">📊 4場の直線・1番人気の成績・勝率の高い馬番を一覧で比べる →</a></p>
         </header>
 
         <main class="content">
@@ -50,14 +51,6 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
                 <div class="stats-overview">
                     <h3>📊 実データ統計サマリー</h3>
                     <div class="stats-grid">
-                        <div class="stat-item">
-                            <span class="stat-label">分析対象レース数</span>
-                            <span class="stat-value">10,000+</span>
-                        </div>
-                        <div class="stat-item">
-                            <span class="stat-label">対象期間</span>
-                            <span class="stat-value">5年間</span>
-                        </div>
                         <div class="stat-item">
                             <span class="stat-label">競馬場数</span>
                             <span class="stat-value">4場</span>
@@ -80,7 +73,7 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
                             <span class="track-shape">右回り</span>
                         </div>
                         <div class="track-details">
-                            <p class="track-feature">南関東4場で最も長い直線（ゴールまで386m）が特徴の右回りコース</p>
+                            <p class="track-feature">長い直線（486m）が特徴の右回りコース</p>
                             <ul class="distance-list">
                                 <li>1000m, 1200m, 1400m（短距離）</li>
                                 <li>1500m, 1600m, 1650m（中距離）</li>
@@ -205,7 +198,7 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
                     </div>
 
                     <div class="cta-buttons">
-                        <a href="/free/nankan/" class="cta-button primary">
+                        <a href="/free-prediction/nankan/" class="cta-button primary">
                             <span class="button-text">無料予想を試す</span>
                             <span class="button-subtitle">全レース予想無料公開中</span>
                         </a>
@@ -216,10 +209,12 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
                     </div>
 
                     <div class="trust-indicators">
+                        {RECOVERY_ALL && (
                         <div class="trust-item">
-                            <span class="trust-value">95%</span>
-                            <span class="trust-label">ユーザー満足度</span>
+                            <span class="trust-value">{RECOVERY_ALL.percent}%</span>
+                            <span class="trust-label">平均回収率</span>
                         </div>
+                        )}
                         <div class="trust-item">
                             <span class="trust-value">4場</span>
                             <span class="trust-label">完全対応</span>
@@ -739,4 +734,5 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
             }
         }
     </style>
+<RecoveryFooter />
 </BaseLayout>

@@ -1,6 +1,9 @@
 /**
  * 更新リマインドのゲートは「実際に開いている月額の経路」で判定する（2026-10-20）。
  * 旧ゲートは Stripe（MONTHLY_SALES_OPEN=false）だけを見て、PayPal 月額が 2026-10-15 に開いた後も常に dry-run だった。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ は銀行振込だけで決済代行の注記を持たないため、
+ *   「案内文の決済代行」の 1 件は、名前の単一源の一致と /pricing/ に決済代行名を直書きしないことを確かめる形に書き換えた。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -77,8 +80,12 @@ test('両方の cron が同じ経路判定を使い、Stripe だけのゲート�
   }
 });
 
-test('案内文の決済代行は月額を受け付けている決済会社（/pricing/ の注記と同じ）', () => {
-  // 受付先（ACTIVE）の名前と料金ページの注記が一致する（Paddle へ切り替えると両方 Paddle になる・2026-11-02）
+test('案内文の決済代行は月額を受け付けている決済会社（名前は単一源）・7/31 版の /pricing/ は決済代行名を出さない', () => {
+  // 受付先（ACTIVE）の名前と料金ページ向けの単一源（subscriptionProviderCopy）が一致する
   assert.equal(MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER], subscriptionProviderCopy().label);
-  assert.match(expandProviderCopy(read('../../pages/pricing.astro')), new RegExp(`決済代行は ${MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER]}`));
+  // 7/31 版の /pricing/ は銀行振込だけ。決済代行の注記・決済会社名を直書きしない
+  const page = expandProviderCopy(read('../../pages/pricing.astro')).replace(/<!--[\s\S]*?-->/g, '');
+  assert.doesNotMatch(page, /決済代行は/);
+  assert.doesNotMatch(page, new RegExp(MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER]));
+  assert.match(page, /現在、銀行振込のみ対応しております。/);
 });

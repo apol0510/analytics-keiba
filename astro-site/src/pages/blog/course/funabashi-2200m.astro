@@ -1,7 +1,9 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-const title = "船橋競馬場2200m完全攻略ガイド 長距離戦";
+const title = "船橋競馬場2200m完全攻略ガイド長距離戦";
 const description = "船橋競馬場2200m長距離レースの馬番別・人気別成績を徹底分析。1番人気と2番人気同率31.3%の特異データ、12番枠25.0%最高勝率、7番枠50.0%複勝率。スタミナが全ての真のステイヤー戦。";
 ---
 
@@ -924,8 +926,6 @@ const description = "船橋競馬場2200m長距離レースの馬番別・人気
 
             <header class="article-header">
                 <h1>船橋競馬場2200m完全攻略ガイド 長距離戦</h1>
-<p class="ak-course-compare-link" style="margin: 12px 0; font-size: 15px;"><a href="/course/compare/" style="color: #2563eb; font-weight: bold;">📊 南関4場のコースを一覧で比べる（直線・1番人気の成績・勝率の高い馬番）</a></p>
-<p class="ak-venue-hub-link" style="margin: 12px 0; font-size: 15px;"><a href="/free/nankan/funabashi/" style="color: #2563eb; font-weight: bold;">🏇 今日の船橋競馬の無料予想と最近の的中を見る →</a></p>
             </header>
 
             <div class="article-content">
@@ -1340,22 +1340,24 @@ const description = "船橋競馬場2200m長距離レースの馬番別・人気
                 <h2>🚀 AI予想で的中率を最大化！</h2>
                 <p>
                     KEIBA AnalyticsのAI機械学習モデルが<br>
-                    <span class="ai-stats-highlight">的中率70%（全レース実測）</span>
+                    <span class="ai-stats-highlight">的中率{UMATAN_ALL.percent}%{RECOVERY_ALL_PHRASE}を実現</span>
                 </p>
 
                 <div class="ai-stats-grid">
                     <div class="ai-stat-card">
-                        <div class="ai-stat-value">70%</div>
+                        <div class="ai-stat-value">{UMATAN_ALL.percent1}%</div>
                         <div class="ai-stat-label">AIモデル精度</div>
                     </div>
+                    {RECOVERY_ALL && (
                     <div class="ai-stat-card">
-                        <div class="ai-stat-value">10,000+</div>
-                        <div class="ai-stat-label">学習データ数</div>
+                        <div class="ai-stat-value">{RECOVERY_ALL.percent1}%</div>
+                        <div class="ai-stat-label">回収率</div>
                     </div>
+                    )}
                 </div>
 
                 <div class="cta-buttons">
-                    <a href="/free/nankan/funabashi/" class="cta-button cta-button-primary">
+                    <a href="/free-prediction/nankan/" class="cta-button cta-button-primary">
                         まずは無料予想を試す
                     </a>
                     <a href="/pricing/" class="cta-button cta-button-secondary">
@@ -1688,4 +1690,5 @@ const description = "船橋競馬場2200m長距離レースの馬番別・人気
             initBackToTop();
         }
     </script>
+<RecoveryFooter light />
 </BaseLayout>

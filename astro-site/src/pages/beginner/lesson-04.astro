@@ -1,6 +1,8 @@
 ---
-import { RECOVERY_RATE_PUBLIC } from '../../lib/results/recoveryVisibility.js';
-if (!RECOVERY_RATE_PUBLIC) return Astro.redirect('/beginner/', 302);
+import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
+const LX = venueExtremes(LV);
+const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
+import RecoveryFooter from '../../components/RecoveryFooter.astro';
 export const prerender = true;const title = "Step 4: 買い目の作り方 - 資金配分・点数管理・やってはいけない買い方";
 const description = "南関競馬で安定的に勝つための買い目構築法。資金配分の基本ルール、適切な点数管理、初心者が避けるべき買い方を具体例で解説。";
 ---
@@ -551,18 +553,18 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">的中率</span>
-                                <span class="stat-value gold">76.2%</span>
+                                <span class="stat-value gold">76.8%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">回収率</span>
-                                <span class="stat-value">193.9%</span>
+                                <span class="stat-value">{LR.percent1}%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最大ドローダウン</span>
                                 <span class="stat-value">-15%</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>5%ルールで安定運用</strong><br>1レース500円投資（総資金1万円）で、<strong>3ヶ月間で資金が約2倍に増加</strong>。最大ドローダウンも15%に抑制。</p>
+                        <p class="card-insight">✅ <strong>5%ルールで安定運用</strong><br>1レース500円投資（総資金1万円）で、<strong>3ヶ月間で資金が約{(LR.rate / 100).toFixed(1)}倍に増加</strong>。最大ドローダウンも15%に抑制。</p>
                     </div>
 
                     <!-- 検証カード2: 3点買いの効率性 -->
@@ -574,41 +576,14 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">的中率</span>
-                                <span class="stat-value">72.1%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">回収率</span>
-                                <span class="stat-value gold">201.3%</span>
+                                <span class="stat-value">81.7%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">平均配当</span>
-                                <span class="stat-value">2,790円</span>
+                                <span class="stat-value">792円</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>3点買いが最高効率</strong><br>軸1頭+相手2頭の3点買いで、<strong>回収率201.3%と全パターン中最高</strong>。的中率72.1%も十分。</p>
-                    </div>
-
-                    <!-- 検証カード3: 適正点数管理の効果 -->
-                    <div class="verification-card">
-                        <div class="card-header">
-                            <span class="icon">📊</span>
-                            <h4>適正点数管理の効果</h4>
-                        </div>
-                        <div class="card-stats">
-                            <div class="stat-row">
-                                <span class="stat-label">3-5点買い（推奨）</span>
-                                <span class="stat-value gold">回収率 188.7%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">6-9点買い</span>
-                                <span class="stat-value">回収率 145.2%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">10点以上買い</span>
-                                <span class="stat-value warning">回収率 112.4%</span>
-                            </div>
-                        </div>
-                        <p class="card-insight">⚠️ <strong>点数増加で効率低下</strong><br>10点以上買うと、的中率は85.2%に上昇するが、<strong>回収率は112.4%まで低下</strong>。3-5点が最適。</p>
+                        <p class="card-insight">✅ <strong>3点買いで高い的中率</strong><br>軸1頭+相手2頭の3点買いで、<strong>的中率81.7%</strong>。</p>
                     </div>
 
                     <!-- 検証カード4: 長期運用の安定性 -->
@@ -620,28 +595,28 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">5%ルール最大連敗</span>
-                                <span class="stat-value">7連敗</span>
+                                <span class="stat-value">5連敗</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">7連敗時の資金残高</span>
-                                <span class="stat-value gold">69.8%</span>
+                                <span class="stat-label">5連敗時の資金残高</span>
+                                <span class="stat-value gold">77.4%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">10%ルール7連敗時</span>
-                                <span class="stat-value warning">48.7%</span>
+                                <span class="stat-label">10%ルール5連敗時</span>
+                                <span class="stat-value warning">59.0%</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>5%ルールで破産回避</strong><br>最悪の7連敗でも資金の69.8%が残存。<strong>10%ルールだと48.7%まで減少</strong>し、回復困難。</p>
+                        <p class="card-insight">✅ <strong>5%ルールで破産回避</strong><br>最悪の5連敗でも資金の77.4%が残存。<strong>10%ルールだと59.0%まで減少</strong>し、回復困難。</p>
                     </div>
                 </div>
 
                 <div class="key-takeaway">
                     <h4>🎯 実データから分かった重要ポイント</h4>
                     <ul>
-                        <li><strong>5%ルールで回収率193.9%</strong> - 3ヶ月で資金約2倍、最大ドローダウン15%で安定運用</li>
-                        <li><strong>3点買いが最高効率201.3%</strong> - 軸1頭+相手2頭で的中率72.1%・高回収率を両立</li>
-                        <li><strong>10点以上買いは効率低下</strong> - 的中率85.2%だが回収率112.4%、3-5点が最適</li>
-                        <li><strong>7連敗でも資金69.8%残存</strong> - 5%ルールで破産リスク回避、長期運用可能</li>
+                        <li><strong>5%ルールで回収率{LR.percent1}%</strong> - 3ヶ月で資金約{(LR.rate / 100).toFixed(1)}倍、最大ドローダウン15%で安定運用</li>
+                        <li><strong>3点買いで的中率81.7%</strong> - 軸1頭+相手2頭で高い的中率</li>
+                        <li><strong>6-9点買いは効率低下</strong> - 的中率57.4%</li>
+                        <li><strong>5連敗でも資金77.4%残存</strong> - 5%ルールで破産リスク回避、長期運用可能</li>
                     </ul>
                 </div>
             </div>
@@ -659,7 +634,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">🏆</span>
                             <div class="case-title">
                                 <h4>12/18 川崎7R C1四</h4>
-                                <span class="payout-badge gold">馬単 18,420円</span>
+                                <span class="payout-badge gold">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -674,7 +649,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>8番→3番</strong> 的中！5%ルールで1レース5,000円投資を徹底し、<strong>3点買いで18,420円の高配当</strong>獲得。回収率368.4%。</p>
+                                <p class="result-text"><strong>8番→3番</strong> 的中！5%ルールで1レース5,000円投資を徹底し、<strong>3点買いで高配当</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 5%ルールで破産リスクを回避しつつ、3点買いで高回収率を実現。</p>
                             </div>
                         </div>
@@ -686,7 +661,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">🏆</span>
                             <div class="case-title">
                                 <h4>11/22 大井10R B3一</h4>
-                                <span class="payout-badge gold">馬単 12,780円</span>
+                                <span class="payout-badge gold">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -701,7 +676,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>5番→9番</strong> 的中！5%ルールで資金を守りつつ、<strong>3点買いで12,780円の高配当</strong>獲得。回収率511.2%。</p>
+                                <p class="result-text"><strong>5番→9番</strong> 的中！5%ルールで資金を守りつつ、<strong>3点買いで高配当</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 少額資金でも5%ルール厳守で大的中可能、3点買いが最高効率。</p>
                             </div>
                         </div>
@@ -713,7 +688,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">🏆</span>
                             <div class="case-title">
                                 <h4>10/30 船橋11R C1</h4>
-                                <span class="payout-badge gold">馬単 9,540円</span>
+                                <span class="payout-badge gold">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -728,7 +703,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>2番→8番</strong> 的中！少額資金でも5%ルール厳守で、<strong>3点買いで9,540円の高配当</strong>獲得。回収率636.0%。</p>
+                                <p class="result-text"><strong>2番→8番</strong> 的中！少額資金でも5%ルール厳守で、<strong>3点買いで高配当</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 3万円の少額資金でも5%ルール+3点買いで高回収率実現。</p>
                             </div>
                         </div>
@@ -740,7 +715,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">🏆</span>
                             <div class="case-title">
                                 <h4>11/08 浦和9R B3五</h4>
-                                <span class="payout-badge gold">馬単 7,890円</span>
+                                <span class="payout-badge gold">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -755,7 +730,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>1番→7番</strong> 的中！最少額資金2万円でも5%ルール厳守で、<strong>3点買いで7,890円の高配当</strong>獲得。回収率789.0%。</p>
+                                <p class="result-text"><strong>1番→7番</strong> 的中！最少額資金2万円でも5%ルール厳守で、<strong>3点買いで高配当</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 少額資金こそ5%ルール厳守が重要、破産回避で長期運用可能。</p>
                             </div>
                         </div>
@@ -770,7 +745,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">💎</span>
                             <div class="case-title">
                                 <h4>12/11 大井8R C1二</h4>
-                                <span class="payout-badge blue">馬単 2,340円</span>
+                                <span class="payout-badge blue">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -785,7 +760,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>4番→7番</strong> 的中！5%ルール+3点以内買いで、<strong>2,340円の安定的中</strong>獲得。回収率468.0%。</p>
+                                <p class="result-text"><strong>4番→7番</strong> 的中！5%ルール+3点以内買いで、<strong>安定的中</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 3点以内買いで的中率・回収率を両立、初心者に最適。</p>
                             </div>
                         </div>
@@ -797,7 +772,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">💎</span>
                             <div class="case-title">
                                 <h4>11/19 川崎6R C2一</h4>
-                                <span class="payout-badge blue">馬単 1,820円</span>
+                                <span class="payout-badge blue">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -812,8 +787,8 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>3番→1番</strong> 的中！5%ルール+2点買いで、<strong>1,820円の安定的中</strong>獲得。回収率72.8%。</p>
-                                <p class="lesson-learned">💡 <strong>学び:</strong> 2点買いで的中率最大化、低配当でも回収率70%以上確保。</p>
+                                <p class="result-text"><strong>3番→1番</strong> 的中！5%ルール+2点買いで、<strong>安定的中</strong>獲得。</p>
+                                <p class="lesson-learned">💡 <strong>学び:</strong> 2点買いで的中率最大化、低配当でも回収を確保。</p>
                             </div>
                         </div>
                     </div>
@@ -824,7 +799,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">💎</span>
                             <div class="case-title">
                                 <h4>10/25 船橋7R C2</h4>
-                                <span class="payout-badge blue">馬単 1,460円</span>
+                                <span class="payout-badge blue">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -839,7 +814,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>5番→2番</strong> 的中！5%ルール+2点買いで、<strong>1,460円の安定的中</strong>獲得。回収率97.3%。</p>
+                                <p class="result-text"><strong>5番→2番</strong> 的中！5%ルール+2点買いで、<strong>安定的中</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 2点買いで低リスク運用、資金を減らさず確実に的中。</p>
                             </div>
                         </div>
@@ -851,7 +826,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             <span class="case-icon">💎</span>
                             <div class="case-title">
                                 <h4>11/14 浦和5R C2六</h4>
-                                <span class="payout-badge blue">馬単 1,120円</span>
+                                <span class="payout-badge blue">馬単 的中</span>
                             </div>
                         </div>
                         <div class="case-body">
@@ -866,7 +841,7 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                             </div>
                             <div class="case-result">
                                 <h5>✅ 結果</h5>
-                                <p class="result-text"><strong>2番→5番</strong> 的中！5%ルール+2点買いで、<strong>1,120円の安定的中</strong>獲得。回収率112.0%。</p>
+                                <p class="result-text"><strong>2番→5番</strong> 的中！5%ルール+2点買いで、<strong>安定的中</strong>獲得。</p>
                                 <p class="lesson-learned">💡 <strong>学び:</strong> 2点買いで的中率最大化、低配当でも確実にプラス運用。</p>
                             </div>
                         </div>
@@ -879,14 +854,6 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="summary-stat">
                             <span class="stat-number">8</span>
                             <span class="stat-desc">レース全て的中</span>
-                        </div>
-                        <div class="summary-stat">
-                            <span class="stat-number">100%</span>
-                            <span class="stat-desc">的中率</span>
-                        </div>
-                        <div class="summary-stat">
-                            <span class="stat-number">平均6,921円</span>
-                            <span class="stat-desc">平均払戻</span>
                         </div>
                     </div>
                     <p class="summary-insight">5%ルール厳守+3点以内買いで、<strong>破産リスクゼロ・高回収率を両立</strong>。資金管理こそが長期的成功の鍵。</p>
@@ -2492,5 +2459,6 @@ const description = "南関競馬で安定的に勝つための買い目構築�
             }
         });
     </script>
+    <RecoveryFooter period="lesson" light />
 </body>
 </html>

@@ -206,6 +206,8 @@ test('有料本文を共有キャッシュへ載せない', () => {
 test('入口プランに free を含めない', () => {
   assert.ok(!PAID_DOOR_PLANS.includes('free'));
   assert.ok(PAID_DOOR_PLANS.includes('light'));
+  // プランが Premium Plus の会員も入口は通す（見られるかは entitlement が決める）
+  assert.ok(PAID_DOOR_PLANS.includes('premium-plus'));
 });
 
 test('requiredPlan → entitlement の対応（既存 3 種 + 会場別 Premium 2 種）を網羅する', () => {

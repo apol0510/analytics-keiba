@@ -1,5 +1,10 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
 export const prerender = true;
+import ppResultsRaw from '../data/premiumPlusResults.json';
+import { computeStats, formatYen } from '../lib/premiumPlusResults.js';
+// 7/31 版の固定値（78%・¥281,340・265%）を Premium Plus の台帳から 7/31 版の computeStats で出す（復元仕様 例外 2）
+const ppStats = computeStats(ppResultsRaw);
 // KEIBA Analytics Pro デモページ
 // お客さん向け：ブラウザ上で操作性を確認できる
 ---
@@ -660,12 +665,16 @@ AI予測66%"></textarea>
                 <p class="subtitle">AI・機械学習による高精度予想</p>
                 <div class="stats">
                     <div class="stat-item">
-                        <div class="label">的中率</div>
-                        <div class="value">70%</div>
+                        <div class="label">的中率（直近 {ppStats.rate.races} 鞍）</div>
+                        <div class="value">{ppStats.rate.hitRate}%</div>
                     </div>
                     <div class="stat-item">
-                        <div class="label">平均配当</div>
-                        <div class="value">¥281,340</div>
+                        <div class="label">的中時の平均払戻</div>
+                        <div class="value">{formatYen(ppStats.payout.avg)}</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="label">期待リターン</div>
+                        <div class="value">{ppStats.rate.roi}%</div>
                     </div>
                 </div>
             </div>
@@ -969,5 +978,6 @@ AI予測66%`;
             }, 100);
         }
     </script>
+<RecoveryFooter period="none" premiumPlus />
 </body>
 </html>

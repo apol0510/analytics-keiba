@@ -1,3 +1,5 @@
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ はカード申込（monthly-create-checkout）を呼ばないため、
+//   料金ページの 1 件を「price を読む画面ではなく、カード申込の入口と begin_checkout を持たない」形に書き換えた。入口の Function の検査は不変。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -33,8 +35,9 @@ test('入口（monthly-create-checkout）は checkoutResponseBody で返す（pr
   assert.doesNotMatch(src, /\{ url: r\.url, subscription: r\.subscriptionId, provider: r\.provider \}/);
 });
 
-test('料金ページは price.campaign === false で通常価格の案内を出し、price.firstYen を begin_checkout に渡す', () => {
+test('料金ページ（7/31 版）はカード申込の入口を呼ばず、画面で特別価格や begin_checkout の金額を作らない', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  assert.match(src, /data\.price && data\.price\.campaign === false/);
-  assert.match(src, /checkoutStart\(planId, provider, data\.price && data\.price\.firstYen\)/);
+  assert.doesNotMatch(src, /monthly-create-checkout/);
+  assert.doesNotMatch(src, /checkoutStart\(/);
+  assert.doesNotMatch(src, /data\.price/);
 });

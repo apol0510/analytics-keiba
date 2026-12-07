@@ -23,3 +23,13 @@ export function simulatedMonthRate(entries) {
   const rate = SIMULATED_RATE_PUBLIC ? summarizeSimulationV2(entries).weightedRate : null;
   return rate == null ? null : rate.toFixed(1);
 }
+
+/**
+ * v2 の複数日の算定をそのまま返す（回収率の表示方式 C の入口・recoveryMode.js だけが使う）。
+ * 非公開またはデータなしは null。
+ */
+export function simulatedSummary(entries) {
+  if (!SIMULATED_RATE_PUBLIC) return null;
+  const s = summarizeSimulationV2(entries);
+  return s.weightedRate == null ? null : s;
+}

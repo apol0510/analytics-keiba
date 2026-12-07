@@ -6,6 +6,9 @@
  *
  * 分析情報は削除せず「詳細」の中へ。上部にメインレース専用枠を作らない。
  * 2026-09-27 追記（MK 目視）: 副題なし / 会場見出しは範囲表示 / 「詳細」/ 左端の強い色帯なし。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /free-prediction/ は無料登録で全頭を解放する（/free-signup/ を持つ）。
+ *   「/free-prediction/ は変更しない」の 1 件を、7/31 版の構造（見どころボードを使わない・登録は全頭解放の枠だけ）に書き換えた。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -152,11 +155,13 @@ test('一覧の印は公開 DTO 由来だけ（有料モジュールを読まな
   }
 });
 
-test('/free-prediction/ は変更しない（無料登録 CTA を置かない）', () => {
+test('/free-prediction/ は 7/31 版のまま（見どころボードを混ぜない・無料登録は全頭解放の枠の 1 か所だけ）', () => {
   for (const c of ['jra', 'nankan']) {
     const src = read(`src/pages/free-prediction/${c}.astro`);
-    assert.equal(src.includes('/free-signup/'), false);
     assert.equal(src.includes('rvb-'), false);
+    assert.equal((src.match(/href="\/free-signup\/"/g) || []).length, 1, `${c}: 無料登録の導線が 1 か所ではない`);
+    const at = src.indexOf('<div class="locked-content locked-free">');
+    assert.ok(at > -1 && src.slice(at, at + 900).includes('href="/free-signup/"'), `${c}: 無料登録の導線が全頭解放の枠に無い`);
   }
 });
 

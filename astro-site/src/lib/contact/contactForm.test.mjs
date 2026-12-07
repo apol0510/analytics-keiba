@@ -59,14 +59,17 @@ test('配線: Function は入力を escapeHtml してからメールへ入れ、
   assert.match(fn, /console\.log\('\[contact-form\] accepted', \{ topic: v\.topic \}\)/);
 });
 
-test('配線: ページの種類は正本と同じ key だけ', () => {
+test('配線: ページの種類は 7/31 版の選択肢のまま・送る値はすべて正本の key に読み替えられる', () => {
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md）。/contact/ は 7/31 版の選択肢（日本語の値）を送り、
+  // 受付（contact-form）が LEGACY_SUBJECT_TO_TOPIC で正本の key に読み替える（例外 6・GA4 の contact_topic も同じ key）
   const page = read('../../pages/contact.astro');
-  // 選択肢は正本 CONTACT_TOPICS から生成する（ページに種類を直書きしない）
-  assert.match(page, /import \{ CONTACT_TOPICS \} from '\.\.\/lib\/contact\/contactForm\.js'/);
-  assert.match(page, /topics\.map\(\(\[key, label\]\) => <option value=\{key\}>\{label\}<\/option>\)/);
-  assert.equal(/<option value="[a-z]+"/.test(page), false, '種類が直書きされている');
-  // カードの topic も正本の key だけ
-  for (const m of page.matchAll(/topic: '([a-z]+)'/g)) assert.ok(m[1] in CONTACT_TOPICS, m[1]);
+  const values = [...page.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(values.length >= 5, '選択肢が無い');
+  for (const v of values) {
+    assert.ok(v in LEGACY_SUBJECT_TO_TOPIC, `${v}: 正本の key に読み替えられない`);
+    assert.ok(resolveTopic({ subject: v }) in CONTACT_TOPICS, v);
+  }
+  assert.match(page, /import \{ resolveTopic \} from '\.\.\/lib\/contact\/contactForm\.js'/, '計測の topic も同じ読み替え');
   assert.match(page, /name="website"/, 'honeypot 欄が無い');
   assert.match(page, /tabindex="-1"/);
 });

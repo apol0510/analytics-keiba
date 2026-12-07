@@ -1,5 +1,8 @@
 /**
  * 無料予想の特別価格の案内カード（2026-11-11 MK）: 1 日 1 回（JST）・有料会員と決済中には出さない・閲覧に合わせたプラン・比較群。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の無料予想ページはこの案内カードを置かない。カード部品の 1 件を
+ *   「部品の性質（遅延・1 案・金額を直書きしない）は保ったまま、どのページにも置かれていない」形に書き換えた。判定関数の検査は不変。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,7 +64,7 @@ test('比較群は端末ごとに固定・割合は HOLDOUT_RATE', () => {
   assert.ok(DELAY_MS >= 15_000 && DELAY_MS <= 20_000, 'MK: 閲覧開始 15〜20 秒後');
 });
 
-test('カード部品: 開いた瞬間に出さない・1 案だけ・初回限定を強調しない・価格はサーバー側の単一源・有料ページと決済ページに置かない', () => {
+test('カード部品: 開いた瞬間に出さない・1 案だけ・初回限定を強調しない・価格はサーバー側の単一源・7/31 版ではどのページにも置かない', () => {
   const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
   const comp = read('../../components/PremiumCampaignCard.astro');
   assert.match(comp, /campaignPriceFor/);
@@ -71,10 +74,8 @@ test('カード部品: 開いた瞬間に出さない・1 案だけ・初回限�
   assert.match(comp, /自動更新/, '更新後の料金をカードでも示す');
   assert.doesNotMatch(comp, /¥\s?\d|\d,\d{3}円/, '金額を直書きしない');
   assert.doesNotMatch(comp, /\?plan=/, '料金ページの自動申込（?plan=）を使わない');
-  for (const p of ['free/index.astro', 'free/jra.astro', 'free/nankan.astro', 'free-prediction/jra.astro', 'free-prediction/nankan.astro']) {
-    assert.match(read(`../../pages/${p}`), /<PremiumCampaignCard /, p);
-  }
-  for (const p of ['pricing.astro', 'checkout/paypal-subscription-return.astro', 'predictions/view.astro', 'dashboard.astro']) {
+  for (const p of ['free/index.astro', 'free/jra.astro', 'free/nankan.astro', 'free-prediction/jra.astro', 'free-prediction/nankan.astro',
+    'pricing.astro', 'checkout/paypal-subscription-return.astro', 'predictions/view.astro', 'dashboard.astro']) {
     assert.doesNotMatch(read(`../../pages/${p}`), /PremiumCampaignCard/, p);
   }
 });

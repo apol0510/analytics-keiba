@@ -28,13 +28,7 @@ export const prerender = true;
           <p class="rn-body"></p>
         </div>
 
-        {/*
-          リンクの有効時間は `data-ttl-min` で下のスクリプトへ渡す（単一源 = MAGIC_LINK_TTL_MINUTES）。
-          ⚠️ verify.astro と同じ `define:vars` は**使えない**。あちらはインライン素 JS だが、
-             このページのスクリプトは TypeScript を含む通常 <script> のため、`define:vars`
-             を付けると is:inline 化して SyntaxError でフォームが一切動かなくなる
-             （2026-08-09 の verify.astro 障害と同型）。
-        */}
+        {/* リンクの有効時間は data-ttl-min で下のスクリプトへ渡す（単一源 = MAGIC_LINK_TTL_MINUTES。表示は 7/31 版の文言のまま、分数だけ実際の値） */}
         <form id="loginForm" class="login-form" data-ttl-min={MAGIC_LINK_TTL_MINUTES}>
           <div class="form-group">
             <label for="email">メールアドレス</label>
@@ -197,6 +191,19 @@ export const prerender = true;
     }
   }
 
+  .login-footer {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid rgba(59, 130, 246, 0.1);
+    text-align: center;
+
+    p {
+      color: #94a3b8;
+      font-size: 14px;
+    }
+    a { color: #3b82f6; text-decoration: none; &:hover { text-decoration: underline; } }
+  }
+
   .reason-notice {
     margin: -16px 0 28px;
     padding: 16px 18px;
@@ -225,19 +232,6 @@ export const prerender = true;
     a { color: #60a5fa; }
   }
 
-  .login-footer {
-    margin-top: 32px;
-    padding-top: 24px;
-    border-top: 1px solid rgba(59, 130, 246, 0.1);
-    text-align: center;
-
-    p {
-      color: #94a3b8;
-      font-size: 14px;
-    }
-    a { color: #3b82f6; text-decoration: none; &:hover { text-decoration: underline; } }
-  }
-
   @media (max-width: 600px) {
     .login-card { padding: 32px 24px; }
     .login-header h1 { font-size: 26px; }
@@ -247,9 +241,7 @@ export const prerender = true;
 <script>
   import { resolveLoginNext, encodeLoginNext, decodeLoginNext, LOGIN_NEXT_STORAGE_KEY } from '../lib/auth/loginNext.js';
 
-  // ── ログイン後の戻り先（2026-09-29: Light 月払いメール → ログイン → /pricing/）──
-  // 許可リストの完全一致だけ受け付ける（オープンリダイレクトにしない）。マジックリンクは
-  // 別タブで開かれるので localStorage に短時間だけ置き、/auth/verify/ 側でも読む。
+  // ログイン後の戻り先（許可リストの完全一致だけ・マジックリンクは別タブで開かれるので短時間だけ保存）
   (function rememberLoginNext() {
     try {
       const next = resolveLoginNext(new URLSearchParams(window.location.search).get('next') || '');
@@ -324,12 +316,9 @@ export const prerender = true;
   const submitBtn = document.getElementById('submitBtn') as HTMLButtonElement;
   const messageDiv = document.getElementById('message') as HTMLDivElement;
 
-  // 送信完了メッセージに出す有効時間。**数字を直書きしない**
-  // （送信側 TTL は MAGIC_LINK_TTL_MINUTES = 60 分。ここが 15 分のままだったため、
-  //  キャリアメールの配信遅延で『もう切れた』と誤認させていた）。
-  // 値が取れないときは分数を語らない（嘘の時間を出さない）。
+  // 送信完了メッセージの有効時間（数字を直書きしない。送信側 TTL と同じ値）
   const ttlMin = Number(form.dataset.ttlMin);
-  const openWithin = Number.isFinite(ttlMin) && ttlMin > 0 ? `${ttlMin}分以内に` : 'お早めに';
+  const openWithin = Number.isFinite(ttlMin) && ttlMin > 0 ? `${ttlMin}分以内` : 'お早め';
 
   function showMessage(text: string, type: 'success' | 'error') {
     messageDiv.textContent = text;
@@ -392,24 +381,19 @@ export const prerender = true;
         emailInput.value = '';
         // ⚠️ これは成功メッセージ。エラーに読める文言にしない（2026-07-22 の問い合わせ事例）。
         //    件名 / 有効時間 / 最新の1通 / 迷惑メール まで書かないと、古いリンクを開いて詰まる。
-        showMessage(`✉️ ログインリンクを送信しました。件名「【KEIBA Analytics】ログインリンク」のメールを ${openWithin} お開きください。必ず最新の1通をご利用ください（届かない場合は迷惑メールフォルダもご確認ください）。`, 'success');
+        showMessage(`✉️ ログインリンクを送信しました。件名「【KEIBA Analytics】ログインリンク」のメールを ${openWithin} にお開きください。必ず最新の1通をご利用ください（届かない場合は迷惑メールフォルダもご確認ください）。`, 'success');
         return;
       }
-      // 無料会員 → 即時無料ログイン（plan は固定 'free' のみ保存・有料 Cookie とは分離）。
-      // 期限切れ・退会申請の元有料会員もここに来る（サーバー判定が free を返した場合のみ）。
+      // 無料会員 → 即時無料ログイン（plan は固定 'free' のみ保存・有料 Cookie とは分離）
       if (data.success && data.user && data.memberType === 'free') {
         try {
-          // pricingTier: 失効後 30 日以内の有料 Light 会員だけ 1（乗り換え特典 ¥44,820 の価格資格）。
-          // 価格の出し分けにだけ使う（閲覧権限ではない）。サーバー判定が無ければ 0。
+          // pricingTier: 価格の出し分けにだけ使う（閲覧権限ではない）。サーバー判定が無ければ 0
           const pricingTier = Number.isInteger(data.pricingTier) && data.pricingTier > 0 ? data.pricingTier : 0;
           localStorage.setItem('user-plan', JSON.stringify({ email, plan: 'free', nonAuthoritative: true, pricingTier }));
           localStorage.setItem('isLoggedIn', 'true');
           localStorage.setItem('userPlan', 'free');
           localStorage.setItem('userEmail', email);
-          // ⚠️ 有料時代に書かれた残骸を必ず消す。AccessControl はこれらを見て
-          //    プラン・会員状態を判断するため、残っていると無料セッションなのに
-          //    有料 UI が出る（＝入口だけ直して表示が漏れる）状態になりうる。
-          //    サーバーが「今この瞬間は無料会員」と判定した以上、過去の値で上書きさせない。
+          // 有料時代に書かれた残骸を消す（無料セッションなのに有料の表示が出るのを防ぐ）
           for (const k of [
             'isExpired', 'originalPlan', 'validUntil', 'expiryDate',
             'planType', 'lifetimeSanrenpuku', 'isWithdrawalRequested',
@@ -418,14 +402,9 @@ export const prerender = true;
             localStorage.removeItem(k);
           }
         } catch (_) {}
-        showMessage(
-          data.previousPlanEnded
-            ? '以前のご契約は終了しているため、無料会員としてログインしました。マイページへ移動します（ご利用の再開は料金ページから）。'
-            : 'ログインしました。マイページへ移動します。',
-          'success',
-        );
+        showMessage('ログインしました。マイページへ移動します。', 'success');
         const nextPath = takeLoginNext();
-        setTimeout(() => { window.location.href = nextPath || '/dashboard/'; }, data.previousPlanEnded ? 3000 : 1500);
+        setTimeout(() => { window.location.href = nextPath || '/dashboard/'; }, 1500);
         return;
       }
       showMessage('エラーが発生しました。もう一度お試しください。', 'error');

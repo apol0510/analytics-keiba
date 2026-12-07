@@ -26,7 +26,7 @@ const { view, heading } = Astro.props;
         {v.mainRace && v.mainRace.isHit && (
           <div class="drs-main is-hit">
             <p class="drs-main-head">🎯 メインレース {v.mainRace.raceNumber}R{v.mainRace.raceName && <span> {v.mainRace.raceName}</span>}</p>
-            <p>有料版の買い目（馬単 {v.mainRace.betPoints}点）:<strong class="drs-bet"> {v.mainRace.honmei} {v.mainRace.displayArrow} {v.mainRace.displayPartners.join('・')}</strong></p>
+            <p>有料版の買い目（馬単{v.mainRace.betPoints != null && ` ${v.mainRace.betPoints}点`}）:<strong class="drs-bet"> {v.mainRace.honmei} {v.mainRace.displayArrow} {v.mainRace.displayPartners.join('・')}</strong></p>
             <p>
               ✅ {v.mainRace.hitByOsae ? '抑えで的中' : '的中'}{v.mainRace.combination && <> 馬単 {v.mainRace.combination}</>}{v.mainRace.payout && <> ／ 払戻 ¥{v.mainRace.payout.toLocaleString()}（100円あたり）</>}
             </p>

@@ -15,6 +15,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'fs';
+import { freezeStartedRaces } from '../src/lib/predictions/freezeStartedRaces.js';
 import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import crypto from 'crypto';
@@ -706,6 +707,17 @@ function savePrediction(date, normalizedAndAdjusted) {
     // 印1ロジック適用後は本命<対抗が正常なケースがあるため警告のみ
     console.warn(`\n⚠️  データ検証警告:\n${err.message}`);
     console.warn(`\n⚠️  印1◎○▲ロジック適用により本命PT<対抗PTは正常です`);
+  }
+
+  // 発走後のレースは取り込み直しで上書きしない（実績の買い目が発走前の配信と変わるのを防ぐ・src/lib/predictions/freezeStartedRaces.js）
+  if (existsSync(filePath)) {
+    const { data: frozenData, frozen } = freezeStartedRaces({
+      existing: JSON.parse(readFileSync(filePath, 'utf-8')), next: convertedData, date, nowMs: Date.now(),
+    });
+    if (frozen.length > 0) {
+      console.log(`🔒 発走後のレースは既存の予想を残す: ${frozen.map((f) => `${f.venue}${f.raceNumber}R`).join(', ')}`);
+    }
+    convertedData = frozenData;
   }
 
   // JSON文字列化（整形）

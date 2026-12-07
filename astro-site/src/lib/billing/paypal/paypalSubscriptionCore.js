@@ -35,7 +35,7 @@ import { STRIPE_PLANS, venueAccessValue } from '../stripePlans.js';
 import { checkMemberOnlyPricing } from '../../pricing/pricingEligibility.js';
 import { PAYMENT_BASE_NAME, PAYPAL_PLAN_NAMES, assertPaypalPlanName } from '../paymentDisplayNames.js';
 import { paypalReturnUrls } from '../neutralCheckoutHost.js';
-import { addMonthsJst, jstDateString } from '../../payments/bankPaymentFlow.js';
+import { addMonthsJst, jstDateString, isPermanentMembership } from '../../payments/bankPaymentFlow.js';
 import { normalizePlan } from '../../auth/planNormalization.js';
 import { withdrawalFields } from '../stripeSubscriptionSync.js';
 
@@ -286,7 +286,8 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
     const paid = paidThroughYmd(sub.lastPayment, endedPlan?.months || 1);
     const endYmd = paid ? plusDays(paid, 1) : jstDateString(now);
     const current = String(f['有効期限'] || '').trim();
-    const expiration = current && current < endYmd ? current : endYmd; // 縮めるだけ
+    const expiration = isPermanentMembership({ planType: f.PlanType, expiration: current }) ? current // 買い切りの期限は縮めない
+      : current && current < endYmd ? current : endYmd; // 縮めるだけ
     return { action: 'write', reason: 'ended', expiration, fields: { '有効期限': expiration, CancelledAt: now.toISOString() } };
   }
   if (sub.status !== 'ACTIVE') return { action: 'skip', reason: `status_${sub.status.toLowerCase() || 'unknown'}` };

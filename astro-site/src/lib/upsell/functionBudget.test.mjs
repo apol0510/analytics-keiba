@@ -11,6 +11,9 @@
  *
  * 画面に出る結果は変えずに通信だけを省く。ログイン済みの方・期間内は従来どおり通信する。
  * 正本: docs/SAFETY_CHECKS.md ルール 9
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の BaseLayout はお知らせを取得しないので、レイアウトの検査は
+ * 「全ページで API を呼ばない（Function を増やさない）」を確かめる形に書き換えた。upsellClient の節約の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -318,8 +321,10 @@ test('apple-touch-icon は PNG の実ファイルを指す（iOS は SVG を使�
   }
 });
 
-test('BaseLayout のお知らせ取得は upsellClient の getCouponNotice 経由だけ（ページ側で API を直接叩かない）', () => {
+test('7/31 版: BaseLayout（全ページ・未ログインにも載る）はお知らせ・キャンペーンを取得しない（Function を起動しない）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版のナビにはお知らせが無いので、全ページで API を呼ばないことを確かめる。
   const layout = readFileSync(join(SITE, 'src', 'layouts', 'BaseLayout.astro'), 'utf8');
-  assert.match(layout, /import \{ getCouponNotice \} from '\.\.\/lib\/upsell\/upsellClient\.js'/);
-  assert.doesNotMatch(layout, /fetch\(\s*['"`]\/api\/(upsell|campaign)\.json/);
+  assert.doesNotMatch(layout, /getCouponNotice|upsellClient/, '全ページでお知らせを取得している');
+  assert.doesNotMatch(layout, /\/api\/(upsell|campaign)\.json/, '全ページで SSR の API を呼んでいる');
+  assert.doesNotMatch(layout, /fetch\(/, '全ページ共通のレイアウトから通信している');
 });

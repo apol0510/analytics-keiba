@@ -15,6 +15,10 @@
  *   - ボタンを出すなら **href と文言の両方**がある
  *   - ボタンの行き先が **いま見ているページと違う**
  *   - 行き先が **実在し、会員資格を要求しない**
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版はどのページにも <CampaignBanner /> を置かない。「前提」の 1 件を
+ *   「置いたページは 0（料金プラン・無料登録にも無い）」へ書き換えた。バナーの判定関数・API の検査は変えていない
+ *   （ページに置き直したら、下の全プラン × 全ページの検査がそのまま効く）。
  */
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -105,8 +109,9 @@ afterEach(() => {
   Object.assign(process.env, realEnv);
 });
 
-test('前提: バナーを置いたページを見つけられる', () => {
-  assert.ok(BANNER_PAGES.length >= 2, `見つかったページ: ${BANNER_PAGES.join(', ') || 'なし'}`);
+test('前提（7/31 版）: バナーを置いたページは無い（料金プラン・無料登録にも置かない）', () => {
+  assert.deepEqual(BANNER_PAGES, [], `7/31 版に無いバナーが置かれている: ${BANNER_PAGES.join(', ')}`);
+  for (const p of ['pricing', 'free-signup']) assert.doesNotMatch(read(`../../pages/${p}.astro`), /CampaignBanner/, p);
 });
 
 test('全プラン × 全ページ: 押せないボタン・行き止まりを出さない', async () => {

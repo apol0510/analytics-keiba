@@ -159,10 +159,6 @@ export const emailTemplates = {
                     <strong>AI予想</strong><br>高精度アルゴリズム
                 </div>
                 <div class="feature">
-                    <div class="feature-icon">📊</div>
-                    <strong>詳細分析</strong><br>データ完全公開
-                </div>
-                <div class="feature">
                     <div class="feature-icon">💰</div>
                     <strong>投資戦略</strong><br>リスク管理完璧
                 </div>
@@ -258,11 +254,6 @@ export const emailTemplates = {
                     <div class="benefit-icon">💰</div>
                     <strong>投資戦略</strong><br>
                     <small>リスク管理も完璧</small>
-                </div>
-                <div class="benefit">
-                    <div class="benefit-icon">📊</div>
-                    <strong>透明性</strong><br>
-                    <small>予想根拠を完全公開</small>
                 </div>
             </div>
 

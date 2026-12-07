@@ -10,6 +10,10 @@
  * | 入金待ち・停止・テスト | なし |
  *
  * 表示（/pricing/ の tier）と申込時のサーバー判定（checkMemberOnlyPricing）が**同じ関数**であることも固定する。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ は期限切れ・退会申請を先に見て会員価格を出さず（fail-open）、
+ *   それ以外はサーバーの pricingTier を最優先する。/pricing/ の 1 件をその順に書き換えた（猶予日数の定数は画面に持たない）。
+ *   申込時のサーバー判定（猶予 30 日）の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,16 +71,20 @@ test('価格表示と申込時のサーバー判定が一致する（同じ関�
   assert.match(src, /export function checkMemberOnlyPricing[\s\S]*resolvePaidPricingTierFromFields\(fields, nowMs\)/);
 });
 
-test('/pricing/: 猶予日数はサーバーと同じ定数・サーバー tier を期限切れでも使う・31 日超は出さない', () => {
+test('/pricing/（7/31 版）: 退会申請・期限切れは会員価格を出さない（fail-open）・それ以外はサーバー tier を最優先・無料特典では出さない', () => {
   const src = read('src/pages/pricing.astro');
-  assert.match(src, /import \{ LIGHT_SWITCH_GRACE_DAYS \} from '\.\.\/lib\/pricing\/pricingEligibility\.js'/);
-  assert.match(src, /graceDays: LIGHT_SWITCH_GRACE_DAYS/);
+  assert.equal(/graceDays|LIGHT_SWITCH_GRACE_DAYS/.test(src), false, '7/31 版の画面は猶予日数を持たない');
   const script = src.slice(src.indexOf('define:vars={{ planTierByToken'), src.indexOf('</script>', src.indexOf('define:vars={{ planTierByToken')));
-  const iGrace = script.indexOf('graceDays * 86400000');
+  const iWithdraw = script.indexOf("localStorage.getItem('isWithdrawalRequested') === 'true') return;");
+  const iExpired = script.indexOf("localStorage.getItem('isExpired') === 'true') return;");
+  const iValid = script.indexOf('new Date(validUntil) < new Date()) return;');
   const iTier = script.indexOf("typeof up.pricingTier === 'number'");
-  const iExpired = script.indexOf("localStorage.getItem('isExpired') === 'true'");
-  assert.ok(iGrace > 0 && iTier > iGrace, '31 日超の判定がサーバー tier より先');
-  assert.ok(iExpired > iTier, '期限切れの従来判定はサーバー tier が無いときだけ');
+  const iPromo = script.indexOf("up.entitlementSource === 'promotional_grant') return;");
+  const iToken = script.indexOf('planTierByToken[token]');
+  assert.ok(iWithdraw > 0 && iExpired > 0 && iValid > 0, '退会申請・期限切れの判定が無い');
+  assert.ok(Math.max(iWithdraw, iExpired, iValid) < iTier, '期限切れの判定がサーバー tier より後');
+  assert.ok(iTier < iPromo && iPromo < iToken, 'サーバー tier → 無料特典 → プラン名の順になっていない');
+  assert.match(script, /return; \/\/ サーバー判定があるならプラン名からの推測はしない/);
 });
 
 test('auth-user: 無料ログインの pricingTier は契約終了を伝えるときだけ計算し、それ以外は 0', () => {

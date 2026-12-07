@@ -1,15 +1,13 @@
 /**
  * freePreviewCta.guard.test.mjs
  *
- * 2026-08-20 確定: `/free-prediction/` は「無料予想」ではなく **有料版のプレビュー**。
- * 2026-10-04 MK 確定: プレビューは `/predictions/`（Premium 本利用）と**同一デザイン・同一部品**
- *   （PremiumRaceBoard mode="preview"）。違いは権限状態と CTA だけ（docs/PREDICTION_ACQUISITION.md §2-4）。
+ * MK 2026-12-07: 7/31 版へ回帰。`/free-prediction/` は 7/31 版どおり「無料予想」（会場ごとの全頭ページ）。
+ *   本命◎は無登録で公開・残りの全頭は無料登録で解放（/free-signup/）・買い目は有料（/pricing/）。
+ *   /free/・/free-prediction/all/・/free-prediction/view/ は 7/31 版に無いので /free-prediction/ 系へ 301。
+ *   「有料項目の実データを無料ページに描画しない」性質は 7/31 版の形（公開 DTO＋ダミーのモザイク）で引き続き守る。
+ *   取得一覧の部品（PremiumRaceBoard・Premium の /predictions/ で使用）の検査は今のまま。
  *
- * 守る条件（旧プレビューから継続）:
- *   - 無料登録 CTA で有料 CTA と競合させない／全頭解放ゲートを復活させない
- *   - 有料 CTA（/pricing/）を持つ
- *   - プレビューであることをページ上部で伝える（PREVIEW バナー）
- *   - 有料項目（買い目・AI 総合指数・役割分類）の実データを描画しない
+ * （旧: 2026-08-20〜10-04 の「有料版プレビュー（PremiumRaceBoard mode="preview"）」を無料ページに求めていた）
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,29 +24,47 @@ const PAGES = ['nankan', 'jra'].map((c) => ({
 
 const BOARD = readFileSync(join(ROOT, 'src/components/acquisition/PremiumRaceBoard.astro'), 'utf-8');
 const LIST = readFileSync(join(ROOT, 'src/components/acquisition/AcquisitionRaceList.astro'), 'utf-8');
-const BODY = readFileSync(join(ROOT, 'src/components/acquisition/AcquiredPredictionBody.astro'), 'utf-8');
-const PREVIEW_VIEW = readFileSync(join(ROOT, 'src/pages/free-prediction/view.astro'), 'utf-8');
-const PREVIEW_CONTENT = readFileSync(join(ROOT, 'src/lib/acquisition/previewContent.js'), 'utf-8');
+const NETLIFY = read('netlify.toml');
 
-test('無料登録で解放する CTA・全頭解放ゲートを置かない', () => {
+/** netlify.toml に from → to の 301 があるか */
+const has301 = (from, to) => new RegExp(
+  `from = "${from}"\\s*\\n\\s*to = "${to}"\\s*\\n\\s*status = 301`,
+).test(NETLIFY);
+
+test('7/31 版: 全頭は無料登録で解放し、買い目は有料（/pricing/）で解放する', () => {
   for (const { name, src } of PAGES) {
-    for (const w of ['locked-free', '無料登録で全頭を見る', '出走全頭をフル解放', 'cta-badge-free', 'free-member-unlock-content', '/free-signup/']) {
-      assert.equal(src.includes(w), false, `${name}: ${w} がある`);
-    }
+    // 無料登録で全頭を解放する枠（7/31 版の無料獲得の入口）
+    const at = src.indexOf('<div class="locked-content locked-free">');
+    assert.ok(at > -1, `${name}: 全頭解放の枠が無い`);
+    const free = src.slice(at, at + 900);
+    assert.match(free, /<h3>出走全頭をフル解放<\/h3>/, `${name}: 全頭解放の見出し`);
+    assert.match(free, /<a href="\/free-signup\/" class="unlock-btn unlock-btn-free">無料登録で全頭を見る →<\/a>/, `${name}: 無料登録の導線`);
+    // 買い目は有料の枠だけ（無料登録では解放しない）
+    const pt = src.indexOf('<div class="locked-content locked-paid">');
+    assert.ok(pt > -1, `${name}: 有料の枠が無い`);
+    const paid = src.slice(pt, pt + 900);
+    assert.match(paid, /<h3>AI予測買い目をフル解放<\/h3>/, `${name}: 買い目の見出し`);
+    assert.match(paid, /<a href="\/pricing\/" class="unlock-btn unlock-btn-paid">🚀 高性能AIの買い目を見る<\/a>/, `${name}: 有料の導線`);
+    assert.ok(!/href="\/free-signup\/"[^>]*>[^<]*買い目/.test(src), `${name}: 買い目を無料登録で解放すると書いている`);
   }
-  for (const w of ['/free-signup/', 'locked-free']) assert.equal(BOARD.includes(w), false, `board: ${w}`);
 });
 
-test('Premium と同じ部品で描画する（違いは mode だけ）', () => {
+test('7/31 版: 無料予想は会場ごとのページで描く（7/31 版に無い一覧・詳細は 301）', () => {
   for (const { name, src } of PAGES) {
-    assert.match(src, new RegExp(`<PremiumRaceBoard mode="preview" venue="${name}"`), `${name}: 共通部品を使っていない`);
+    assert.ok(!src.includes('<PremiumRaceBoard'), `${name}: 7/31 版に無い取得一覧の部品を使っている`);
+    assert.match(src, /import \{ buildFreePublicRows \} from '\.\.\/\.\.\/lib\/freePublicView\.js';/, `${name}: 公開 DTO を使っていない`);
   }
+  // Premium の取得一覧（/predictions/）は今の部品のまま。部品の中でカード・タブは 1 つ
   assert.match(read('src/pages/predictions/index.astro'), /<PremiumRaceBoard mode="premium" venue="all"/);
-  assert.match(read('src/pages/free-prediction/all.astro'), /<PremiumRaceBoard mode="preview" venue="all"/);
-  for (const c of ['jra', 'nankan']) assert.match(read(`src/pages/premium-prediction/${c}.astro`), new RegExp(`<PremiumRaceBoard mode="premium" venue="${c}"`));
-  // 部品の中でカード・タブは 1 つ（モードで分けて別実装を持たない）
   assert.equal((BOARD.match(/<AcquisitionRaceList /g) || []).length, 1);
   assert.equal((BOARD.match(/<AcquisitionVenueTabs /g) || []).length, 1);
+  // 7/31 版に無いページは 7/31 版の無料予想へ
+  for (const from of ['/free-prediction/all/', '/free-prediction/view/']) {
+    assert.ok(has301(from, '/free-prediction/'), `${from} → /free-prediction/ の 301 が無い`);
+  }
+  for (const p of ['src/pages/free-prediction/all.astro', 'src/pages/free-prediction/view.astro']) {
+    assert.ok(read(p).includes("return Astro.redirect('/free-prediction/' + Astro.url.search, 301);"), `${p}: 301 になっていない`);
+  }
 });
 
 test('有料 CTA（/pricing/）を Premium の取得ボタンと同じ位置に置く', () => {
@@ -70,73 +86,85 @@ test('プレビューであることをページ上部で伝える（Premiumを�
   assert.ok(seg.includes('/pricing/'), 'バナーから料金ページへ行けない');
 });
 
-test('有料項目の実データを描画しない（一覧・プレビュー詳細とも）', () => {
+test('有料項目の実データを描画しない（公開 DTO とダミーのモザイクだけ）', () => {
   for (const { name, src } of PAGES) {
-    for (const w of ['bettingLines', 'computerIndex', 'getHorseAiIndex', 'buildPredictionContent', 'AcquiredPredictionBody']) assert.equal(src.includes(w), false, `${name}: ${w}`);
+    for (const w of ['bettingLines', 'buildPredictionContent', 'AcquiredPredictionBody', 'readAcquired', 'acquisitionStore']) {
+      assert.equal(src.includes(w), false, `${name}: ${w}`);
+    }
+    // AI 総合指数・コンピ指数の値を画面に差し込まない（import・未使用の定義だけは可）
+    for (const re of [/\{getHorseAiIndex\(/, /\{getDisplayIndex\(/, /\{getDisplayComputerIndex\(/, /\.computerIndex\}/]) {
+      assert.doesNotMatch(src, re, `${name}: ${re}`);
+    }
+    // 全馬の行は公開 DTO（pt/CI/特徴量/役割を含まない）から作る
+    assert.match(src, /buildFreePublicRows\(/, `${name}: 公開 DTO を通していない`);
+    // pt・指数はダミー値をモザイクで描く
+    assert.match(src, /<span class="masked-eval masked-num" aria-hidden="true">88<\/span>/, `${name}: pt/指数のダミー`);
+    assert.match(src, /\.masked-eval \{\s*filter: blur\(3px\);/, `${name}: モザイクの CSS`);
+    // 買い目はダミー 1 本のモザイク（実データではない）・料金ページへ
+    const at = src.indexOf('<div class="betting-teaser">');
+    assert.ok(at > -1, `${name}: 買い目の誘導枠が無い`);
+    const teaser = src.slice(at, at + 900);
+    assert.match(teaser, /<span class="betting-teaser-nums masked-eval">● → ●\.●\.●\.●\.●<\/span>/, `${name}: 買い目のダミー`);
+    assert.match(teaser, /<a href="\/pricing\/" class="unlock-btn unlock-btn-paid betting-teaser-btn">/, `${name}: 料金ページへの導線`);
   }
-  // プレビュー詳細は buildPreviewContent だけ（取得後本文・スナップショットを使わない）
-  assert.match(PREVIEW_VIEW, /buildPreviewContent\(/);
-  for (const w of ['buildPredictionContent', 'readAcquired', 'loadAcquiredView', 'acquisitionStore']) assert.equal(PREVIEW_VIEW.includes(w), false, `view: ${w}`);
-  for (const w of ['bettingLines', 'umatan', 'aiIndex', 'getHorseAiIndex', 'computerIndex', ' pt']) assert.equal(PREVIEW_CONTENT.replace(/\/\*[\s\S]*?\*\//, '').includes(w), false, `previewContent: ${w}`);
-  // 部品のプレビュー分岐は買い目をダミーのモザイクで描く
-  assert.match(BODY, /class="betting-teaser ag-inset"/);
-  assert.match(BODY, /\.betting-teaser \{[^}]*filter: blur\(/);
+  // 公開 DTO は pt・AI 総合指数・特徴量・役割を持たない
+  assert.match(read('src/lib/freePublicView.js'), /は \*\*DTO に一切含めない\*\*/);
 });
 
-// ─── サイト全体の呼び方 ───────────────────────────────────────
+// ─── サイト全体の呼び方（7/31 版: 無料予想 = /free-prediction/） ───────────────────
 
-test('/free-prediction/ を「無料予想」と呼ばない（呼び名は AI予想プレビュー）', () => {
-  const layout = readFileSync(join(ROOT, 'src/layouts/BaseLayout.astro'), 'utf-8');
-  const hub = readFileSync(join(ROOT, 'src/pages/free-prediction/index.astro'), 'utf-8');
-  const home = readFileSync(join(ROOT, 'src/pages/index.astro'), 'utf-8');
+test('「無料予想」は /free-prediction/ の呼び名（ナビ・入口ページ・7/31 版）', () => {
+  const layout = read('src/layouts/BaseLayout.astro');
+  const hub = read('src/pages/free-prediction/index.astro');
+  assert.match(layout, /<a href="\/free-prediction\/"><span class="nav-icon">🎁<\/span> <span class="nav-text">無料予想<\/span>/, 'ナビの「無料予想」');
+  assert.match(hub, /<h1 class="page-title">🎁 無料AI予想<\/h1>/, '入口ページの見出し');
+  // 使っていないモデル名を入口ページに出さない（MK 2026-12-07 の文言 6 種）
+  assert.doesNotMatch(hub, /XGBoost|LSTM|ニューラル/);
+});
 
-  // /free-prediction/ へのリンクに「無料予想」というラベルを付けない。
-  // （2026-08-20 以降「無料予想」は /free/ を指す名前になった）
-  for (const [name, src] of [['BaseLayout', layout], ['free-prediction/index', hub], ['index', home]]) {
-    const bad = [...src.matchAll(/href="\/free-prediction\/[^"]*"[^>]*>([^<]*)</g)]
-      .map((m) => m[1])
-      .filter((label) => label.includes('無料予想') || label.includes('無料AI予想'));
-    assert.deepEqual(bad, [], `${name}: /free-prediction/ のリンクに「無料予想」ラベルが付いている`);
+test('「無料予想」というラベルのリンクは /free-prediction/ を指す（7/31 版に無い /free/ を指さない）', () => {
+  const layout = read('src/layouts/BaseLayout.astro');
+  const home = read('src/pages/index.astro');
+  for (const [name, src] of [['BaseLayout', layout], ['index', home]]) {
+    const labels = [...src.matchAll(/href="([^"]*)"[^>]*>((?:\s*<span[^>]*>[^<]*<\/span>)*[^<]*)/g)]
+      .filter(([, , label]) => label.replace(/<[^>]+>/g, '').includes('無料予想'));
+    assert.ok(labels.length > 0, `${name}: 「無料予想」のリンクが無い`);
+    for (const [, href, label] of labels) {
+      assert.ok(href.startsWith('/free-prediction/'), `${name}: 「${label.replace(/<[^>]+>/g, '').trim()}」が ${href} を指している`);
+    }
   }
-  assert.equal(hub.includes('無料AI予想'), false, '入口ページの見出しが「無料AI予想」に戻っている');
-  assert.ok(layout.includes('AI予想プレビュー'), 'ナビの名称が入っていない');
-  assert.ok(hub.includes('AI予想プレビュー'), '入口ページの名称が入っていない');
-});
-
-test('「無料予想」というラベルは /free/ を指す', () => {
-  const layout = readFileSync(join(ROOT, 'src/layouts/BaseLayout.astro'), 'utf-8');
-  assert.ok(/href="\/free\/[^"]*"[^>]*>[^<]*無料予想/.test(layout)
-    || /href="\/free\/[^"]*"[\s\S]{0,160}?無料予想/.test(layout),
-    'ナビの「無料予想」が /free/ を指していない');
-});
-
-test('トップページから /free/ へ到達できる', () => {
-  const home = readFileSync(join(ROOT, 'src/pages/index.astro'), 'utf-8');
-  for (const href of ['/free/jra/', '/free/nankan/']) {
-    assert.ok(home.includes(href), `トップページに ${href} への導線が無い`);
+  // 7/31 版に無い /free/ 系は 7/31 版の無料予想へ 301（リンク切れにしない）
+  for (const [from, to] of [['/free/', '/free-prediction/'], ['/free/jra/', '/free-prediction/jra/'], ['/free/nankan/', '/free-prediction/nankan/']]) {
+    assert.ok(has301(from, to), `${from} → ${to} の 301 が無い`);
   }
-  // 「無料で〜予想を見る」系のボタンは無料ページへ向ける
-  const bad = [...home.matchAll(/href="(\/free-prediction\/[^"]*)"[^>]*>\s*([^<]*)/g)]
-    .filter(([, , label]) => /無料で.*予想を見る/.test(label));
-  assert.deepEqual(bad.map((m) => m[1]), [], '「無料で〜予想を見る」が有料版プレビューへ向いている');
 });
 
-test('2 ページの title を「無料予想」にしない', () => {
-  for (const { name, src } of PAGES) {
+test('トップページから会場ごとの無料予想へ到達できる', () => {
+  const home = read('src/pages/index.astro');
+  assert.match(home, /<a href="\/free-prediction\/jra\/">🎁 無料で中央競馬予想を見る →<\/a>/);
+  assert.match(home, /<a href="\/free-prediction\/nankan\/">🎁 無料で南関競馬予想を見る →<\/a>/);
+  assert.match(home, /<a href="\/free-prediction\/jra\/" class="free-cta-button">/);
+  assert.match(home, /<a href="\/free-prediction\/nankan\/" class="free-cta-button"/);
+});
+
+test('2 ページの title は 7/31 版のまま（中央は「無料予想」・南関は「AI予想分析」）', () => {
+  const titleOf = (src) => {
     const m = src.match(/title=(?:"([^"]*)"|\{`([^`]*)`\})/);
-    assert.ok(m, `${name}: title が読めない`);
-    const title = m[1] || m[2] || '';
-    assert.equal(title.includes('無料予想'), false, `${name}: title が実態と食い違っている: ${title}`);
-  }
+    return m ? (m[1] || m[2] || '') : null;
+  };
+  const byName = Object.fromEntries(PAGES.map(({ name, src }) => [name, titleOf(src)]));
+  assert.equal(byName.jra, '中央競馬 無料予想 - KEIBA Analytics');
+  assert.equal(byName.nankan, 'AI予想分析 | ${raceInfo.title}');
 });
 
-test('2 ページの description が「無料公開」と言わない', () => {
-  for (const { name, src } of PAGES) {
-    const m = src.match(/description=(?:"([^"]*)"|\{`([^`]*)`\})/);
-    assert.ok(m, `${name}: description が読めない`);
-    const desc = m[1] || m[2] || '';
-    assert.equal(/無料(?:公開|予想|で提供)/.test(desc), false,
-      `${name}: description が実態と食い違っている: ${desc}`);
-    assert.ok(desc.includes('プレビュー'), `${name}: description にプレビューの明示が無い`);
-  }
+test('2 ページの description は無料で見られる範囲を書く（7/31 版の文言・使っていないモデル名は出さない）', () => {
+  const descOf = (name) => {
+    const m = PAGES.find((p) => p.name === name).src.match(/description=(?:"([^"]*)"|\{`([^`]*)`\})/);
+    return m ? (m[1] || m[2] || '') : '';
+  };
+  const jra = descOf('jra');
+  const nankan = descOf('nankan');
+  assert.ok(jra.includes('無料公開') && jra.includes('馬単買い目は有料プランで提供'), `jra: ${jra}`);
+  assert.ok(nankan.includes('無料で提供中'), `nankan: ${nankan}`);
+  for (const d of [jra, nankan]) assert.doesNotMatch(d, /XGBoost|LSTM|ニューラル/);
 });

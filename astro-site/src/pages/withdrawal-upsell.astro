@@ -1,8 +1,13 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
+import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 export const prerender = true;
+import ppResultsRaw from '../data/premiumPlusResults.json';
+import { computeStats, formatYen } from '../lib/premiumPlusResults.js';
+// 7/31 版の固定値（平均配当¥281,340・的中率78%・期待リターン265%）を Premium Plus の台帳から computeStats で出す（復元仕様 例外 2）
+const ppStats = computeStats(ppResultsRaw);
 // 退会前アップセル専用ページ
 // クライアントサイドで日付計算（デプロイ不要）
-import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 ---
 
 <!DOCTYPE html>
@@ -717,10 +722,10 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
 
     <div class="description">
       <p>
-        <strong>三連単少点数</strong>で、<strong style="font-size: 1.4rem; color: #fbbf24;">平均配当¥281,340</strong>を実現。
+        <strong>三連単少点数</strong>で、<strong style="font-size: 1.4rem; color: #fbbf24;">的中時の平均払戻{formatYen(ppStats.payout.avg)}</strong>を実現。
       </p>
       <p style="margin-top: 1rem;">
-        的中率<strong>70%</strong>を記録。
+        的中率（直近 {ppStats.rate.races} 鞍）<strong>{ppStats.rate.hitRate}%</strong>、期待リターン<strong>{ppStats.rate.roi}%</strong>（投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収）を記録。
       </p>
       <p style="margin-top: 1rem;">
         これは<strong>AIにしか実現できない</strong>、数万通りの買い目から厳選した超精密買い目です。
@@ -732,7 +737,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       <p>
         <strong>1日1鞍限定・AI超精密買い目</strong>を提供する<br>
         <strong>「プレミアムプラス」プラン</strong>を、<br>
-        退会者様限定<strong>50%OFF（¥19,000引き）</strong>でご案内します。
+        退会者様限定<strong>31%OFF（¥30,000引き）</strong>でご案内します。
       </p>
       <p style="margin-top: 1rem; font-size: 0.95rem; color: #94a3b8;">
         数万通りの買い目からAIが導き出す、<br>
@@ -754,7 +759,8 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
       <div class="badge-discount">🎯 ラストチャンス 🎯</div>
       <div class="sale-price">¥68,000</div>
       <p class="price-note">
-        ※次の超勝負レース1鞍のAI超精密買い目提供
+        ※次の超勝負レース1鞍のAI超精密買い目提供<br>
+        ※人間では実現不可能なレベルの的中精度
       </p>
     </div>
 
@@ -847,16 +853,19 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
           return;
         }
 
-        // 退会はマイページの「登録変更」の「退会する」→ 確認 → 確定だけ（2026-10-15 MK 確定）。
-        // このページからは退会しない（メールアドレスだけの旧経路 process-withdrawal は廃止）。マイページの確認画面へ移る。
         proceedBtn.addEventListener('click', function() {
-          window.location.href = '/dashboard/?withdraw=1';
+          console.log('[withdrawal-upsell] 退会手続きボタンがクリックされました');
+          // ページトップにスクロール
+          window.scrollTo(0, 0);
+          modal.style.display = 'block';
         });
 
         cancelBtn.addEventListener('click', function() {
           modal.style.display = 'none';
         });
 
+        // 退会の確定は今のマイページの確認画面で行う（メールアドレスだけで退会させる旧 API process-withdrawal は廃止・410）。
+        // 7/31 版の確認モーダルはそのまま出し、「退会する」でマイページの退会確認へ進む。
         confirmBtn.addEventListener('click', function() {
           window.location.href = '/dashboard/?withdraw=1';
         });
@@ -905,7 +914,7 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座名義</span>
-            <span class="bank-info-value">ｳｴﾌﾞｹｲﾊﾞ
+            <span class="bank-info-value" style="font-size: 0.95rem;">ｳｴﾌﾞｹｲﾊﾞ
               <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ')">コピー</button>
             </span>
           </div>
@@ -983,7 +992,6 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
         <div class="bank-warning">
           <div class="bank-warning-title">⚠️ ご注意事項</div>
           <div class="bank-warning-text">
-            ・振込手数料はお客様負担となります<br>
             ・土日祝日の場合、確認が翌営業日となる場合がございます<br>
             ・<strong>お名前と同じ名義で振込をお願いします</strong><br>
             ・名義が異なる場合は、備考欄にその旨をご記入ください<br>
@@ -1128,5 +1136,6 @@ import BankApplicationEmailLock from '../components/BankApplicationEmailLock.ast
   });
 </script>
   <BankApplicationEmailLock />
+<RecoveryFooter period="none" premiumPlus />
 </body>
 </html>

@@ -24,7 +24,7 @@ import { OWNER_BUYOUT_PRICE_YEN } from '../../lib/points/pointsRules.js';
     <div class="pts-hero">
       <div class="pts-hero-label">保有ポイント</div>
       <div class="pts-hero-value"><span id="pts-balance">0</span><small>pt</small></div>
-      <div class="pts-hero-yen">KEIBA OWNER が <b id="pts-hero-discount">0</b> 円引きに</div>
+      <div class="pts-hero-yen" id="pts-hero-yen" hidden>KEIBA OWNER が <b id="pts-hero-discount">0</b> 円引きに</div>
       <div class="pts-mult" id="pts-mult" hidden></div>
     </div>
 
@@ -107,6 +107,8 @@ import { OWNER_BUYOUT_PRICE_YEN } from '../../lib/points/pointsRules.js';
     $('pts-balance').textContent = yen(s.balance + (s.owner.reservedCode ? s.owner.reservedCode.points : 0));
     const disc = s.owner.reservedCode ? s.owner.reservedCode.points : s.owner.discountYen;
     $('pts-hero-discount').textContent = yen(disc);
+    // 残高 0 のときは「0 円引きに」を出さない（2026-12-07 顧客視点の最終検査・例外 9）
+    $('pts-hero-yen').hidden = !(disc > 0);
     $('pts-owner-discount').textContent = yen(disc);
     $('pts-owner-after').textContent = yen(s.owner.reservedCode ? s.owner.reservedCode.priceAfterYen : s.owner.priceAfterYen);
     const mult = $('pts-mult');

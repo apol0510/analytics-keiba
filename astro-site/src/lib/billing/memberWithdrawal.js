@@ -24,6 +24,7 @@ import { resolveEntitlements, fromAirtableFields } from '../entitlements/resolve
 import { isStripeSubscriber } from './stripeSubscriptionSync.js';
 import { isPaypalSubscriber } from './paypal/paypalSubscriptionCore.js';
 import { isPaddleSubscriber } from './paddle/paddleSubscriptionCore.js';
+import { isPermanentMembership } from '../payments/bankPaymentFlow.js';
 
 export const MEMBER_WITHDRAWAL_KIND = Object.freeze({
   STRIPE: 'stripe',
@@ -46,7 +47,8 @@ const planTypeOf = (f) => String(f?.PlanType || '').trim().toLowerCase();
 export function classifyMemberWithdrawal(fields, nowMs = Date.now()) {
   const f = fields || {};
   const ent = resolveEntitlements(fromAirtableFields(f), nowMs);
-  const lifetimePlan = planTypeOf(f) === 'lifetime';
+  // 買い切り = PlanType=Lifetime または有効期限が永久（本番は PlanType=Monthly・2099-12-31 の形・#977 と同じ判定）
+  const lifetimePlan = isPermanentMembership({ planType: f.PlanType, expiration: f['有効期限'] || f.ExpiryDate || null });
   const keeps = {
     premiumLifetime: lifetimePlan && (ent.paidPremiumActive === true || ent.paidPremiumVenueActive === true || ent.paidLightActive === true),
     sanrenpukuLifetime: isTruthy(f.LifetimeSanrenpuku) || isTruthy(f['三連複Lifetime']),

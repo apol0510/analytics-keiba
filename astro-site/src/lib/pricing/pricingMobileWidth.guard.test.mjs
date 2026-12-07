@@ -7,6 +7,11 @@
  * 修正: `.plan-button` に box-sizing: border-box。
  *
  * 実測（プラン出し分け 5 状態・銀行振込モーダル表示中）は PR で実施。ここでは再発の原因を固定する。
+ *
+ * MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3・§4「見た目の改善はしない」）。
+ * 同日の顧客視点の最終検査（§8.1 例外 9・スマホ表示の崩れ）: 料金ページが横にずれるのは購入の妨げなので、
+ * PC の見た目を変えない最小の CSS で直す。PC（基本の指定）は 7/31 版のまま box-sizing なし、
+ * スマホ（max-width: 768px）だけ `.plan-button { box-sizing: border-box; }`。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,10 +25,35 @@ const style = page.slice(page.indexOf('<style'), page.lastIndexOf('</style>')).r
 const rules = (sel) => [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]);
 
-test('.plan-button は幅に余白・枠を含める（box-sizing: border-box）', () => {
-  const decl = rules('.plan-button').join(';');
-  assert.match(decl, /box-sizing:\s*border-box/, '.plan-button に border-box が無い（<a> のボタンがカードからはみ出す）');
+// @media の中身を切り出す（入れ子の { } を数える）。基本の指定 = @media を除いた残り
+const mediaBlocks = [];
+let baseStyle = '';
+{
+  let pos = 0;
+  for (const m of style.matchAll(/@media[^{]*\{/g)) {
+    if (m.index < pos) continue;
+    baseStyle += style.slice(pos, m.index);
+    let depth = 0; let i = m.index + m[0].length - 1;
+    for (; i < style.length; i++) { if (style[i] === '{') depth++; else if (style[i] === '}' && --depth === 0) break; }
+    mediaBlocks.push({ query: m[0], body: style.slice(m.index + m[0].length, i) });
+    pos = i + 1;
+  }
+  baseStyle += style.slice(pos);
+}
+const mobileBlock = mediaBlocks.filter((b) => /max-width:\s*768px/.test(b.query)).map((b) => b.body).join('\n');
+const mobileStart = mobileBlock.length;
+const rulesIn = (css, sel) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]);
+
+test('.plan-button: PC（基本の指定）は 7/31 版のまま（width: 100%・box-sizing の指定なし）', () => {
+  const decl = rulesIn(baseStyle, '.plan-button').join(';');
+  assert.doesNotMatch(decl, /box-sizing/, 'PC の見た目が 7/31 版から変わる');
   assert.match(decl, /width:\s*100%/, '前提（width: 100%）が変わった');
+});
+
+test('.plan-button: スマホ（max-width: 768px）だけ border-box で、無料会員登録のボタンが横にはみ出さない', () => {
+  assert.ok(mobileStart > 0, 'スマホの @media が無い');
+  assert.match(rulesIn(mobileBlock, '.plan-button').join(';'), /box-sizing:\s*border-box/);
 });
 
 test('<a> で作ったプランボタンがある限り、上の指定が要る', () => {

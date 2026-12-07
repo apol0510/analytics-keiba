@@ -18,6 +18,7 @@ import { resolveOrderPricing } from '../../src/lib/premiumPlus/premiumPlusCoupon
 // 全会員向けキャンペーン割引。**価格はサーバーが決める**（クライアントの申告は読まない）
 import { resolveCampaignPricing, isCampaignActive } from '../../src/lib/promotions/campaignOffers.js';
 import { derivePlanFromProductName, hasOwnSpecialPrice } from '../../src/lib/payments/productName.js';
+import { customerProductName } from '../../src/lib/payments/planDisplayName.js';
 import { campaignControlStore } from '../../src/lib/promotions/campaignControlStore.js';
 import { resolveCampaignAllowed } from '../../src/lib/promotions/campaignControl.js';
 import { fromAirtableFields, resolveEntitlements } from '../../src/lib/entitlements/resolveEntitlements.js';
@@ -591,44 +592,12 @@ exports.handler = async (event, context) => {
       console.warn('⚠️ [bank-transfer] 会員限定価格の裏づけ確認に失敗:', e.message);
     }
 
-    // 販売終了した商品は**受け付けない**（2026-10-02 MK 確定・fail closed）:
-    //   - Premium 月払いの銀行振込（月額は Stripe のみ）
-    //   - Light の新規（既存の**有料** Light 会員の更新・再開だけ受け付ける）
-    // ⚠️ メール送信・Airtable への書き込みより**前**で止める（副作用ゼロ）。URL 直打ち・旧ページからの申込も同じ。
+    // 銀行振込で受け付ける商品の判定（MK 2026-12-07: 7/31 版の商品構成へ戻す）:
+    //   Light ¥4,980/30日 の新規と Premium 月払い ¥18,000/30日 を、7/31 版と同じくログイン不要で受け付ける。
+    //   判定は discontinuedBankProducts に一本化（止める商品が出たらそこで止める・メール送信・書き込みより前）。
     {
       const d = derivePlanFromProductName(orderProductName);
-      const plan = String(d.planName || '').toLowerCase();
-      let fields = null;
-      let lookupFailed = false;
-      const isLightPlan = plan === 'light' || plan === 'standard' || plan === 'ライト';
-      // Light は既存の有料会員の更新だけ。未ログインでは会員かどうかを照会せず、
-      // アドレスの有無に関係なく同じ応答（ログインのお願い）で止める
-      if (isLightPlan && !authenticated) {
-        return {
-          statusCode: 403,
-          headers,
-          body: JSON.stringify({
-            success: false, error: LOGIN_REQUIRED.lightMessage, code: LOGIN_REQUIRED.code, sideEffects: 'none',
-          }),
-        };
-      }
-      if (isLightPlan) {
-        try {
-          const KEY = process.env.AIRTABLE_API_KEY;
-          const BASE = process.env.AIRTABLE_BASE_ID;
-          if (!KEY || !BASE) throw new Error('airtable_env_missing');
-          const url = `https://api.airtable.com/v0/${BASE}/Customers?filterByFormula=`
-            + encodeURIComponent(`LOWER(TRIM({Email})) = '${email.replace(/'/g, "\\'")}'`)
-            + '&maxRecords=1';
-          const res = await fetch(url, { headers: { Authorization: `Bearer ${KEY}` } });
-          if (!res.ok) throw new Error(`airtable_${res.status}`);
-          fields = ((await res.json()).records || [])[0]?.fields || null;
-        } catch (e) {
-          lookupFailed = true;
-          console.warn('⚠️ [bank-transfer] Light 会員の確認に失敗（受け付けない）:', e.message);
-        }
-      }
-      const availability = decideBankProductAvailability({ planName: d.planName, planType: d.planType, fields, lookupFailed });
+      const availability = decideBankProductAvailability({ planName: d.planName, planType: d.planType, fields: null });
       if (!availability.ok) {
         console.log(JSON.stringify({ event: 'bank_application_rejected', code: availability.code }));
         return {
@@ -697,6 +666,8 @@ exports.handler = async (event, context) => {
       fullName: escapeHtml(fullName),
       email: escapeHtml(email),
       orderProductName: escapeHtml(orderProductName),
+      // お客様向けメールは料金ページと同じ日本語のプラン名（表示だけ・2026-12-07 例外 9）
+      customerProductName: escapeHtml(customerProductName(orderProductName)),
       transferDate: escapeHtml(transferDate),
       transferName: escapeHtml(transferName),
       remarks: escapeHtml(remarks),
@@ -823,7 +794,7 @@ exports.handler = async (event, context) => {
     const userEmailData = {
       personalizations: [{
         to: [{ email: email }],
-        subject: `【入金完了報告受付】KEIBA Analytics ${orderProductName}`
+        subject: `【入金完了報告受付】KEIBA Analytics ${customerProductName(orderProductName)}`
       }],
       from: { email: FROM_EMAIL, name: 'KEIBA Analytics' },
       content: [{
@@ -868,7 +839,7 @@ exports.handler = async (event, context) => {
       </div>
       <div class="info-row">
         <span class="label">商品:</span>
-        <span class="value">${h.orderProductName}</span>
+        <span class="value">${h.customerProductName}</span>
       </div>
       <div class="info-row">
         <span class="label">振込完了日:</span>
@@ -899,7 +870,7 @@ exports.handler = async (event, context) => {
         </li>
         <li style="margin-bottom: 10px;">
           <strong>アクセス情報送付</strong><br>
-          ${h.orderProductName} のアクセス方法をメールでお送りいたします
+          ${h.customerProductName} のアクセス方法をメールでお送りいたします
         </li>
       </ol>
     </div>
@@ -1261,6 +1232,7 @@ exports.handler = async (event, context) => {
           // ─────────────────────────────────────────────
           const updateFields = buildApplicationFields({
             currentStatus,
+            currentPaymentMethod: existingRecord.fields?.PaymentMethod || null,
             fullName,
             planName,
             planType,
@@ -1330,6 +1302,7 @@ exports.handler = async (event, context) => {
             // 🛡️ active 顧客の pending 降格を防止（メインパスと同じ単一源を使う）
             const raceUpdateFields = buildApplicationFields({
               currentStatus: raceCurrentStatus,
+              currentPaymentMethod: raceRecord.fields?.PaymentMethod || null,
               fullName,
               planName,
               planType,
@@ -1600,7 +1573,7 @@ function buildOwnerConfirmationMail({ email, confirmUrl, productName, transferDa
   <p>このメールアドレスはすでにご登録があるため、<strong>ご本人の確認がとれるまでご登録内容には反映していません</strong>。
   下のボタンから内容をご確認のうえ「確定する」を押してください。</p>
   <ul>
-    <li>商品: ${escapeHtml(productName)}</li>
+    <li>商品: ${escapeHtml(customerProductName(productName))}</li>
     <li>振込完了日: ${escapeHtml(transferDate)}</li>
     <li>振込金額: ${Number.isFinite(amount) ? `¥${amount.toLocaleString()}` : '-'}</li>
   </ul>
@@ -1673,6 +1646,7 @@ async function handleOwnerAction({ action, token, headers }) {
 
     const updateFields = buildApplicationFields({
       currentStatus: fields.Status || null,
+      currentPaymentMethod: fields.PaymentMethod || null,
       fullName: p.fullName,
       planName: p.planName,
       planType: p.planType,

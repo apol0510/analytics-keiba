@@ -18,6 +18,10 @@
  *
  * DOM は評価せず、ソース文字列を検査する（`pageGuards.test.mjs` と同型）。
  * ここが落ちたときは「昔の localStorage 判定に戻していないか」を先に疑うこと。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版のナビに「今日の予想」(/today/) は無く、/today/ は 7/31 版の無料予想へ 301。
+ *   会員の予想への入口は 7/31 版どおりナビの「マイページ」(/dashboard/・SSR・権利でカードを出す)。
+ *   A の 3 件をこの形に書き換えた。B（マイページはサーバー権威）・C（カードは権利で出す）の検査は今のまま。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,20 +49,26 @@ const REDIRECT_ONLY_PAGES = [
 ];
 
 // ── A. ナビから予想へ 1 本で行ける ──────────────────────────────
-test('上部ナビとスマホナビの両方に「今日の予想」(/today/) がある', () => {
+test('7/31 版: 上部ナビとスマホナビの両方に「マイページ」(/dashboard/) があり、マイページから予想へ行ける', () => {
   const src = read(LAYOUT);
   const header = src.slice(src.indexOf('<ul class="nav-menu"'), src.indexOf('id="mobile-nav-menu"'));
   const mobile = src.slice(src.indexOf('id="mobile-nav-menu"'), src.indexOf('<footer'));
   for (const [name, part] of [['上部ナビ', header], ['スマホナビ', mobile]]) {
-    assert.ok(part.includes('href="/today/"'), `${name} に /today/ が無い（会員が予想へ行けない）`);
-    assert.ok(part.includes('今日の予想'), `${name} に「今日の予想」の文言が無い`);
+    assert.ok(part.includes('href="/dashboard/"'), `${name} に /dashboard/ が無い（会員が予想へ行けない）`);
+    assert.ok(part.includes('マイページ'), `${name} に「マイページ」の文言が無い`);
+  }
+  // マイページのカードから各予想ページへ直接行ける（カードの出し分けは権利・下の C の検査）
+  const dash = read(DASHBOARD);
+  for (const href of ['/light-predictions/', '/light-predictions-jra/', '/premium-prediction/nankan/', '/premium-prediction/jra/']) {
+    assert.ok(dash.includes(`href="${href}"`), `マイページから ${href} へ行けない`);
   }
 });
 
-test('無料予想の入口を消していない（フッターかスマホナビに /free/ が残る）', () => {
+test('無料予想の入口を消していない（スマホナビ・フッターに /free-prediction/ が残る）', () => {
   const src = read(LAYOUT);
   const afterHeader = src.slice(src.indexOf('id="mobile-nav-menu"'));
-  assert.ok(afterHeader.includes('href="/free/"'), '無料予想の入口が消えている');
+  assert.ok(afterHeader.includes('href="/free-prediction/"'), 'スマホナビの無料予想の入口が消えている');
+  assert.ok(afterHeader.slice(afterHeader.indexOf('<footer')).includes('href="/free-prediction/nankan/"'), 'フッターの無料予想の入口が消えている');
 });
 
 test('ナビは行き先をプランで分岐しない（分岐はサーバーの /today/ が持つ）', () => {
@@ -74,13 +84,13 @@ test('ナビは行き先をプランで分岐しない（分岐はサーバー�
 });
 
 // ── /today/ ルータ ────────────────────────────────────────────
-test('/today/ は SSR で、単一源に委譲する', () => {
-  assert.ok(existsSync(join(root, ROUTER)), '/today/ ルータが存在しない');
+test('/today/ は 7/31 版に無いので SSR で 7/31 版の無料予想へ 301（クエリは引き継ぐ）', () => {
+  assert.ok(existsSync(join(root, ROUTER)), '/today/ が存在しない（共有済みのリンクが 404 になる）');
   const src = read(ROUTER);
-  assert.match(src, /export const prerender = false/, '静的化すると全員が同じ行き先に固定される');
-  assert.match(src, /resolveViewer\(/, '閲覧者の確定を単一源へ委譲していない');
-  assert.match(src, /resolvePredictionDestination\(/, '行き先の決定を単一源へ委譲していない');
+  assert.match(src, /export const prerender = false/, '静的化するとクエリを引き継げない');
+  assert.match(src, /return Astro\.redirect\('\/free-prediction\/' \+ Astro\.url\.search, 301\);/, '/today/ が 301 になっていない');
   assert.ok(!/localStorage/.test(codeOnly(src)), 'ルータが localStorage を読んでいる（サーバーで決めること）');
+  assert.match(read('netlify.toml'), /from = "\/today\/"\s*\n\s*to = "\/free-prediction\/"\s*\n\s*status = 301/, 'netlify.toml の 301 が無い');
 });
 
 // ── B. マイページはサーバー権威 ─────────────────────────────────
@@ -135,15 +145,16 @@ test('マイページを共有キャッシュへ載せない（別人へ配ら�
   assert.match(read(DASHBOARD), /private, no-store/, 'Cache-Control が private, no-store でない');
 });
 
-// ── 会場別 Light ページは 301 のみ ──────────────────────────────
-test('孤立していた Light 会場別ページは 301 のみ（予想を描画しない）', () => {
+// ── 会場別 Light ページ（7/31 版のページ）──────────────────────────────
+// MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3「7/31 版にあったページは 7/31 版の姿に戻す」）。
+// 浦和・船橋の Light ページは 7/31 版の画面で戻し、有料本文はサーバーで権利を確かめてから描く（例外 4）。
+test('会場別 Light ページは 7/31 版の画面・サーバー側認可（standard）・本文は AccessControl の内側だけ', () => {
   for (const rel of REDIRECT_ONLY_PAGES) {
     const src = read(rel);
-    assert.match(src, /Astro\.redirect\('\/light-predictions\/', 301\)/, `${rel}: 301 になっていない`);
-    const code = codeOnly(src);
-    for (const banned of ['pickLatestAndAdapt', 'AccessControl', 'gatePaidPage', 'bettingLines']) {
-      assert.ok(!code.includes(banned), `${rel}: 予想描画（${banned}）が復活している`);
-    }
+    assert.doesNotMatch(src, /Astro\.redirect\('\/light-predictions\/', 301\)/, `${rel}: 7/31 版のページが 301 のまま`);
+    assert.match(src, /gatePaidPage\(\{[\s\S]*?requiredPlan: 'standard'/, `${rel}: サーバー側認可が無い`);
+    assert.match(src, /<AccessControl requiredPlan="standard" serverVerified=\{gate\.ok === true\}[^>]*serverDenied=\{!gate\.ok\}/, `${rel}: 拒否時に本文を描かない配線が無い`);
+    assert.match(src, /\{gate\.ok && <SessionKeepAlive \/>\}/, `${rel}: keep-alive が無い`);
   }
 });
 

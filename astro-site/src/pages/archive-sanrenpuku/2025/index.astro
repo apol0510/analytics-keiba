@@ -1,12 +1,15 @@
 ---
-// ⚠️ SSR。有料本文を組み立てる前にサーバー側で認可を確定させる（2026-09-02）。
-//    以前は「静的 HTML ＋ localStorage の plan 文字列」だけで判定しており、
-//      (1) 三連複を買い切りで保有する会員（プラン=Premium + LifetimeSanrenpuku）を締め出し、
-//      (2) 非会員でも URL 直打ち / localStorage 改変で本文を読めた。
-//    判定は正本（ak_session + resolveEntitlements）へ一本化する。ページ側に独自判定を書かない。
 export const prerender = false;
-import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS } from '../../../lib/auth/paidPageGate.js';
+import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../../../components/SessionKeepAlive.astro';
+// 会員専用の三連複実績（2026-09-02 からサーバーで判定）。通らなければ 7/31 版の会員専用ページと同じ行き先へ 302。一時障害だけは 503。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: SANRENPUKU_ARCHIVE_PLANS,
+  env: process.env,
+});
+if (!gate.ok) return isTransientDenyReason(gate.reason) ? gate.response : Astro.redirect('/premium-prediction/nankan/', 302);
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 import archiveData2025_11 from '../../../data/archiveSanrenpukuResults_2025-11.json';
 import archiveData2025_12 from '../../../data/archiveSanrenpukuResults_2025-12.json';
 
@@ -64,19 +67,7 @@ const monthSummaries = months.map(month => {
 });
 
 const yearHitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 100) : 0;
-
-// ── サーバー側認可（この行より前で有料本文を組み立てない）──
-// any-of: 馬単 Premium（アップセル面）または 三連複保有（実績面）のどちらかで開く。
-const gate = await gatePaidPage({
-  request: Astro.request,
-  requiredPlan: SANRENPUKU_ARCHIVE_PLANS,
-  env: process.env, // 認可ライブラリは env を直接参照しない方針のため、ページ側で注入する
-});
-if (gate.response) return gate.response;
-for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
-
 ---
-
 
 <!DOCTYPE html>
 <html lang="ja">
@@ -269,6 +260,8 @@ for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.s
     }
 
     @media (max-width: 768px) {
+      /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
+      .view-details-button { box-sizing: border-box; }
       .title {
         font-size: 1.8rem;
       }
@@ -286,7 +279,6 @@ for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.s
   </style>
 </head>
 <body>
-    {/* ak_session の idle TTL 延長（会員確定ページのみ）*/}
     <SessionKeepAlive />
   <div class="container">
     <div class="header">

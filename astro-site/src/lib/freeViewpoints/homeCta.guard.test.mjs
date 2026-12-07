@@ -9,6 +9,10 @@
  *      中央競馬目当ての人が南関に着地していた。
  *
  * どちらも UI 改修や revert で静かに戻りやすいのでテストで固定する。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の無料予想は /free-prediction/（索引）と /free-prediction/{jra,nankan}/。
+ *   /free/・/race-viewpoints/ は 7/31 版の無料予想へ 301。トップの無料導線はヒーロー直後の会場別カード、
+ *   ナビは「無料予想 → サイト紹介 → 実績 → ご質問 → プラン」。各項目をこの 7/31 版の実物を確かめる形に書き換えた。
  */
 import { strict as assert } from 'node:assert';
 import { readFileSync, existsSync } from 'node:fs';
@@ -25,52 +29,51 @@ const t = (name, fn) => { fn(); passed += 1; console.log(`  ✓ ${name}`); };
 
 console.log('homeCta.guard');
 
-t('索引ページ /free/ が存在する（404 に戻さない）', () => {
-  assert.ok(existsSync(R('pages/free/index.astro')),
-    'pages/free/index.astro が無い。nav が南関固定に戻り JRA 目当てを取りこぼす');
+t('索引ページ /free-prediction/ が存在し、/free/ は索引へ 301（404 に戻さない）', () => {
+  assert.ok(existsSync(R('pages/free-prediction/index.astro')),
+    'pages/free-prediction/index.astro が無い。nav が南関固定に戻り JRA 目当てを取りこぼす');
+  assert.ok(readFileSync(R('pages/free/index.astro'), 'utf8').includes("return Astro.redirect('/free-prediction/' + Astro.url.search, 301);"),
+    '/free/ が 7/31 版の索引へ 301 していない');
 });
 
 t('索引ページは中央・南関の両方へリンクする', () => {
-  const idx = readFileSync(R('pages/free/index.astro'), 'utf8');
-  // href は CATEGORIES 配列の値として持つ（href={c.href}）ので、パス文字列の存在で見る。
-  assert.ok(idx.includes('/free/jra/'), '中央競馬へのパスが無い');
-  assert.ok(idx.includes('/free/nankan/'), '南関競馬へのパスが無い');
-  assert.match(idx, /href=\{c\.href\}/, 'カード自体がリンクになっていない');
+  const idx = readFileSync(R('pages/free-prediction/index.astro'), 'utf8');
+  assert.match(idx, /<a href="\/free-prediction\/jra\/" class="btn-primary">/, '中央競馬へのリンクが無い');
+  assert.match(idx, /<a href="\/free-prediction\/nankan\/" class="btn-primary">/, '南関競馬へのリンクが無い');
 });
 
 t('索引ページは買い目・評価数値を出さない', () => {
-  const idx = readFileSync(R('pages/free/index.astro'), 'utf8');
+  const idx = readFileSync(R('pages/free-prediction/index.astro'), 'utf8');
   // 「買い目は有料版で公開」という**案内文**は許可。実データの描画が無いことを見る。
   for (const banned of ['bettingLines', 'computerIndex', 'sourceComputerIndex', 'aiIndex', 'horse.pt', 'importance']) {
     assert.equal(idx.includes(banned), false, `索引ページに ${banned} が現れている`);
   }
 });
 
-t('ヒーローに無料予想への CTA がある（押せる要素ゼロに戻さない）', () => {
-  const heroStart = index.indexOf('<h1 class="hero-title"');
-  const heroEnd = index.indexOf('hero-stats-section');
-  assert.ok(heroStart > -1 && heroEnd > heroStart, 'ヒーローの範囲を特定できない');
-  const hero = index.slice(heroStart, heroEnd);
-  assert.match(hero, /<a[^>]+href="\/free\/"/,
-    'ヒーロー内（H1〜統計カードの間）に /free/ への <a> が無い');
+t('7/31 版: ヒーロー直後の会場別カードに無料予想（中央・南関）への CTA がある', () => {
+  const sel = index.slice(index.indexOf('<section class="venue-selector">'), index.indexOf('<!-- 的中実績セクション -->'));
+  assert.ok(sel.length > 0, '会場別導線の範囲を特定できない');
+  assert.match(sel, /<a href="\/free-prediction\/jra\/">🎁 無料で中央競馬予想を見る →<\/a>/);
+  assert.match(sel, /<a href="\/free-prediction\/nankan\/">🎁 無料で南関競馬予想を見る →<\/a>/);
 });
 
-t('ヒーロー CTA は統計カードより前にある（順序の逆転を防ぐ）', () => {
-  const cta = index.indexOf('hero-cta-btn');
-  const stats = index.indexOf('hero-stats-section');
-  assert.ok(cta > -1 && cta < stats, 'CTA が統計カードより後ろにある');
+t('無料 CTA は有料の実績・プレビューより前にある（順序の逆転を防ぐ）', () => {
+  const cta = index.indexOf('🎁 無料で中央競馬予想を見る');
+  const hero = index.indexOf('<section class="hero-section">');
+  assert.ok(hero > -1 && cta > hero, 'CTA がヒーローより前にある');
+  assert.ok(cta < index.indexOf('<!-- 的中実績セクション -->'), 'CTA が的中実績より後ろにある');
+  assert.ok(cta < index.indexOf('<section class="live-prediction-section"'), 'CTA が予想プレビューより後ろにある');
 });
 
-t('nav の親「無料予想」とフッターが索引を指す（南関固定に戻さない）', () => {
-  const parent = /<a href="\/free\/">[^<]*<span class="nav-icon">🔍<\/span>/;
-  assert.match(layout, parent, 'PC nav の親項目が索引を指していない');
-  assert.match(layout, /<li><a href="\/free\/">無料予想<\/a><\/li>/, 'フッターが索引を指していない');
-  assert.match(layout, /href="\/free\/"[^>]*mobile-nav-menu/, 'モバイル nav の親項目が索引を指していない');
+t('nav の親「無料予想」とモバイルは索引を指す（7/31 版のフッターは南関の無料予想）', () => {
+  assert.match(layout, /<a href="\/free-prediction\/"><span class="nav-icon">🎁<\/span> <span class="nav-text">無料予想<\/span>/, 'PC nav の親項目が索引を指していない');
+  assert.match(layout, /<li><a href="\/free-prediction\/nankan\/">無料予想<\/a><\/li>/, 'フッターの無料予想が無い');
+  assert.match(layout, /<a href="\/free-prediction\/"[^>]*><span class="mobile-nav-icon">🎁<\/span> 無料予想<\/a>/, 'モバイル nav の親項目が索引を指していない');
 });
 
 t('子項目（中央 / 南関）は直リンクのまま残る', () => {
-  assert.match(layout, /href="\/free\/jra\/"/);
-  assert.match(layout, /href="\/free\/nankan\/"/);
+  assert.match(layout, /href="\/free-prediction\/jra\/"/);
+  assert.match(layout, /href="\/free-prediction\/nankan\/"/);
 });
 
 console.log(`homeCta.guard: ${passed} 件すべて通過\n`);
@@ -102,11 +105,9 @@ t2('買い目は有料版である旨の案内が残っている', () => {
   assert.ok(board.includes('PAID_CTA'), '有料版への案内が消えている');
 });
 
-t2('各ページの title も「無料予想」で始まる', () => {
-  for (const f of ['pages/free/jra.astro', 'pages/free/nankan.astro']) {
-    const src = readFileSync(R(f), 'utf8');
-    assert.match(src, /title=\{`無料予想（/, `${f} の title が「無料予想」で始まっていない`);
-  }
+t2('7/31 版の無料予想ページも「無料予想」の名前で呼ぶ（中央の title・索引の見出し）', () => {
+  assert.match(readFileSync(R('pages/free-prediction/jra.astro'), 'utf8'), /title="中央競馬 無料予想 - KEIBA Analytics"/);
+  assert.match(readFileSync(R('pages/free-prediction/index.astro'), 'utf8'), /<h1 class="page-title">🎁 無料AI予想<\/h1>/);
 });
 
 console.log(`homeCta.guard（名称の一致）: ${passed2} 件すべて通過\n`);
@@ -121,11 +122,11 @@ const t3 = (name, fn) => { fn(); passed3 += 1; console.log(`  ✓ ${name}`); };
 
 console.log('homeCta.guard（URL と 301）');
 
-t3('旧 URL から新 URL への 301 が 3 経路とも残っている', () => {
+t3('旧 URL から 7/31 版の無料予想への 301 が 3 経路とも残っている', () => {
   for (const [from, to] of [
-    ['/race-viewpoints/', '/free/'],
-    ['/race-viewpoints/jra/', '/free/jra/'],
-    ['/race-viewpoints/nankan/', '/free/nankan/'],
+    ['/race-viewpoints/', '/free-prediction/'],
+    ['/race-viewpoints/jra/', '/free-prediction/jra/'],
+    ['/race-viewpoints/nankan/', '/free-prediction/nankan/'],
   ]) {
     const re = new RegExp(`from = "${from.replace(/\//g, '\\/')}"[\\s\\S]{0,80}?to = "${to.replace(/\//g, '\\/')}"[\\s\\S]{0,40}?status = 301`);
     assert.match(toml, re, `${from} → ${to} の 301 が無い`);
@@ -147,8 +148,8 @@ t3('_redirects にワイルドカードのフォールバックを入れない',
   }
 });
 
-t3('新 URL 側にページ実体がある', () => {
-  for (const f of ['pages/free/index.astro', 'pages/free/jra.astro', 'pages/free/nankan.astro']) {
+t3('301 の行き先（7/31 版の無料予想）にページ実体がある', () => {
+  for (const f of ['pages/free-prediction/index.astro', 'pages/free-prediction/jra.astro', 'pages/free-prediction/nankan.astro']) {
     assert.ok(existsSync(R(f)), `${f} が無い`);
   }
 });
@@ -191,26 +192,19 @@ function topLevelNavTexts(src) {
     .filter(Boolean);
 }
 
-t4('無料予想がプレビューより前にある', () => {
+t4('7/31 版の並び: 無料予想が先頭で、プランより前にある', () => {
   const texts = topLevelNavTexts(layout);
-  const free = texts.indexOf('無料予想');
-  const paid = texts.indexOf('有料版');
-  assert.ok(free > -1, 'トップ項目に「無料予想」が無い');
-  assert.ok(paid > -1, 'トップ項目に「有料版」が無い');
-  assert.ok(free < paid, `無料予想(${free}) が 有料版(${paid}) より後ろにある`);
+  assert.deepEqual(texts.slice(0, 5), ['無料予想', 'サイト紹介', '実績', 'ご質問', 'プラン'], `7/31 版の並びと違う: ${texts.join(' / ')}`);
 });
 
-t4('プレビューはトップ項目ではなく「有料版」の中にある', () => {
+t4('プレビューはトップ項目に置かない（7/31 版は無料予想に一本化）', () => {
   const texts = topLevelNavTexts(layout);
   assert.equal(texts.includes('AI予想プレビュー'), false,
     'プレビューがトップ項目に戻っている（有料導線が無料より前に出る）');
-  // 有料版 submenu の中にプレビューへのリンクがあること
-  assert.match(layout, /submenu-group-label">🎁 予想プレビュー[\s\S]{0,400}?\/free-prediction\/jra\//);
-  assert.match(layout, /submenu-group-label">🎁 予想プレビュー[\s\S]{0,400}?\/free-prediction\/nankan\//);
 });
 
 t4('料金プランへの導線が消えていない', () => {
-  assert.match(layout, /submenu-group-label">💰 料金プラン/);
+  assert.match(layout, /<a href="\/pricing\/"><span class="nav-icon">💰<\/span> <span class="nav-text">プラン<\/span><\/a>/);
   assert.ok(layout.includes('href="/pricing/"'), 'pricing へのリンクが無い');
 });
 
@@ -226,7 +220,7 @@ t4('モバイル nav も同じ並びになっている', () => {
   const start = layout.indexOf('<nav class="mobile-nav-menu"');
   assert.ok(start > -1, 'モバイル nav 本体が見つからない');
   const mb = layout.slice(start, layout.indexOf('</nav>', start));
-  assert.ok(mb.indexOf('🔍</span> 無料予想') < mb.indexOf('💎</span> 有料版'),
+  assert.ok(mb.indexOf('🎁</span> 無料予想') > -1 && mb.indexOf('🎁</span> 無料予想') < mb.indexOf('💰</span> プラン'),
     'モバイルでも無料予想を先に出す');
   assert.equal(mb.includes('AI予想プレビュー'), false,
     'モバイル nav にプレビューがトップ項目として残っている');
@@ -251,14 +245,14 @@ t5('サイト全体から旧名称「AI予想プレビュー」が消えてい�
     'nav は「有料版」なのに旧名称が残っている（同じものが 2 つの名前で呼ばれる）');
 });
 
-t5('フッターでも無料予想が有料版プレビューより先にある', () => {
+t5('フッターでも無料予想が料金プランより先にある（7/31 版）', () => {
   const i = layout.lastIndexOf('footer-links');
   const foot = layout.slice(layout.indexOf('footer-links'));
   assert.ok(i > -1, 'フッターが見つからない');
   const free = foot.indexOf('>無料予想<');
-  const paid = foot.indexOf('>有料版プレビュー<');
+  const paid = foot.indexOf('>料金プラン<');
   assert.ok(free > -1, 'フッターに「無料予想」が無い');
-  assert.ok(paid > -1, 'フッターに「有料版プレビュー」が無い');
+  assert.ok(paid > -1, 'フッターに「料金プラン」が無い');
   assert.ok(free < paid, 'フッターでも無料を先に出す');
 });
 

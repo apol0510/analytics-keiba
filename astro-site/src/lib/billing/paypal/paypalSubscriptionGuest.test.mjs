@@ -2,6 +2,9 @@
  * 未ログイン（無料会員・初めての方）の定期課金の申込（2026-10-21 不具合修正）。
  * 無料会員はセッションを持たないため、ログイン必須では月額・年額へ進めなかった（ログイン↔料金ページの往復）。
  * 入力メールで会員を決め、custom_id の recordId に固定する。偽の PayPal・Airtable・Redis で通す（ネットワークに出ない）。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ はカード申込を持たず、未ログインの方も銀行振込のフォームに
+ *   メールを入力して申し込む。入口 Function の検査は変えず、料金ページの部分だけをその形に書き換えた。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -171,13 +174,14 @@ test('ログイン中は従来どおりセッションの会員（メールは�
 });
 
 const root = (p) => fileURLToPath(new URL(`../../../../${p}`, import.meta.url));
-test('入口と料金ページ: セッションがあればメールを渡さない・未ログインはメール入力で進む（ログインの往復にしない）', () => {
+test('入口: セッションがあればメールを渡さない・料金ページ（7/31 版）は未ログインでも振込フォームのメール入力で進む（ログインの往復にしない）', () => {
   const fn = readFileSync(root('netlify/functions/monthly-create-checkout.js'), 'utf8');
   assert.match(fn, /const email = recordId \? '' : String\(body\.email \|\| ''\)/);
   const page = readFileSync(root('src/pages/pricing.astro'), 'utf8');
-  const i = page.indexOf('function show(html, btn)'); const js = page.slice(i, page.indexOf('})();', i));
-  assert.match(js, /err === 'email_required'\) return askEmail\(planId, btn\)/);
-  assert.match(js, /JSON\.stringify\(email \? \{ plan: planId, email: email \} : \{ plan: planId \}\)/);
-  assert.match(js, /get\('plan'\)/, '?plan= で戻ったら申込を再開する');
-  assert.match(page, /<div class="checkout-message" id="monthlyMessage"/, 'フォームを入れるので p ではなく div');
+  // カード申込（ログイン必須・?plan= の再開）を持たない
+  assert.doesNotMatch(page, /monthly-create-checkout|\/login\/\?next=\/pricing\/|askEmail/);
+  // 振込フォームはメール入力を持ち、ログインを求めずに申込 Function へ送る
+  assert.match(page, /<input type="email" id="email"/);
+  assert.match(page, /email: document\.getElementById\('email'\)\.value,/);
+  assert.match(page, /fetch\('\/\.netlify\/functions\/bank-transfer-application'/);
 });

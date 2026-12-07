@@ -1,10 +1,8 @@
 ---
-// 【2026-08-31】静的化。コース解説は**日付にも会員状態にも依存しない**読み物で、
-// frontmatter に import も Astro.request も無い。SSR のままだと 1 アクセス 1 Function 実行
-// になるため CDN 配信へ移す。**出力される HTML は同一。**
-// ⚠️ CLAUDE.md「『当日』を出すページはビルド時に日付を決めない（SSR 必須）」の対象外。
-//    本文中の「当日の状態を最重視」等は**記事の文章**であって日付計算ではない。
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+// 静的化（内容はビルド時に決まる。SSR のままだと 1 アクセスごとに Function が起動する）
 export const prerender = true;
+import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 ---
 <!DOCTYPE html>
 <html lang="ja">
@@ -824,8 +822,6 @@ export const prerender = true;
         </nav>
 
         <h1>船橋競馬場1600m完全攻略ガイド</h1>
-<p class="ak-course-compare-link" style="margin: 12px 0; font-size: 15px;"><a href="/course/compare/" style="color: #2563eb; font-weight: bold;">📊 南関4場のコースを一覧で比べる（直線・1番人気の成績・勝率の高い馬番）</a></p>
-<p class="ak-venue-hub-link" style="margin: 12px 0; font-size: 15px;"><a href="/free/nankan/funabashi/" style="color: #2563eb; font-weight: bold;">🏇 今日の船橋競馬の無料予想と最近の的中を見る →</a></p>
 
         <div class="highlight-box">
             <strong>📊 船橋1600mマイル戦の詳細データ分析</strong><br>
@@ -1238,22 +1234,24 @@ export const prerender = true;
             <h2 style="color: white; border: none; font-size: 22px; margin-top: 0;">🚀 AI予想で的中率を最大化！</h2>
             <p style="font-size: 16px; margin: 15px 0;">
                 KEIBA AnalyticsのAI機械学習モデルが<br>
-                <span style="font-size: 26px; font-weight: bold;">的中率70%（全レース実測）</span>
+                <span style="font-size: 26px; font-weight: bold;">的中率{UMATAN_ALL.percent}%{RECOVERY_ALL_PHRASE}を実現</span>
             </p>
 
             <div class="stats-grid" style="margin: 25px 0;">
                 <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
-                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">70%</div>
+                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">{UMATAN_ALL.percent1}%</div>
                     <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">AIモデル精度</div>
                 </div>
+                {RECOVERY_ALL && (
                 <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
-                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">10,000+</div>
-                    <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">学習データ数</div>
+                    <div style="font-size: 32px; font-weight: bold; color: #f5576c;">{RECOVERY_ALL.percent1}%</div>
+                    <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">回収率</div>
                 </div>
+                )}
             </div>
 
             <div class="cta-buttons">
-                <a href="/free/nankan/funabashi/" class="cta-button cta-button-primary">
+                <a href="/free-prediction/nankan/" class="cta-button cta-button-primary">
                     まずは無料予想を試す
                 </a>
                 <a href="/pricing/" class="cta-button cta-button-secondary">
@@ -1593,5 +1591,6 @@ export const prerender = true;
         // Astroのページ遷移対応
         document.addEventListener('astro:page-load', initCharts);
     </script>
+    <RecoveryFooter light />
 </body>
 </html>

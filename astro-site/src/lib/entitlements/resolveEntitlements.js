@@ -43,6 +43,7 @@
 import { normalizePlan, normalizeVenueAccess, CANONICAL_VENUES } from '../auth/planNormalization.js';
 import { resolvePromotionalGrants, PROMO_WRITABLE_FIELDS } from './promotionalGrants.js';
 import { honorsGrantDespiteWithdrawal } from './comebackPolicy.js';
+import { isPermanentMembership } from '../payments/bankPaymentFlow.js';
 
 // アカウント全体を拒否する Status（＝ログインも不可）。memberResolution.js の SUSPENDED_STATUS に
 // 揃え、ユーザー要件の明示状態（withdrawn / closed）を加える。'test' は下の isTestAccount で扱う。
@@ -159,9 +160,15 @@ export function resolveEntitlements(customer, now = Date.now(), opts = {}) {
   const lifetimeBilling = planTypeLower === 'lifetime';
 
   // pending は登録済みだが有料権限未確定＝Free 扱い（有料判定に入れない）。
-  // **買い切り（PlanType=Lifetime）は退会で消さない**（2026-10-15 MK 確定「買い切り等の独立した既存権利を意図せず消さない」）。
+  // **買い切り（PlanType=Lifetime または有効期限が永久）は退会で消さない**（2026-10-15 MK 確定「買い切り等の独立した既存権利を意図せず消さない」）。
   // 退会で止まるのは月額・年払いなど期間のある契約だけ。
-  const withdrawnLifetimeKept = withdrawal && accountOpen && lifetimeBilling;
+  // ⚠️ 本番の買い切り会員は PlanType=Monthly・有効期限 2099-12-31 の形（2026-12-07 読み取り確認）。判定は isPermanentMembership（#977 と同じ）。
+  const rawExpiry = c.expiresAt ?? c.validUntil;
+  const expiryYmd = rawExpiry instanceof Date || typeof rawExpiry === 'number'
+    ? (Number.isFinite(toMillis(rawExpiry)) ? new Date(toMillis(rawExpiry)).toISOString().slice(0, 10) : null)
+    : rawExpiry;
+  const permanentContract = isPermanentMembership({ planType: c.planType, expiration: expiryYmd });
+  const withdrawnLifetimeKept = withdrawal && accountOpen && permanentContract;
   if (withdrawnLifetimeKept) reasons.push('WITHDRAWN_LIFETIME_KEPT');
   const paidEffective = (accountUsable || withdrawnLifetimeKept) && !pending;
   if (pending) reasons.push('PENDING');

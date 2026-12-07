@@ -1,6 +1,9 @@
 /**
  * nankanCourseCompare.test.mjs — 南関4場の横断比較ページの数字が各コース記事の表と一致すること
  *   node --test src/lib/seo/*.test.mjs
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。比較ページ（/course/compare/）は 7/31 版に無いので、/course/ への 301 と、
+ * 301 先へ内部リンクを張らないことを確かめる形にした。直線の長さ・「2025年最新版」の検査は事実の正しさの検査なので変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,15 +64,16 @@ test('見どころの 3 件はデータから決まる', () => {
   assert.equal(courseSlug(strongestGate()), 'ooi-1800m');
 });
 
-test('比較ページは全記事へリンクし、ハブ・各場・ブログ一覧・各記事から比較ページへリンクする', () => {
+test('比較ページは 7/31 版に無いので /course/ へ 301・ハブ・各場・ブログ一覧・各記事から 301 先へリンクしない', () => {
   const page = read('src/pages/course/compare.astro');
-  assert.match(page, /courseUrl\(/);
+  assert.match(page, /export const prerender = false;/);
+  assert.match(page, /return Astro\.redirect\('\/course\/' \+ Astro\.url\.search, 301\);/);
   for (const c of [...COURSES, ...OTHER_COURSES]) assert.ok(courseUrl(c).startsWith('/blog/course/') && courseUrl(c).endsWith('/'));
   for (const p of ['src/pages/course.astro', 'src/pages/blog.astro', ...VENUES.map((v) => `src/pages/course/${v.id}.astro`)]) {
-    assert.ok(read(p).includes('href="/course/compare/"'), `${p}: 比較ページへのリンクが無い`);
+    assert.equal(read(p).includes('href="/course/compare/"'), false, `${p}: 301 先へリンクしている`);
   }
   for (const c of [...COURSES, ...OTHER_COURSES]) {
-    assert.ok(read(`${ARTICLE_DIR}${courseSlug(c)}.astro`).includes('href="/course/compare/"'), `${courseSlug(c)}: 比較ページへのリンクが無い`);
+    assert.equal(read(`${ARTICLE_DIR}${courseSlug(c)}.astro`).includes('href="/course/compare/"'), false, `${courseSlug(c)}: 301 先へリンクしている`);
   }
 });
 

@@ -7,6 +7,10 @@
  *   - CTA は /free-prediction/ を有料版プレビューとして案内する
  *   - details の開閉状態が識別できる
  *   - 意味別の多色 + 記号（色だけに依存しない）
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版に /free/jra/・/free/nankan/（見どころボード）は無く、
+ *   7/31 版の無料予想 /free-prediction/jra/・/nankan/ へ 301 する。部品の検査は今のまま残し、
+ *   ページ・ナビの 2 件だけを「301 で 7/31 版の無料予想へ・ナビの無料予想は /free-prediction/」に書き換えた。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -88,13 +92,14 @@ test('有料データを読むモジュールを import していない', () => 
 
 // ─── CTA ──────────────────────────────────────────────────────
 
-test('CTA は /free-prediction/ を有料版プレビューとして案内する', () => {
+test('CTA は /free-prediction/ を案内する（7/31 版: /free/ のページは /free-prediction/ の同じ会場へ 301）', () => {
   assert.ok(board.includes('PAID_CTA'), 'CTA 定義を使っていない');
   assert.ok(board.includes('freeUrl'), '/free-prediction/ へのリンクが無い');
   assert.equal(board.includes('出走馬・印を見る'), false, '旧 CTA 文言が残っている');
-  for (const p of pages) {
-    assert.ok(/freeUrl="\/free-prediction\/(jra|nankan)\/"/.test(p), 'ページが /free-prediction/ を渡していない');
-  }
+  ['jra', 'nankan'].forEach((c, i) => {
+    assert.ok(pages[i].includes(`return Astro.redirect('/free-prediction/${c}/' + Astro.url.search, 301);`),
+      `/free/${c}/ が 7/31 版の /free-prediction/${c}/ へ 301 していない`);
+  });
 });
 
 // ─── details の開閉状態 ───────────────────────────────────────
@@ -136,16 +141,17 @@ test('ページは SSR のまま（最新開催日を出すため）', () => {
   }
 });
 
-test('2026-08-20: nav に掲載し noindex を解除した', () => {
+test('7/31 版: nav の「無料予想」は /free-prediction/ を PC・モバイル・フッターに置く（/free/ は 301）', () => {
   for (const p of pages) {
-    assert.equal(p.includes('noindex={true}'), false, 'noindex を戻してはいけない（nav 掲載済みのため）');
+    assert.equal(p.includes('noindex={true}'), false, 'noindex を戻してはいけない');
   }
   const layout = readFileSync(join(ROOT, 'src/layouts/BaseLayout.astro'), 'utf-8');
-  for (const href of ['/free/jra/', '/free/nankan/']) {
-    assert.ok(layout.includes(href), `nav に ${href} が無い`);
+  for (const href of ['/free-prediction/jra/', '/free-prediction/nankan/']) {
+    assert.ok(layout.includes(`href="${href}"`), `nav に ${href} が無い`);
   }
   assert.ok(layout.includes('無料予想'), 'nav のラベル（無料予想）が無い');
   // PC ナビ / モバイルナビ / フッターの 3 経路すべてに導線がある
-  const count = (layout.match(/\/free\//g) || []).length;
+  const count = (layout.match(/href="\/free-prediction\//g) || []).length;
   assert.ok(count >= 5, `導線が足りない（${count} 箇所）。PC・モバイル・フッターに置くこと`);
+  assert.equal(/href="\/free\//.test(layout), false, '7/31 版に無い /free/ へ直接リンクしている');
 });

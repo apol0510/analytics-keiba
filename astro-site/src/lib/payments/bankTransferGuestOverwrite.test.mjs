@@ -11,7 +11,7 @@
  *   3. 確定リンクはそのアドレス宛てにだけ届き、確定すると初めて反映される（1 回限り）
  *   4. ログイン中の本人は従来どおり自分のレコードを更新できる・他人のアドレスは 403
  *   5. 新規のお客様は従来どおり新規作成
- *   6. Light / Premium Plus の未ログイン申込はアドレスに関係なく同じ応答
+ *   6. 未ログイン申込はアドレスに関係なく同じ応答（Premium Plus は止める・Light は受け付ける＝MK 2026-12-07）
  */
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -277,16 +277,29 @@ test('確定前にレコードのアドレスが変わっていたら反映し�
   assert.equal(writes.length, 0);
 });
 
-test('Light / Premium Plus の未ログイン申込はアドレスに関係なく同じ応答で止まる', async () => {
-  for (const productName of ['Light Annual (¥24,800)', 'Premium Plus (¥68,000)']) {
-    const a = await call(form({ email: 'paid@example.test', productName }));
-    const b = await call(form({ email: 'nobody@example.test', productName }));
-    assert.equal(a.status, 403, productName);
-    assert.deepEqual(a.body, b.body, productName);
-    assert.equal(a.body.code, 'login_required');
-  }
+test('Premium Plus の未ログイン申込はアドレスに関係なく同じ応答で止まる', async () => {
+  const productName = 'Premium Plus (¥68,000)';
+  const a = await call(form({ email: 'paid@example.test', productName }));
+  const b = await call(form({ email: 'nobody@example.test', productName }));
+  assert.equal(a.status, 403, productName);
+  assert.deepEqual(a.body, b.body, productName);
+  assert.equal(a.body.code, 'login_required');
   assert.equal(writes.length, 0);
   assert.equal(mails.length, 0);
+});
+
+// MK 2026-12-07: Light は 7/31 版と同じくログイン不要で申し込める。
+// 登録済みかどうかを応答から推測させない（同じ応答）・既存会員のレコードは未ログインの申込で書き換えない。
+test('Light の未ログイン申込は受け付け、アドレスに関係なく同じ応答・既存会員のレコードは書き換えない', async () => {
+  const productName = 'Light Annual (¥24,800)';
+  const before = JSON.stringify(db.get('recPaid'));
+  const a = await call(form({ email: 'paid@example.test', productName }));
+  const b = await call(form({ email: 'nobody@example.test', productName }));
+  assert.equal(a.status, 200, productName);
+  assert.equal(b.status, 200, productName);
+  assert.deepEqual(a.body, b.body, productName);
+  assert.equal(JSON.stringify(db.get('recPaid')), before);
+  assert.equal(writes.some((w) => w.recordId === 'recPaid'), false);
 });
 
 test('利用者の入力は HTML メールにエスケープして入る', async () => {

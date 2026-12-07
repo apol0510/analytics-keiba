@@ -5,6 +5,10 @@
  *   /free-prediction/ = 有料版プレビュー（主目的は有料転換。無料登録 CTA で有料 CTA と競合させない）
  *
  * 過去（8/20 以前）の「/free-prediction/ = 無料予想」と混同した変更を検知する。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版は「/free-prediction/{jra,nankan}/ = 無料予想の本体・無料登録の入口
+ *   （全頭は無料登録・買い目は有料）」で、/free/ は 7/31 版の無料予想へ 301。ページ役割の 2 件をこの形に書き換えた
+ *   （GA4・spec の記述の検査は今のまま）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,21 +21,28 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf-8');
 const board = read('src/components/RaceViewpointsBoard.astro');
 const markup = board.slice(board.indexOf('<section class="rvb">'), board.indexOf('<script is:inline>'));
 
-test('/free/ は無料登録の入口を持つ（無料獲得の主入口）', () => {
+test('7/31 版: /free/ は /free-prediction/ の同じ会場へ 301（無料登録の入口は 7/31 版の無料予想が持つ）', () => {
   for (const c of ['jra', 'nankan']) {
-    assert.ok(read(`src/pages/free/${c}.astro`).includes('<RaceViewpointsBoard'), `/free/${c}/ が無料予想ボードを使っていない`);
+    assert.ok(read(`src/pages/free/${c}.astro`).includes(`return Astro.redirect('/free-prediction/${c}/' + Astro.url.search, 301);`),
+      `/free/${c}/ が 7/31 版の無料予想へ 301 していない`);
   }
+  // 見どころボードの部品は残す（7/31 版の画面では使わない）。部品の登録入口の形は今のまま
   // レースを開かなくても辿れる登録入口がある（アコーディオンの外・一覧の後に 1 つ / 2026-09-27 #600）
   const box = markup.indexOf('class="rvb-signupbox"');
   assert.ok(box > -1, '登録入口が無い');
   assert.match(markup.slice(box, box + 900), /href="\/free-signup\/"/);
 });
 
-test('/free-prediction/ は有料版プレビュー: 有料導線を持ち、無料登録 CTA を置かない', () => {
+test('7/31 版: /free-prediction/ は無料予想の本体（全頭は無料登録・買い目は有料の 2 つの導線を分けて持つ）', () => {
   for (const c of ['jra', 'nankan']) {
     const src = read(`src/pages/free-prediction/${c}.astro`);
     assert.ok(src.includes('href="/pricing/"'), `${c}: 有料導線が無い`);
-    assert.equal(src.includes('/free-signup/'), false, `${c}: 無料登録 CTA がある（有料 CTA と競合させない）`);
+    // 無料登録で解放するのは全頭だけ（買い目は有料）
+    const free = src.slice(src.indexOf('<div class="locked-content locked-free">'), src.indexOf('<div class="locked-content locked-paid">'));
+    assert.ok(free.includes('href="/free-signup/"') && free.includes('出走全頭をフル解放'), `${c}: 無料登録の入口が全頭解放の枠に無い`);
+    assert.equal(free.includes('/pricing/'), false, `${c}: 無料登録の枠に有料導線が混ざっている`);
+    const paid = src.slice(src.indexOf('<div class="locked-content locked-paid">'));
+    assert.ok(paid.slice(0, 900).includes('href="/pricing/"') && !paid.slice(0, 900).includes('/free-signup/'), `${c}: 買い目の枠が有料導線だけになっていない`);
   }
 });
 

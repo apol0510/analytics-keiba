@@ -32,7 +32,8 @@ import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js
 installAirtableCallMeter({ source: 'confirm-bank-payment' });
 import { SUPPORT_EMAIL, ADMIN_EMAIL } from './config/email-config.js';
 import { resolveVerifiedSender } from '../../src/lib/payments/senderIdentity.js';
-import { buildConfirmationFields, isLowerThanActivePlan } from '../../src/lib/payments/bankPaymentFlow.js';
+import { customerPlanName, customerPlanTypeLabel } from '../../src/lib/payments/planDisplayName.js';
+import { buildConfirmationFields, confirmationEmailView, isLowerThanActivePlan } from '../../src/lib/payments/bankPaymentFlow.js';
 import {
   buildPremiumConversionFields, assertOnlyConversionFields, PREMIUM_CONVERSION_TAG,
 } from '../../src/lib/payments/premiumConversion.js';
@@ -120,8 +121,8 @@ function confirmationEmailHtml({ fullName, plan, planType, expiration }) {
       いつもご利用いただきありがとうございます。
     </p>
     <table style="width:100%;margin:20px 0;border-collapse:collapse;">
-      <tr><td style="padding:8px 0;color:#94a3b8;">プラン</td><td style="padding:8px 0;font-weight:700;color:#e2e8f0;">${plan}</td></tr>
-      <tr><td style="padding:8px 0;color:#94a3b8;">お支払い区分</td><td style="padding:8px 0;color:#e2e8f0;">${planType}</td></tr>
+      <tr><td style="padding:8px 0;color:#94a3b8;">プラン</td><td style="padding:8px 0;font-weight:700;color:#e2e8f0;">${customerPlanName(plan, planType)}</td></tr>
+      <tr><td style="padding:8px 0;color:#94a3b8;">お支払い区分</td><td style="padding:8px 0;color:#e2e8f0;">${customerPlanTypeLabel(planType)}</td></tr>
       <tr><td style="padding:8px 0;color:#94a3b8;">ご利用期間</td><td style="padding:8px 0;font-weight:700;color:#e2e8f0;">${periodLabel}</td></tr>
     </table>
     <p style="line-height:1.7;color:#e2e8f0;">
@@ -506,11 +507,10 @@ exports.handler = async (event) => {
         apiKey: SENDGRID_API_KEY,
         to: email,
         subject: '【KEIBA Analytics】ご入金を確認いたしました',
+        // 三連複の買い切りは プラン / PlanType / 有効期限 を書かないので、商品名と「永久アクセス」を出す
         html: confirmationEmailHtml({
           fullName,
-          plan: confirmation.fields['プラン'],
-          planType: confirmation.fields['PlanType'],
-          expiration: confirmation.expiration
+          ...confirmationEmailView(confirmation),
         })
       }).catch((e) => {
         // メール失敗で昇格を巻き戻さない。PaymentEmailSent は既に true なので手動再送が必要

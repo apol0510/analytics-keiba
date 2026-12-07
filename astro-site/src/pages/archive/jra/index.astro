@@ -1,13 +1,9 @@
 ---
-import { publicRate } from '../../../lib/results/recoveryVisibility.js';
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import { umatanRecovery } from '../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import ArchiveStickyCta from '../../../components/ArchiveStickyCta.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import CumulativeRecovery from '../../../components/CumulativeRecovery.astro';
-import { simulatedMonthRate } from '../../../lib/results/simulatedRateDisplay.js';
-import SimulatedCardNote from '../../../components/SimulatedCardNote.astro';
-import { summarizeAiDays, summarizeCumulative, AI_POINTS_NOTE } from '../../../lib/results/aiBetPoints.js';
 
 export const prerender = true;
 
@@ -23,15 +19,12 @@ let allMonths: Array<{
   hitRate: string;
   totalPayout: number;
   returnRate: string | null;
-  simulatedRate: string | null;
 }> = [];
-let cumulative: ReturnType<typeof summarizeCumulative> = null;
 
 try {
   if (existsSync(archivePath)) {
     const fileContent = readFileSync(archivePath, 'utf-8');
     const allData = JSON.parse(fileContent);
-    cumulative = summarizeCumulative(allData);
 
     const monthsMap = new Map<string, any[]>();
     allData.forEach((entry: any) => {
@@ -53,14 +46,12 @@ try {
       entries.forEach((entry) => {
         totalRaces += entry.totalRaces;
         totalHitRaces += entry.hitRaces;
-        totalBetAmount += entry.betAmount;
         totalPayout += entry.totalPayout;
       });
 
       const hitRate = totalRaces > 0 ? ((totalHitRaces / totalRaces) * 100).toFixed(1) : '0.0';
-      // 回収率は AI レース別算定（単一源 lib/results/aiBetPoints.js）。算定がそろった日だけで数える
-      const ai = summarizeAiDays(entries);
-      const returnRate = ai.recoveryRate != null ? ai.recoveryRate.toFixed(1) : null;
+      // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
+      const returnRate = umatanRecovery(entries)?.percent1 ?? null;
 
       allMonths.push({
         year,
@@ -71,8 +62,7 @@ try {
         totalHitRaces,
         hitRate,
         totalPayout,
-        returnRate,
-        simulatedRate: simulatedMonthRate(entries)
+        returnRate
       });
     });
 
@@ -98,21 +88,15 @@ for (const m of allMonths) {
 }
 
 const pageTitle = '中央競馬（JRA）的中実績アーカイブ';
-const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ。月別の的中記録と配当金額を完全公開。';
+const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ。月別の的中記録と配当金額。';
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
   <div class="archive-jra-hub">
     <div class="page-header">
       <h1 class="title">🏆 的中実績アーカイブ</h1>
-      <p class="subtitle">中央競馬（JRA）すべての的中記録を完全公開</p>
-      <p class="description">
-        開催日ごとの的中レースと配当を、月別・日別にご覧いただけます。<br>
-        有料版で配信した予想が、どのレースで的中したかを確かめてください。
-      </p>
+      <p class="subtitle">中央競馬（JRA）すべての的中記録</p>
     </div>
-
-    <CumulativeRecovery cumulative={cumulative} label="中央競馬" />
 
     <div class="cta-box">
       <p class="cta-text">
@@ -150,17 +134,11 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
                 <div class="month-stat-value">{monthData.hitRate}%</div>
                 <div class="month-stat-label">的中率</div>
               </div>
-              {monthData.simulatedRate != null && (
-                <div class="month-stat">
-                  <div class="month-stat-value">{monthData.simulatedRate}%</div>
-                  <div class="month-stat-label">回収率</div>
-                </div>
-              )}
-              {publicRate(monthData.returnRate) != null && (
-                <div class="month-stat">
-                  <div class={`month-stat-value ${parseFloat(monthData.returnRate) >= 100 ? 'profit' : ''}`}>{monthData.returnRate}%</div>
-                  <div class="month-stat-label">回収率</div>
-                </div>
+              {monthData.returnRate != null && (
+              <div class="month-stat">
+                <div class={`month-stat-value ${parseFloat(monthData.returnRate) >= 100 ? 'profit' : 'loss'}`}>{monthData.returnRate}%</div>
+                <div class="month-stat-label">回収率</div>
+              </div>
               )}
               <div class="month-stat">
                 <div class="month-stat-value">{monthData.daysCount}日</div>
@@ -187,19 +165,12 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
 
     <div class="back-link">
       <a href="/archive/">← アーカイブトップ</a>
-      <a href="/archive/nankan/">南関アーカイブ</a>      <a href="/free-prediction/jra/archive/">開催日別の予想と結果</a>
+      <a href="/archive/nankan/">南関アーカイブ</a>
       <a href="/pricing/">プレミアム予想</a>
     </div>
 
-    <div class="results-notice">
-      <p>※ {AI_POINTS_NOTE}です。</p>
-      <p>※ 掲載されている的中率・収支データは、AIモデルが算出した買い目パターンに基づく理論値です。実際の収支はお客様の購入点数・金額配分により異なります。</p>
-      <p>※ 本サービスで提示する買い目は複数パターンの候補を含むため、表示点数と集計上の基準点数が異なる場合があります。</p>
-    </div>
-
-    {allMonths.some((m) => m.simulatedRate != null) && <SimulatedCardNote />}
   </div>
-  <ArchiveStickyCta market="jra" />
+<RecoveryFooter />
 </BaseLayout>
 
 <style>
@@ -379,20 +350,16 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
   .results-notice p { font-size: 0.75rem; color: rgba(148, 163, 184, 0.6); line-height: 1.7; margin: 0; }
 
   @media (max-width: 768px) {
+    /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
+    .view-details-button { box-sizing: border-box; }
+    .year-groups, .year-group, .months-grid { grid-template-columns: minmax(0, 1fr); }
+    .month-card { padding: 1.5rem; }
+    .month-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    .month-stat { padding: 1rem 0.5rem; }
+    .month-stat-value { font-size: 1.4rem; }
     .title { font-size: 1.8rem; }
     .month-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
     .month-title { font-size: 2rem; }
     .month-stats-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-  @media (max-width: 768px) {
-    .month-stats-grid .month-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  }
-  .months-grid { grid-template-columns: minmax(0, 1fr); }
-  .month-card, .view-details-button, .year-heading { box-sizing: border-box; max-width: 100%; }
-  .month-stat { min-width: 0; }
-  @media (max-width: 768px) {
-    .month-card { padding: 1.25rem; }
-    .month-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-    .year-heading { flex-wrap: wrap; gap: 0.25rem 1rem; }
   }
 </style>

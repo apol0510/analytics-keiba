@@ -79,7 +79,7 @@ const markRow = (marks) => marks.filter((m) => m.kind !== 'main');
               🎯 メインレース {v.mainRace.raceNumber}R{v.mainRace.raceName && <span> {v.mainRace.raceName}</span>}
             </p>
             <p class="nda-main-bet">
-              有料版の買い目（馬単 {v.mainRace.betPoints}点）:
+              有料版の買い目（馬単{v.mainRace.betPoints != null && ` ${v.mainRace.betPoints}点`}）:
               <strong> {v.mainRace.honmei} {v.mainRace.displayArrow} {v.mainRace.displayPartners.join('・')}</strong>
             </p>
             <p class="nda-main-result">
@@ -143,8 +143,8 @@ const markRow = (marks) => marks.filter((m) => m.kind !== 'main');
         メインレース以外の買い目・抑え・AI総合指数は有料版でご覧いただけます。
       </p>
       <p class="nda-cta">
-        <a href="/free/nankan/" class="nda-btn primary">今日の南関 無料予想を見る</a>
-        <a href="/free-prediction/nankan/" class="nda-btn">有料版の予想を見る</a>
+        <a href="/free-prediction/nankan/" class="nda-btn primary">今日の南関 無料予想を見る</a>
+        <a href="/pricing/" class="nda-btn">有料版の予想を見る</a>
         <a href="/pricing/" class="nda-btn">料金プラン</a>
       </p>
     </aside>
@@ -160,7 +160,7 @@ const markRow = (marks) => marks.filter((m) => m.kind !== 'main');
     </nav>
     <p class="nda-links">
       <a href="/archive/nankan/">南関 的中実績アーカイブ</a>
-      <a href="/results-showcase/nankan/">昨日の買い目（南関）</a>
+      <a href="/results-showcase/nankan/">最新の買い目（南関）</a>
       <a href="/free-prediction/jra/archive/">中央競馬の予想アーカイブ</a>
     </p>
   </main>

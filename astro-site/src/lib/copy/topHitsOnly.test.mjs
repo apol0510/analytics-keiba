@@ -60,21 +60,36 @@ test('的中 0 の日は 0 のタイルを出さない（合計配当 0・最高
   assert.equal(topHitView(null).hitCount, 0);
 });
 
-test('トップに分母・的中率・合計購入点数を出さない', () => {
+test('トップの「昨日の的中結果」は 7/31 版のとおり的中数/レース数・的中率を記録された値から出す・購入点数は表示方式が出すときだけ', () => {
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3・§2 で共通原則の「不的中・分母を出さない」より優先）
   const src = stripComments(read('src/pages/index.astro'));
-  assert.ok(!/hitCount\}\s*\/\s*\{/.test(src), '的中の分母（{hitCount}/{totalCount}）');
-  assert.ok(!/totalCount/.test(src), 'totalCount');
-  assert.ok(!/Results\.hitRate\}/.test(src), '的中率のタイル');
-  assert.ok(!src.includes('合計購入点数'), '合計購入点数');
-  assert.ok(!/totalBetPoints/.test(src), 'totalBetPoints');
-  assert.ok(!/racePurchasedPoints/.test(src), 'レースごとの購入点数');
+  for (const v of ['yesterdayResults', 'yesterdayJraResults']) {
+    assert.ok(src.includes(`{${v}.hitCount}/{${v}.totalCount}`), `${v}: 7/31 版の的中数/レース数`);
+    assert.ok(src.includes(`{${v}.totalBetPoints}点`), `${v}: 7/31 版の合計購入点数`);
+    // MK 2026-12-07: 記録の 1 レース 5 点は配信の点数と合わないので、点数・回収率は表示方式（recoveryMode.js）が出すときだけ
+    assert.ok(src.includes(`{${v}.totalBetPoints != null && (`), `${v}: 購入点数は出すときだけ`);
+    assert.ok(src.includes(`{${v}.recoveryRate != null && (`), `${v}: 回収率は出すときだけ`);
+  }
+  assert.match(src, /umatanDayPointsShown\(latestResult\)/);
+  assert.match(src, /recoveryRate: umatanDayRecovery\(latestResult\)\?\.rate \?\? null/);
+  assert.match(src, /hitCount: latestResult\.hitRaces/, '的中数はアーカイブの記録値');
+  assert.match(src, /totalCount: latestResult\.totalRaces/, 'レース数はアーカイブの記録値');
+  assert.ok(!/racePurchasedPoints/.test(src), 'レースごとの購入点数（7/31 版に無い）');
 });
 
-test('トップの的中数・合計配当は 0 のとき出さない', () => {
+test('トップの的中レース一覧は今のデータ（isHit・umatan.payout）を読む・表示の形は 7/31 版のまま（例外 6）', () => {
+  // 7/31 版は race.hit で絞っていたが、今のデータは isHit なので一覧が空になっていた
   const src = read('src/pages/index.astro');
-  for (const v of ['yesterdayResults', 'yesterdayJraResults']) {
-    assert.ok(src.includes(`{${v}.hitCount > 0 && (`), `${v}: 的中数のバッジ`);
-    assert.ok(src.includes(`{${v}.totalPayout > 0 && (`), `${v}: 合計配当`);
-  }
-  assert.ok(src.includes('yesterdayResults?.hitRaceList.map('), '南関の的中レース一覧は topHitView から');
+  assert.ok(src.includes('{latestResult?.races?.filter(race => race.isHit ?? race.hit).map(race => ('), 'isHit を読む');
+  assert.ok(src.includes('Number(race.umatan?.payout ?? race.payout ?? 0).toLocaleString()'), '払戻は umatan.payout');
+  assert.ok(src.includes('<div class="yesterday-race-card">'), '7/31 版の表示の形');
+  assert.ok(src.includes('{race.betType}{racePointsShown(race) != null && `${racePointsShown(race)}点`}'), '点数は表示方式が出すときだけ');
+  const latest = JSON.parse(read('src/data/archiveResults.json'))[0];
+  if (latest.hitRaces > 0) assert.ok(latest.races.some((r) => r.isHit ?? r.hit), '最新日の的中レースが一覧に出る');
+});
+
+test('トップの合計配当・的中レース一覧はアーカイブの記録値から出す（固定値を書かない）', () => {
+  const src = read('src/pages/index.astro');
+  assert.match(src, /totalPayout: latestResult\.totalPayout/, '南関の合計配当');
+  assert.match(src, /totalPayout: latestJraResult\.totalPayout/, '中央の合計配当');
 });

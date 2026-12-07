@@ -8,6 +8,9 @@
  *   - 割引 offer は 0 円になれない（無料は grant 側の責務）
  *   - 任意価格は「値上げ」「安すぎ」を通さない
  *   - 無料付与の offer は価格を持たない
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。/pricing/ の通常価格の 1 件で、銀行振込の Premium 月払い ¥18,000 を
+ *   「無い」から「7/31 版どおり非表示の枠（{false && (...)}）の中にだけある」へ書き換えた。他の価格の突き合わせは不変。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,7 +82,7 @@ test('listOffers はティア・種類で絞れる（UI の 3 つの選択肢）
 
 // ═══ 通常価格が /pricing/ と一致する ═════════════════════════════════
 
-test('通常価格が pricing.astro の実装と一致する（ズレたら落ちる）', () => {
+test('通常価格が pricing.astro（7/31 版）の実装と一致する（ズレたら落ちる）', () => {
   const page = readFileSync(
     fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
   const calls = [...page.matchAll(/openBankModal\('([^']+)',\s*(\d+),\s*'(\w+)'\)/g)]
@@ -88,9 +91,11 @@ test('通常価格が pricing.astro の実装と一致する（ズレたら落�
 
   const find = (plan) => calls.find((c) => c.plan === plan);
   assert.equal(find('Light').amount, REGULAR_PRICE.light_monthly, 'Light の通常価格がズレている');
-  // Premium 月額は Stripe（2026-10-02〜）。銀行振込の月払いは /pricing/ に無いこと
-  assert.equal(find('Premium Monthly'), undefined, '販売終了した銀行振込の月払いが /pricing/ に残っている');
-  // 2026-10-11: 新規の月払い（Stripe）も全面停止。/pricing/ に月額の申込ボタンは無い（定価表は無料特典の換算用に残す）
+  // 7/31 版: 銀行振込の Premium 月払い ¥18,000 のカードは {false && (...)} の中（画面に出さない）。カードの月額申込は無い
+  const hiddenStart = page.indexOf('{false && (');
+  const monthlyAt = page.indexOf("openBankModal('Premium Monthly', 18000, 'monthly')");
+  assert.ok(hiddenStart > 0 && monthlyAt > hiddenStart && monthlyAt < page.indexOf(')}', hiddenStart), 'Premium 月払いのカードが非表示の枠の外にある');
+  assert.equal(calls.filter((c) => c.plan === 'Premium Monthly').length, 1);
   assert.doesNotMatch(page, /data-checkout=/);
   assert.equal(REGULAR_PRICE.premium_monthly, planById('premium').amountYen, 'Premium 月額（Stripe）の通常価格がズレている');
   assert.equal(find('Premium Annual').amount, REGULAR_PRICE.premium_annual, 'Premium 年額の通常価格がズレている');

@@ -1,3 +1,6 @@
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版の画面（トップ・無料予想）には「次のレース」の帯・ライブ盤が無い。
+//   部品の配置を求めていた guard 2 件を「部品は買い目系を参照しない（今のまま）・7/31 版のページには置かない」に書き換えた。
+//   部品と純関数の検査は今のまま（Functions のポーリング間引きの検査も今のまま）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -117,13 +120,14 @@ test('レースが無ければ何も出さない', () => {
   assert.equal(headline(b, at('12:00')).state, 'none');
 });
 
-test('guard: 部品は単一源だけを使い、買い目系フィールドを参照しない', () => {
+test('guard: 部品は単一源だけを使い、買い目系フィールドを参照しない（7/31 版の無料予想には置かない）', () => {
   const src = readFileSync(new URL('../components/FreeLiveRaceBoard.astro', import.meta.url), 'utf-8');
   assert.match(src, /from '\.\.\/lib\/freeLiveBoard\.js'/);
   for (const banned of ['bettingLines', 'umatan', 'payout', 'isMainRace', 'mainRace']) assert.ok(!src.includes(banned), banned);
   for (const page of ['jra', 'nankan']) {
     const p = readFileSync(new URL(`../pages/free-prediction/${page}.astro`, import.meta.url), 'utf-8');
-    assert.match(p, new RegExp(`<FreeLiveRaceBoard cat="${page}" model=\\{model\\} />`));
+    assert.ok(!p.includes('<FreeLiveRaceBoard'), `${page}: 7/31 版の無料予想にライブ盤を足している`);
+    assert.match(p, /<BaseLayout\s/, `${page}: 7/31 版の無料予想ページが読めない`);
   }
 });
 
@@ -190,13 +194,18 @@ test('buildNextRaceFeed: 今日以降だけ・許可したキーだけ・時刻�
   }
 });
 
-test('guard: 次のレース部品は買い目系を参照せず、対象ページすべてに置かれている', () => {
+test('guard: 次のレース部品は買い目系を参照しない（7/31 版のトップ・無料予想には置かない）', () => {
   for (const f of ['../components/NextRaceStrip.astro', '../components/CountdownRing.astro', './nextRaceFeed.js']) {
     const src = readFileSync(new URL(f, import.meta.url), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const banned of ['bettingLines', 'umatan', 'payout', 'isMainRace', 'mainRace', 'gtag']) assert.ok(!src.includes(banned), `${f}: ${banned}`);
   }
-  for (const page of ['index', 'free/index', 'free/jra', 'free/nankan', 'free-prediction/index']) {
-    assert.match(readFileSync(new URL(`../pages/${page}.astro`, import.meta.url), 'utf-8'), /<NextRaceStrip /, page);
+  // 7/31 版のトップ・無料予想には「次のレース」の帯は無い（/free/ は 7/31 版の無料予想へ 301）
+  for (const page of ['index', 'free-prediction/index', 'free-prediction/jra', 'free-prediction/nankan']) {
+    const src = readFileSync(new URL(`../pages/${page}.astro`, import.meta.url), 'utf-8');
+    assert.ok(!src.includes('<NextRaceStrip '), `${page}: 7/31 版に無い帯を足している`);
+  }
+  for (const page of ['free/index', 'free/jra', 'free/nankan']) {
+    assert.match(readFileSync(new URL(`../pages/${page}.astro`, import.meta.url), 'utf-8'), /return Astro\.redirect\('\/free-prediction\/[a-z/]*' \+ Astro\.url\.search, 301\);/, page);
   }
 });
 
@@ -261,12 +270,17 @@ test('applyLive: 順次反映するが archive の確定値は上書きしない
   assert.equal(races[2].startAt, '2026-11-04T06:40:00.000Z');
 });
 
-test('guard: 無料予想に埋め込む実績バナーも的中だけ（分母・0 件を出さない・2026-11-25 MK・共通 A-2）', () => {
+test('guard: 無料予想に埋め込む実績バナーは 7/31 版の形（的中数/レース数・回収率の横にもバナーの下にも文言を足さない・算定条件は最下部）', () => {
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md・§2 で共通原則の「分母を出さない」より優先）
   const src = readFileSync(new URL('../components/ResultsShowcaseBanner.astro', import.meta.url), 'utf-8');
   const markup = src.split('---').slice(2).join('---');
-  assert.ok(!markup.includes('totalRaces'), '分母（totalRaces）を出している');
-  assert.ok(!/hitRaces\}\s*\//.test(markup), '的中数 / 総数 の形が残っている');
-  assert.match(markup, /Number\(view\.hitRaces\) > 0 &&/, '的中 0 件でも件数を出している');
+  assert.match(markup, /\{view\.hitRaces\}\/\{view\.totalRaces\}/, '7/31 版の的中数/レース数');
+  assert.doesNotMatch(markup, /（シミュレーション）|回収率※/, '回収率の横の文言（MK 2026-12-07 最終指示で外す）');
+  assert.doesNotMatch(markup, /RecoveryCondition|参考試算|recovery-subnote/, 'バナーの下の説明（MK 2026-12-07 に外した）');
+  // バナーを置く無料予想のページには最下部の算定条件
+  for (const page of ['../pages/free-prediction/nankan.astro', '../pages/free-prediction/jra.astro']) {
+    assert.match(readFileSync(new URL(page, import.meta.url), 'utf-8'), /<RecoveryFooter /, `${page}: 最下部の算定条件`);
+  }
 });
 
 // ── ポーリングの間引き（Functions 起動の削減・2026-12-02）──────────────────

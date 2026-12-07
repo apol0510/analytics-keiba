@@ -147,7 +147,8 @@ test('補償はない・返品特約（保証なし／返金なし）は申込�
   const card = readFileSync(new URL('../../components/PremiumPlusPassCard.astro', import.meta.url), 'utf8');
   assert.doesNotMatch(card, /追加でお届け/);
   assert.match(card, /キャンセル・返金は承っておりません/);
-  assert.match(card, /保証するものではありません/);
+  // 「的中・回収を保証するものではありません」は MK が求めていない免責として外した（復元仕様 §8.1・例外 9）。返品特約（返金なし）は残す
+  assert.doesNotMatch(card, /保証するものではありません/);
   // 隠さない: display:none / hidden / 極小文字にしない
   const terms = /\.ppp-terms \{([^}]*)\}/.exec(card)[1];
   assert.doesNotMatch(terms, /display:\s*none|visibility:\s*hidden/);

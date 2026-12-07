@@ -13,33 +13,51 @@ export interface Props {
     serverVerified?: boolean;
     /** サーバーが判定した閲覧ティア（`resolveEntitlements().effectiveTier`）。古い localStorage の補正に使う */
     serverTier?: string;
+    /**
+     * サーバー（`gatePaidPage`）がこの閲覧者を通さなかったら true（2026-12-07・7/31 版の画面へ戻す）。
+     * 7/31 版と同じ案内（料金プランを見る / ログイン）を**サーバーで**描き、ログイン画面へは送らない。
+     * ⚠️ このとき <slot />（有料本文）は**描画しない**＝ HTML に有料本文が含まれない。
+     */
+    serverDenied?: boolean;
+    /** 拒否理由（gatePaidPage の reason）。'entitlement_denied' 以外は未ログイン向けの案内を出す */
+    serverDenyReason?: string;
 }
 
-const { requiredPlan, showUpgrade = true, serverVerified = false, serverTier = '' } = Astro.props;
+const { requiredPlan, showUpgrade = true, serverVerified = false, serverTier = '', serverDenied = false, serverDenyReason = '' } = Astro.props;
+const deniedSignedIn = serverDenied && serverDenyReason === 'entitlement_denied';
+// 2026-12-07 例外 9（顧客視点の最終検査）: ログイン済みの会員に「会員登録が必要です」「ログイン」を出さない。
+// 表示名はクライアントの getPlanDisplayName（7/31 版）と同じ。
+const REQUIRED_PLAN_NAME: Record<string, string> = {
+    'free': '無料プラン', 'standard': 'Lightプラン', 'premium': 'プレミアムプラン', 'Premium Predictions': 'Premium Predictions（馬単）',
+    'Premium Sanrenpuku': 'Premium Sanrenpuku（馬単+三連複）', 'Premium Combo': 'Premium Combo（馬単+三連複）', 'Premium Plus': 'Premium Plus（1鞍超精密）',
+};
+const requiredPlanName = REQUIRED_PLAN_NAME[requiredPlan] || 'プレミアムプラン';
+const memberTitle = `このコンテンツは「${requiredPlanName}」でご覧いただけます`;
 ---
 
-<div id="access-control" data-required-plan={requiredPlan} data-server-verified={serverVerified ? '1' : '0'} data-server-tier={serverTier}>
+<div id="access-control" data-required-plan={requiredPlan} data-server-verified={serverVerified ? '1' : '0'} data-server-tier={serverTier} data-server-denied={serverDenied ? '1' : '0'} data-server-denied-signed-in={deniedSignedIn ? '1' : '0'}>
     <!-- 読み込み中表示 -->
-    <div id="loading-state" class="access-loading">
+    <div id="loading-state" class:list={['access-loading', { hidden: serverDenied }]}>
         <div class="spinner"></div>
         <p>アクセス権限を確認中...</p>
     </div>
     
-    <!-- コンテンツ表示エリア -->
+    <!-- コンテンツ表示エリア（サーバーが拒否したときは本文を描画しない） -->
     <div id="content-area" class="hidden">
-        <slot />
+        {!serverDenied && <slot />}
     </div>
     
     <!-- アクセス拒否メッセージ -->
-    <div id="access-denied" class="access-denied hidden">
+    <div id="access-denied" class:list={['access-denied', { hidden: !serverDenied }]}>
         <div class="denied-icon">🔒</div>
-        <h2>このコンテンツをご覧いただくには会員登録が必要です</h2>
-        <p class="denied-message"></p>
+        <h2 class="denied-title" data-member-title={memberTitle}>{deniedSignedIn ? memberTitle : 'このコンテンツをご覧いただくには会員登録が必要です'}</h2>
+        <p class="denied-message">{serverDenied && !deniedSignedIn ? 'より詳細な予想をご覧いただくには、会員登録とプランのアップグレードが必要です。' : ''}</p>
         
         {showUpgrade && (
             <div class="upgrade-options">
-                <a href="/pricing/" class="upgrade-btn primary">料金プランを見る</a>
-                <a href="/login/" class="upgrade-btn secondary">ログイン</a>
+                <!-- ゲスト: 7/31 版（料金プランを見る / ログイン）。ログイン済みの会員: アップグレード（三連複は Premium 会員ならマイページの「三連複を追加」） -->
+                <a href="/pricing/" class="upgrade-btn primary denied-primary">{deniedSignedIn ? 'プランをアップグレード' : '料金プランを見る'}</a>
+                {!deniedSignedIn && <a href="/login/" class="upgrade-btn secondary denied-login">ログイン</a>}
             </div>
         )}
     </div>
@@ -378,6 +396,42 @@ const { requiredPlan, showUpgrade = true, serverVerified = false, serverTier = '
         } catch (e) { /* 表示用の補正なので失敗しても閲覧は通す */ }
     }
 
+    /** 表示用の実効プラン（退会・期限切れは Free）。権限の判定には使わない */
+    function displayEffectivePlan(plan) {
+        try {
+            if (localStorage.getItem('isWithdrawalRequested') === 'true' || localStorage.getItem('isExpired') === 'true') return 'Free';
+            const validUntil = localStorage.getItem('validUntil');
+            if (validUntil && validUntil !== 'null' && new Date(validUntil) < new Date()) return 'Free';
+        } catch (e) { /* 読めなければ plan のまま */ }
+        return normalizePlanName(plan || 'Free');
+    }
+
+    /**
+     * ログイン済みの会員向けの案内（2026-12-07 例外 9）。「会員登録が必要です」「ログイン」は出さない。
+     * 三連複のページで、三連複を買える Premium 会員（馬単）は、マイページの「三連複を追加」へ送る
+     * （料金ページには三連複が無い）。それ以外の会員は料金ページのアップグレードへ。
+     */
+    function showMemberDenied(accessDenied, requiredPlan, plan) {
+        const effective = displayEffectivePlan(plan);
+        const name = getPlanDisplayName(effective);
+        const title = accessDenied.querySelector('.denied-title');
+        if (title && title.dataset.memberTitle) title.textContent = title.dataset.memberTitle;
+        const deniedMessage = accessDenied.querySelector('.denied-message');
+        if (deniedMessage) deniedMessage.textContent = `現在のプラン: ${name !== '不明なプラン' ? name : '無料プラン'}`;
+        const login = accessDenied.querySelector('.denied-login');
+        if (login) login.remove();
+        const primary = accessDenied.querySelector('.denied-primary');
+        if (!primary) return;
+        const canAddSanrenpuku = requiredPlan === 'Premium Sanrenpuku' && (effective === 'Premium' || effective === 'Premium Predictions');
+        if (canAddSanrenpuku) {
+            primary.setAttribute('href', '/dashboard/#add-sanrenpuku');
+            primary.textContent = '三連複を追加';
+        } else {
+            primary.setAttribute('href', '/pricing/');
+            primary.textContent = 'プランをアップグレード';
+        }
+    }
+
     async function checkAccess() {
         const accessControl = document.getElementById('access-control');
         const loadingState = document.getElementById('loading-state');
@@ -385,6 +439,26 @@ const { requiredPlan, showUpgrade = true, serverVerified = false, serverTier = '
         const accessDenied = document.getElementById('access-denied');
         
         const requiredPlan = accessControl.dataset.requiredPlan;
+
+        // サーバーが拒否したページ: 本文は HTML に無い。案内の文言だけを決める（権限の判定には使わない）
+        if (accessControl.dataset.serverDenied === '1') {
+            loadingState.classList.add('hidden');
+            accessDenied.classList.remove('hidden');
+            if (accessControl.dataset.serverDeniedSignedIn === '1') {
+                let plan = null;
+                try { plan = getCurrentUserPlan().plan; } catch (e) { /* 表示用。読めなければ無料プランとして案内する */ }
+                showMemberDenied(accessDenied, requiredPlan, plan);
+            } else {
+                // 無料会員・期限切れ・退会の会員はサーバーのセッションを持たない（ログインはこの端末の表示用の情報だけ）。
+                // ログイン済みなので「会員登録が必要です」「ログイン」ではなく、アップグレードの案内にする。
+                // 有料プランの表示用情報が残っている人（セッション切れ）は、ログインし直せば見られるので 7/31 版の案内のまま。
+                try {
+                    const { user, plan } = getCurrentUserPlan();
+                    if (user && displayEffectivePlan(plan) === 'Free') showMemberDenied(accessDenied, requiredPlan, plan);
+                } catch (e) { /* 読めなければ 7/31 版の案内のまま */ }
+            }
+            return;
+        }
         
         try {
             // 認証状態の取得（2026-02-09更新: Lifetime対応）
@@ -459,12 +533,7 @@ const { requiredPlan, showUpgrade = true, serverVerified = false, serverTier = '
                         deniedMessage.textContent = 'より詳細な予想をご覧いただくには、会員登録とプランのアップグレードが必要です。';
                     }
                 } else {
-                    const currentPlanName = getPlanDisplayName(plan);
-                    // Light は 2026-10-02 に新規募集を停止した。Light 向けページの案内で「Light プランが必要」と出すと
-                    // 申し込めないプランへ誘導してしまうため、有料プラン（中央版・南関版・Premium）として案内する。
-                    const requiredPlanName = (requiredPlan === 'standard') ? '有料プラン（Premium 中央版・南関版・Premium）' : getPlanDisplayName(requiredPlan);
-                    
-                    deniedMessage.textContent = `現在のプラン: ${currentPlanName}\nこのコンテンツには「${requiredPlanName}」以上のプランが必要です。`;
+                    showMemberDenied(accessDenied, requiredPlan, plan);
                 }
             }
         } catch (error) {

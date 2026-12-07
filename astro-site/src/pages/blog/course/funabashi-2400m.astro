@@ -1,20 +1,26 @@
 ---
+import RecoveryFooter from '../../../components/RecoveryFooter.astro';
+import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
-const title = "船橋競馬場2400m攻略ガイド 超長距離戦 | KEIBA Analytics";
+const title = "船橋競馬場2400m攻略ガイド超長距離戦 | KEIBA Analytics";
 const description = "船橋競馬場2400m超長距離レースのデータ分析。わずか1レースのみの極少データと統計的注意点を詳しく解説。13番枠勝利、2番人気的中の特殊事例。";
+const keywords = "船橋競馬,2400m,超長距離,馬番,人気,勝率,データ分析,南関東,地方競馬,予想,攻略,極少データ";
 const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
 ---
 
 <BaseLayout title={title} description={description} canonical={canonical} image="/course_data/funabashi_2400m.png" type="article">
+    <!-- SEO メタタグ -->
+    <meta slot="head" name="keywords" content={keywords} />
+    <meta slot="head" name="author" content="KEIBA Analytics" />
 
     <!-- 構造化データ (JSON-LD) -->
     <script slot="head" type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "船橋競馬場2400m攻略ガイド 超長距離戦",
+      "headline": "船橋競馬場2400m攻略ガイド超長距離戦",
       "description": "船橋競馬場2400m超長距離レースのデータ分析。わずか1レースのみの極少データと統計的注意点を詳しく解説。",
       "author": {
         "@type": "Organization",
@@ -971,8 +977,6 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
         </nav>
 
         <h1>船橋競馬場2400m攻略ガイド 超長距離戦</h1>
-<p class="ak-course-compare-link" style="margin: 12px 0; font-size: 15px;"><a href="/course/compare/" style="color: #2563eb; font-weight: bold;">📊 南関4場のコースを一覧で比べる（直線・1番人気の成績・勝率の高い馬番）</a></p>
-<p class="ak-venue-hub-link" style="margin: 12px 0; font-size: 15px;"><a href="/free/nankan/funabashi/" style="color: #2563eb; font-weight: bold;">🏇 今日の船橋競馬の無料予想と最近の的中を見る →</a></p>
 
         <div class="highlight-box">
             <strong>📊 船橋2400m超長距離戦のデータ分析</strong><br>
@@ -1305,23 +1309,25 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
             <h2>🚀 AI予想で的中率を最大化！</h2>
             <p>
                 KEIBA AnalyticsのAI機械学習モデルが<br>
-                <span style="font-size: 26px; font-weight: bold;">的中率70%（全レース実測）</span><br>
+                <span style="font-size: 26px; font-weight: bold;">的中率{UMATAN_ALL.percent}%{RECOVERY_ALL_PHRASE}を実現</span><br>
                 <span style="font-size: 14px;">※十分なデータがある距離での実績</span>
             </p>
 
             <div class="ai-stats-grid">
                 <div class="ai-stat-card">
-                    <div class="ai-stat-value">70%</div>
+                    <div class="ai-stat-value">{UMATAN_ALL.percent1}%</div>
                     <div class="ai-stat-label">AIモデル精度</div>
                 </div>
+                {RECOVERY_ALL && (
                 <div class="ai-stat-card">
-                    <div class="ai-stat-value">10,000+</div>
-                    <div class="ai-stat-label">学習データ数</div>
+                    <div class="ai-stat-value">{RECOVERY_ALL.percent1}%</div>
+                    <div class="ai-stat-label">回収率</div>
                 </div>
+                )}
             </div>
 
             <div class="cta-buttons">
-                <a href="/free/nankan/funabashi/" class="cta-button cta-button-primary">
+                <a href="/free-prediction/nankan/" class="cta-button cta-button-primary">
                     まずは無料予想を試す
                 </a>
                 <a href="/pricing/" class="cta-button cta-button-secondary">
@@ -1379,4 +1385,5 @@ const canonical = "https://analytics.keiba.link/blog/course/funabashi-2400m/";
         console.log('船橋2400mは1レースのみの極少データのため、グラフ表示を行いません');
         console.log('データ不足による統計的価値なしのため、視覚的表現を避けています');
     </script>
+<RecoveryFooter light />
 </BaseLayout>

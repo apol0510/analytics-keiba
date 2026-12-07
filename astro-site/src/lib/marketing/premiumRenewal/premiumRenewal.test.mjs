@@ -4,6 +4,9 @@
  * 対象（実際に支払った Premium 月払いだけ）/ 期限境界 / 更新・再開・年払い等への切替後の停止 /
  * 配信停止・バウンス・suppression / 二重送信防止・冪等性 / 本文の価格が /pricing/ と一致 /
  * 更新率・復帰率の集計 / Light と名前空間・env・cron が分かれていること を固定する。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。/pricing/ の Premium 月払いが 7/31 版の銀行振込 ¥18,000 に戻ったので、
+ * 本文の検査は「カード月額の申込が無い間は実送信しない」を明示して確かめる形に書き換えた。
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,22 +81,21 @@ test('Light と名前空間が分かれている（同じ会員・周期でも�
   assert.equal(PREMIUM_RENEWAL_CAMPAIGN_TYPE, 'premium-renewal:v1');
 });
 
-test('本文: 価格は /pricing/ の Premium 月額（Stripe）と同じ・割引や特典を書かない・ログイン経由の /pricing/', async () => {
+test('本文: 価格は Stripe の Premium 月額と同じ・割引や特典を書かない・ログイン経由の /pricing/（7/31 版の /pricing/ にカード月額が無い間は実送信しない）', async () => {
   const pricing = readFileSync(`${ROOT}src/pages/pricing.astro`, 'utf8');
   const { planById } = await import('../../billing/stripePlans.js');
   assert.equal(planById('premium').amountYen, PREMIUM_MONTHLY_YEN, 'Stripe の Premium 月額と本文の金額がずれている');
   // 2026-10-11 MK 確定: 新規の月払いは全面停止（/pricing/ に月額の申込ボタンは無い）。
   // この本文は Stripe 月額を案内するため、月払いが閉じている間は cron が実送信しない（dry-run 固定）ことを固定する。
   const { MONTHLY_SALES_OPEN } = await import('../../billing/stripePlans.js');
-  if (!MONTHLY_SALES_OPEN) {
-    assert.doesNotMatch(pricing, /data-checkout=/);
-    const cron = readFileSync(`${ROOT}netlify/functions/cron-premium-renewal-reminder.js`, 'utf8');
-    assert.match(cron, /const sales = await resolveMonthlySalesChannel\(process\.env\);/);
-    assert.match(cron, /const mode = gateModeOnStripeSales\(resolveMode\(process\.env\), sales\);/);
-  } else {
-    assert.match(pricing, /data-checkout="premium"/, '/pricing/ に Premium 月額（Stripe）の申込ボタンが無い');
-  }
-  assert.equal(/openBankModal\('Premium Monthly'/.test(pricing), false, '販売終了した銀行振込の月払いが /pricing/ に残っている');
+  // MK 2026-12-07: 7/31 版へ回帰。/pricing/ の Premium 月払いは 7/31 版の銀行振込 ¥18,000（236d7e72）で、
+  //   カード月額（この本文が案内する ¥4,980）の申込は無い。よってこの本文は実送信しない（dry-run 固定）ことを固定する。
+  assert.equal(MONTHLY_SALES_OPEN, false, 'カード月額の申込が無いのに案内メールを実送信できる');
+  assert.doesNotMatch(pricing, /data-checkout=/);
+  const cron = readFileSync(`${ROOT}netlify/functions/cron-premium-renewal-reminder.js`, 'utf8');
+  assert.match(cron, /const sales = await resolveMonthlySalesChannel\(process\.env\);/);
+  assert.match(cron, /const mode = gateModeOnStripeSales\(resolveMode\(process\.env\), sales\);/);
+  assert.match(pricing, /openBankModal\('Premium Monthly', 18000, 'monthly'\)/, '7/31 版の Premium 月払い（銀行振込）が /pricing/ に無い');
   for (const stage of [STAGE.PRE, STAGE.POST]) {
     const m = renderPremiumRenewalEmail({ stage, cycle: '2026-10-05', name: '山田' });
     assert.ok(m.text.includes(`¥4,980／月・中央＋南関・クレジットカードで毎月自動更新・決済代行：${PROVIDER}`));

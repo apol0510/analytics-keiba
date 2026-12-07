@@ -1,6 +1,9 @@
 /**
  * 三連複の訴求統一（2026-10-03 MK 確定・docs/PREDICTION_ACQUISITION.md §6）の固定。
  * 「点数を絞る」「少点数」中心の旧訴求を、送信されうるメール・有料/販売ページに出さない。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。販売ページは 7/31 版の訴求（三連複絞り込み機能）を忠実に維持するので、
+ * ページの検査を「7/31 版の訴求で揃っている・混在しない」に書き換えた。送信されうるメールの検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,26 +42,24 @@ test('停止リストは実在する campaign・理由付き／旧訴求が無�
   }
 });
 
-test('有料・販売ページの三連複導線は「レース選別」の訴求に統一（旧訴求の文言が無い）', () => {
-  const pages = [
-    'src/pages/premium-prediction/jra.astro', 'src/pages/premium-prediction/nankan.astro',
-    'src/pages/premium-sanrenpuku.astro', 'src/pages/premium-sanrenpuku-jra.astro',
-    'src/pages/sanrenpuku-demo.astro', 'src/pages/dashboard.astro',
-    'src/pages/archive-sanrenpuku/[year]/[month].astro', 'src/pages/archive-sanrenpuku-jra/[year]/[month].astro',
-    'src/pages/archive-sanrenpuku-all/index.astro',
-  ];
-  for (const p of pages) {
-    const s = read(p);
-    // 表示されるマークアップだけを見る（frontmatter / CSS / スクリプト / コメントは除く）
-    const body = s.slice(s.indexOf('---', 3) + 3)
-      .replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '')
-      .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
-    assert.equal(OLD_PITCH.test(body), false, `${p}: 三連複の旧訴求が残っている（${(body.match(OLD_PITCH) || [])[0]}）`);
-  }
+test('有料・販売ページの三連複導線は 7/31 版の訴求（三連複絞り込み機能）で揃っている（MK 2026-12-07）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。販売ページの文言は 7/31 版（「三連複絞り込み機能」「6〜9点前後まで整理」）を忠実に維持する。
+  //   2026-10-03 の「レース選別」訴求は 7/31 版の画面には無い。メールの旧訴求の停止（上の 2 件）は変えない。
+  const PITCH = '三連複絞り込み機能では、相手候補が広いレースでも、ボタン操作だけで買い目を6〜9点前後まで整理できます。';
   for (const p of ['src/pages/premium-prediction/jra.astro', 'src/pages/premium-prediction/nankan.astro']) {
-    assert.match(read(p), /今日、三連複で狙うべきレース/, p);
-    assert.match(read(p), /推奨レースの予想を取得する/, p);
+    const s = read(p);
+    assert.ok(s.includes(PITCH), `${p}: 7/31 版の三連複の訴求が無い`);
+    assert.ok(s.includes('✨ 三連複絞り込み機能を使う'), `${p}: 三連複への導線が無い`);
+    // 7/31 版の画面に無い訴求へ部分的に差し替えない（ページ内で訴求が食い違う）
+    assert.doesNotMatch(s, /今日、三連複で狙うべきレース|推奨レースの予想を取得する/, `${p}: 訴求が混在している`);
   }
+  assert.match(read('src/pages/premium-prediction/jra.astro'), /<a href="\/premium-sanrenpuku-jra\/" class="btn-sample">✨ 三連複絞り込み機能を使う<\/a>/);
+  assert.match(read('src/pages/premium-prediction/nankan.astro'), /<a href="\/sanrenpuku-demo\/" class="btn-sample">/);
+  assert.match(read('src/pages/sanrenpuku-demo.astro'), /<h1>高性能AI三連複の自動絞り込み機能 実体験<\/h1>/);
+  for (const p of ['src/pages/archive-sanrenpuku/[year]/[month].astro', 'src/pages/archive-sanrenpuku-jra/[year]/[month].astro', 'src/pages/archive-sanrenpuku-all/index.astro']) {
+    assert.ok(read(p).includes('Premium Sanrenpuku 一つで両方の三連複（AI自動絞り込み）が使えます'), `${p}: 7/31 版の下部 CTA の訴求`);
+  }
+  // 取得一覧の部品（今のコード）のラベルは従来どおり
   assert.match(read('src/components/acquisition/SrpRecommendedRaces.astro'), /推奨レースの予想を取得する/);
   assert.match(read('src/components/acquisition/AcquisitionRaceList.astro'), /product === 'srp' \? '推奨レースの予想を取得する' : '予想を取得する'/);
 });

@@ -1,18 +1,28 @@
 ---
-import { publicRate } from '../lib/results/recoveryVisibility.js';
-// ⚠️ SSR。有料本文を組み立てる前にサーバー側で認可を確定させる（2026-08-08）。
-//    prerender=true のままだと静的 HTML に有料本文が入り、localStorage の書き換えだけで読めてしまう。
+import RecoveryFooter from '../components/RecoveryFooter.astro';
+import { UMATAN_NANKAN, RECOVERY_NANKAN } from '../lib/marketing/siteHitRate.js';
 export const prerender = false;
-import BaseLayout from '../layouts/BaseLayout.astro';
+import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../components/SessionKeepAlive.astro';
-import { gatePaidPage, PAID_PAGE_HEADERS } from '../lib/auth/paidPageGate.js';
+// 有料ページの認可（2026-12-07・7/31 版の画面へ戻す）: ak_session と Airtable の正本でサーバーが判定する。
+// 通らなければ 7/31 版と同じ案内（料金プランを見る / ログイン）をサーバーで描く（ログイン画面へ送らない・
+// 有料本文は AccessControl が描画しない＝ HTML に含めない）。一時障害だけは 503（再ログインを促さない）。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: 'standard',
+  env: process.env,
+});
+if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
+const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
+import BaseLayout from '../layouts/BaseLayout.astro';
 import AccordionClickClose from '../components/AccordionClickClose.astro';
 import RaceAccordionClickClose from '../components/RaceAccordionClickClose.astro';
 import AccessControl from '../components/AccessControl.astro';
 import ProgressBarConfidence from '../components/ProgressBarConfidence.astro';
 import { processRaceData, normalizeHorseData, getRoleDisplayConfig, validateDataIntegrity, getHorseConfidenceFromMark, calculateMarkBasedConfidence, convertToStarRating, getRecommendationStars, generateStandardizedBets, calculateScoreBasedStats, getPredictionDataWithStrategies, calculateProgressBarConfidence } from '../lib/shared-prediction-logic.js';
 import { convertToYesterdayResults, getLatestDayData, convertToSanrenpukuYesterdayResults, getLatestSanrenpukuDayData } from '../lib/archive-utils.js';
-import { AI_POINTS_NOTE } from '../lib/results/aiBetPoints.js';
 import { getRaceTier, PLAN_ACCESS } from '../lib/race-config.js';
 import { generateMinorHorseComment } from '../lib/horseEnrichment.js';
 import HorseMainCard from '../components/HorseMainCard.astro';
@@ -21,17 +31,6 @@ import archiveSanrenpukuResults from '../data/archiveSanrenpukuResults.json';
 import { pickLatestAndAdapt } from '../lib/adaptLatestPrediction.js';
 import { injectHorseStatsNankan } from '../lib/injectHorseStatsNankan.js';
 import { injectEntriesRecentRacesNankan } from '../lib/injectEntriesRecentRacesNankan.js';
-
-// ── サーバー側認可（この行より前で有料データを組み立てない）──
-// 判定は既存の単一源に委譲: ak_session（本人特定）+ resolveEntitlements（権利）。
-// requiredPlan='standard' は既存どおり Light 以上（canViewLight）を意味する。
-const gate = await gatePaidPage({
-  request: Astro.request,
-  requiredPlan: 'standard',
-  env: process.env, // 認可ライブラリは env を直接参照しない方針のため、ページ側で注入する
-});
-if (gate.response) return gate.response;
-for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 
 // src/data/predictions/*.json から最新日付を自動選択（自動反映フロー）
 const predictionModules = import.meta.glob('/src/data/predictions/*.json', { eager: true });
@@ -228,13 +227,12 @@ export const dailyResultsData = {
 ---
 
 <BaseLayout title="ライト会員予想" description={`AI技術による${track}メインレースの馬単買い目付き予想。機械学習モデルによる高精度予想のライト版を提供中。`}>
-  {/* ak_session の idle TTL 延長（会員確定ページのみ）*/}
-  <SessionKeepAlive />
     {/* 🔧 requiredPlan="standard" は AccessControl 内のプラン階層キー（canonical）。
         表示名は「ライト会員」で、AccessControl 側の getPlanDisplayName でも
         'light' / 'standard' は両方とも「Lightプラン」として表示される。
         新しい権限値を作らず、内部の standard キーをそのまま使う。 */}
-    <AccessControl requiredPlan="standard" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''}>
+    <AccessControl requiredPlan="standard" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''} serverDenied={!gate.ok} serverDenyReason={gate.reason}>
+      {gate.ok && <SessionKeepAlive />}
         <div class="page-container">
         <!-- ヘッダーセクション -->
         <div class="header-section">
@@ -246,9 +244,15 @@ export const dailyResultsData = {
             <div class="ai-metrics-headline">🚀 Premium プランの実績</div>
             <div class="ai-metrics">
                 <div class="metric">
-                    <div class="metric-value">70%</div>
+                    <div class="metric-value">{UMATAN_NANKAN.percent}%</div>
                     <div class="metric-label">平均的中率</div>
                 </div>
+                {RECOVERY_NANKAN && (
+                <div class="metric">
+                    <div class="metric-value">{RECOVERY_NANKAN.percent}%</div>
+                    <div class="metric-label">平均回収率</div>
+                </div>
+                )}
                 <div class="metric">
                     <div class="metric-value">全12R</div>
                     <div class="metric-label">対応レース数</div>
@@ -297,18 +301,17 @@ export const dailyResultsData = {
                         <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
                         <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
                     </div>
-                    {publicRate(yesterdayResults.recoveryRate) != null && (
-                        <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                            <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
-                            <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
-                        </div>
+                    {yesterdayResults.recoveryRate != null && (
+                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
+                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
+                        <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
+                    </div>
                     )}
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
                         <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
                         <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                     </div>
                 </div>
-                {publicRate(yesterdayResults.recoveryRate) != null && <p style="margin: -18px 0 24px; text-align: center; font-size: 0.72rem; color: rgba(203, 213, 225, 0.55);">※ {AI_POINTS_NOTE}</p>}
 
                 <!-- レース一覧（archiveと統一デザイン） -->
                 <!-- 🔧 2026-05-13 修正: 新フォーマット対応
@@ -566,7 +569,7 @@ export const dailyResultsData = {
                 <a href="/archive/nankan/" class="btn-archive">
                   📊 Premium実績を見る
                 </a>
-                <a href="/pricing/" class="btn-purchase-modal">
+                <a href="/premium-upgrade/" class="btn-purchase-modal">
                   ⬆️ Premiumにアップグレード
                 </a>
               </div>
@@ -575,6 +578,7 @@ export const dailyResultsData = {
         </div>
 
 
+      <RecoveryFooter />
     </AccessControl>
     <AccordionClickClose />
     <RaceAccordionClickClose />
@@ -612,7 +616,7 @@ export const dailyResultsData = {
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座名義</span>
-            <span class="bank-info-value">ｳｴﾌﾞｹｲﾊﾞ
+            <span class="bank-info-value" style="font-size: 0.95rem;">ｳｴﾌﾞｹｲﾊﾞ
               <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ')">コピー</button>
             </span>
           </div>
@@ -690,7 +694,6 @@ export const dailyResultsData = {
         <div class="bank-warning">
           <div class="bank-warning-title">⚠️ ご注意事項</div>
           <div class="bank-warning-text">
-            ・振込手数料はお客様負担となります<br>
             ・土日祝日の場合、確認が翌営業日となる場合がございます<br>
             ・<strong>お名前と同じ名義で振込をお願いします</strong><br>
             ・名義が異なる場合は、備考欄にその旨をご記入ください<br>
@@ -855,7 +858,6 @@ export const dailyResultsData = {
     }
   });
 </script>
-
 
 
 <style is:global>
@@ -2062,23 +2064,24 @@ export const dailyResultsData = {
     .dark-horse-link-btn {
         display: flex;
         align-items: center;
-        gap: 12px;
-        background: rgba(245, 158, 11, .08);
-        border: 1px solid rgba(245, 158, 11, .28);
-        border-radius: 12px;
-        padding: 14px 18px;
+        gap: 15px;
+        background: linear-gradient(135deg, #f59e0b, #ea580c);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-radius: 16px;
+        padding: 20px 24px;
         text-decoration: none;
-        transition: background .2s ease, border-color .2s ease;
+        transition: all 0.3s ease;
         cursor: pointer;
     }
 
     .dark-horse-link-btn:hover {
-        background: rgba(245, 158, 11, .14);
-        border-color: rgba(245, 158, 11, .45);
+        transform: translateY(-3px);
+        box-shadow: 0 12px 30px rgba(245, 158, 11, 0.4);
+        border-color: rgba(245, 158, 11, 0.5);
     }
 
     .dark-horse-icon {
-        font-size: 1.35rem;
+        font-size: 2rem;
         flex-shrink: 0;
     }
 
@@ -2090,22 +2093,22 @@ export const dailyResultsData = {
     }
 
     .dark-horse-title {
-        color: #fbbf24;
-        font-size: .95rem;
-        font-weight: 600;
+        color: white;
+        font-size: 1.1rem;
+        font-weight: 700;
         line-height: 1.2;
     }
 
     .dark-horse-subtitle {
-        color: rgba(226, 232, 240, .65);
-        font-size: .8rem;
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 0.9rem;
         line-height: 1.3;
     }
 
     .dark-horse-arrow {
-        color: rgba(251, 191, 36, .85);
-        font-size: 1.05rem;
-        font-weight: 600;
+        color: white;
+        font-size: 1.5rem;
+        font-weight: 700;
         transition: transform 0.3s ease;
         flex-shrink: 0;
     }
@@ -2117,20 +2120,20 @@ export const dailyResultsData = {
     /* モバイル対応 */
     @media (max-width: 768px) {
         .dark-horse-link-btn {
-            padding: 12px 14px;
+            padding: 16px 20px;
             gap: 12px;
         }
 
         .dark-horse-icon {
-            font-size: 1.15rem;
+            font-size: 1.5rem;
         }
 
         .dark-horse-title {
-            font-size: .9rem;
+            font-size: 1rem;
         }
 
         .dark-horse-subtitle {
-            font-size: .78rem;
+            font-size: 0.85rem;
         }
 
         .dark-horse-arrow {

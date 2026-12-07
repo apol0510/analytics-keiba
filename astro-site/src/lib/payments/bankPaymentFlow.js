@@ -167,6 +167,9 @@ export function isSaleDateFieldEnabled(env = {}) {
   return String(env.PREMIUM_PLUS_SALE_DATE_FIELD_READY || '') === '1';
 }
 
+/** 外部の定期課金を持つ支払い方法（申込で上書きしない） */
+export const SUBSCRIPTION_PAYMENT_METHODS = new Set(['paypal', 'paddle', 'stripe']);
+
 export function buildApplicationFields({
   currentStatus,
   fullName,
@@ -179,6 +182,8 @@ export function buildApplicationFields({
   saleTargetDate = null,
   /** schema 準備済みか。未準備なら書かない */
   saleDateFieldReady = false,
+  /** 今の支払い方法（Customers.PaymentMethod）。定期課金中なら書き換えない */
+  currentPaymentMethod = null,
 }) {
   const fields = {
     '氏名': fullName,
@@ -188,6 +193,12 @@ export function buildApplicationFields({
     // 前回の承認済みフラグを落とす。これで MK は今回の申込に対して 1 回チェックするだけでよい
     'PaymentConfirmed': false,
   };
+
+  // PayPal・Paddle・Stripe の定期課金をお持ちの会員は、支払い方法を上書きしない。
+  // 上書きするとマイページの契約管理（解約ボタン）が消え、外部の定期課金だけが続いて二重課金になる。
+  if (SUBSCRIPTION_PAYMENT_METHODS.has(String(currentPaymentMethod || '').trim().toLowerCase())) {
+    delete fields['PaymentMethod'];
+  }
 
   if (Number.isFinite(amount)) fields['RequestedAmount'] = amount;
   // 対象日は**構造化項目**として保存する（商品名の文字列だけに頼らない）。
@@ -261,6 +272,29 @@ export function isLowerThanActivePlan({ requestedPlan, requestedPlanType = null,
   const exp = String(current.expiration || '').trim().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(exp)) return true; // 期限が空 = 期限なし（有効）
   return exp >= jstDateString(confirmedAt);
+}
+
+/** 入金確認メールに出す三連複 買い切りの商品名 */
+export const SANRENPUKU_LIFETIME_EMAIL_PLAN = '三連複 買い切り';
+
+/**
+ * 入金確認メールに出す プラン / お支払い区分 / ご利用期間 の値。
+ *
+ * 三連複の買い切りは `プラン` / `PlanType` / `有効期限` を書かない（Premium 本体を変えない）ため、
+ * 書いたフィールドをそのまま出すと「プラン undefined／お支払い区分 undefined／null まで」になる（2026-12-07）。
+ * 三連複は商品名と買い切り（永久アクセス）を出す。
+ *
+ * @param {{fields?: Record<string, unknown>, expiration?: string|null, sanrenpuku?: boolean}|null} confirmation
+ * @returns {{ plan: string, planType: string, expiration: string|null }}
+ */
+export function confirmationEmailView(confirmation) {
+  const f = confirmation?.fields || {};
+  const sanrenpuku = confirmation?.sanrenpuku === true
+    || (f['LifetimeSanrenpuku'] === true && !f['プラン']);
+  if (sanrenpuku) {
+    return { plan: SANRENPUKU_LIFETIME_EMAIL_PLAN, planType: 'Lifetime', expiration: null };
+  }
+  return { plan: f['プラン'], planType: f['PlanType'], expiration: confirmation?.expiration ?? null };
 }
 
 /**

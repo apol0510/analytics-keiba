@@ -1,46 +1,13 @@
 ---
 export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
-import CampaignBanner from '../components/CampaignBanner.astro';
 import { buildPlanTierByToken } from '../lib/pricing/planTiers.js';
-import { LIGHT_SWITCH_GRACE_DAYS } from '../lib/pricing/pricingEligibility.js';
-import { SUBSCRIPTION_SALES_OPEN, ACTIVE_SUBSCRIPTION_PROVIDER } from '../lib/billing/cardSales.js';
-import { STRIPE_PLANS } from '../lib/billing/stripePlans.js';
-import { PAYPAL_PLAN_IDS, ANNUAL_SUBSCRIPTION_PLANS, subscriptionPlanById } from '../lib/billing/paypal/paypalSubscriptionCore.js';
-import { SUBSCRIPTION_CAMPAIGN, campaignPriceFor } from '../lib/billing/subscriptionCampaign.js';
-import { subscriptionProviderCopy } from '../lib/billing/subscriptionProviderCopy.js';
-// 決済会社によって変わる説明（決済代行の名前・年払いの止め方・決済画面での操作）。受付先（ACTIVE）の行だけを出す
-const providerCopy = subscriptionProviderCopy();
 
 // 正規化済みプラン名 → tier。インライン script へ焼き込む（別名表の単一源は planNormalization.js）
 const planTierByToken = buildPlanTierByToken();
-
-// 月額（PayPal の定期課金・2026-10-15 MK 決定）。本番は SUBSCRIPTION_SALES_OPEN を true にする PR だけで表示する。
-// Deploy Preview（Sandbox 検証）では表示する（申込はサーバー側で Sandbox 鍵のときだけ通る）。
-const showMonthly = SUBSCRIPTION_SALES_OPEN[ACTIVE_SUBSCRIPTION_PROVIDER] === true || process.env.CONTEXT === 'deploy-preview';
-const MONTHLY_COPY = {
-  'premium': { name: 'Premium 中央＋南関', desc: '中央版＋南関版のセットなら<strong>¥980 お得</strong>', scope: '中央・南関', pills: ['jra', 'nankan'], note: '両方', recommended: true },
-  'premium-jra': { name: 'Premium 中央版', desc: '週末の中央競馬だけで勝負したい方に', scope: '中央', pills: ['jra'], note: '中央のみ' },
-  'premium-nankan': { name: 'Premium 南関版', desc: '平日の南関競馬だけで勝負したい方に', scope: '南関', pills: ['nankan'], note: '南関のみ' },
-};
-// 年払いの PayPal 年額定期課金（12 か月ごと自動更新・2026-10-20 MK 決定）。買い切りは銀行振込だけ（カード・PayPal の入口を置かない）。
-// 本番は月額と同じ受付（SUBSCRIPTION_SALES_OPEN）かつ Live の年額 Plan ID が登録済みのときだけ表示する（未登録の間は出さない＝押しても申し込めない状態を作らない）。
-// Paddle（2026-11-02〜）は取引ごとに価格を渡す（Plan ID が無い）ので、受付の切替だけで表示する
-const annualLivePlans = ACTIVE_SUBSCRIPTION_PROVIDER === 'paddle' || ANNUAL_SUBSCRIPTION_PLANS.every((p) => Boolean(PAYPAL_PLAN_IDS.live?.[p.id]));
-const showAnnualSub = (SUBSCRIPTION_SALES_OPEN[ACTIVE_SUBSCRIPTION_PROVIDER] === true && annualLivePlans) || process.env.CONTEXT === 'deploy-preview';
-// 特別価格（2026-11-11 MK・単一源 subscriptionCampaign.js）。カード（Paddle）の新規定期課金だけ。銀行振込の価格は変えない。
-// 画面は campaignPriceFor の戻り値だけを使う（ここで引き算しない）。対象外の方の請求額はサーバーが返し、押した時点で案内する。
-const showCampaign = showMonthly && ACTIVE_SUBSCRIPTION_PROVIDER === 'paddle' && SUBSCRIPTION_CAMPAIGN.open === true;
-const cp = (plan) => (showCampaign ? campaignPriceFor(plan) : null);
-const monthlyPlans = STRIPE_PLANS.map((p) => ({ ...p, copy: MONTHLY_COPY[p.id], campaign: cp(p) }));
-const annualPlan = subscriptionPlanById('premium-annual');
-const annualCampaign = showAnnualSub ? cp(annualPlan) : null;
-const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 ---
 
-<BaseLayout title="料金プラン">
-    <!-- 期間限定のご優待。文言・金額・期限・行き先はサーバーが返す（ここには書かない）-->
-    <CampaignBanner />
+<BaseLayout title="料金プラン" heroPreload={{ pc: "/images/ak-pricing-pc.webp", mobile: "/images/ak-pricing-mobile.webp" }}>
     <!-- プラン出し分け: カードが描画される前に <html> へ現在プランの tier を付ける。
          判定は CSS 側（下位カードの display:none）で行うため、ちらつきなく確定する。
          define:vars は is:inline を含意するので、この script はパース時に同期実行される。
@@ -50,18 +17,14 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
             出さない。無料特典の顧客へ特別価格を出したいときは PromotionalOffer で
             明示的に発行する（/offer/ 経路）。判定の単一源は
             src/lib/pricing/pricingEligibility.js（サーバーで算出して user-plan.pricingTier に渡す）。 -->
-    <script define:vars={{ planTierByToken, graceDays: LIGHT_SWITCH_GRACE_DAYS }}>
+    <script define:vars={{ planTierByToken }}>
       (function () {
         try {
-          // 退会申請は無料相当。出し分けせず全プランを見せる（fail-open）
+          // 退会申請 / 有効期限切れは無料相当。出し分けせず全プランを見せる（fail-open）
           if (localStorage.getItem('isWithdrawalRequested') === 'true') return;
-          // 2026-09-29 MK 確定: 有効期限の終わり + graceDays（30）日を過ぎたら会員向け価格は出さない
-          // （サーバー判定 pricingEligibility.js の LIGHT_SWITCH_GRACE_DAYS と同じ値。古いセッションの tier を使い続けない）
+          if (localStorage.getItem('isExpired') === 'true') return;
           const validUntil = localStorage.getItem('validUntil');
-          const vuMs = validUntil && validUntil !== 'null'
-            ? (/^\d{4}-\d{2}-\d{2}$/.test(validUntil) ? Date.parse(validUntil + 'T23:59:59.999+09:00') : Date.parse(validUntil))
-            : NaN;
-          if (Number.isFinite(vuMs) && Date.now() > vuMs + graceDays * 86400000) return;
+          if (validUntil && validUntil !== 'null' && new Date(validUntil) < new Date()) return;
 
           // dashboard.astro / AccessControl.astro と同じ取得順
           let raw = '';
@@ -72,13 +35,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
             raw = (up && up.plan) || '';
           }
 
-          // Premium（両会場）を**いま**ご契約中の方には、同じプランの購入ボタンを出さない（2026-10-02）。
-          // 期限が読めて過去なら出す＝再契約できる状態を壊さない。
-          if (up && typeof up.pricingTier === 'number' && up.pricingTier >= 2
-            && !(Number.isFinite(vuMs) && vuMs < Date.now())) {
-            document.documentElement.setAttribute('data-premium-active', '1');
-          }
-
           // 🔒 価格資格はサーバーが課金契約だけから決めた pricingTier を最優先で使う。
           //    無料特典しか無い顧客は 0 になり、会員向け価格は出ない。
           if (up && typeof up.pricingTier === 'number') {
@@ -87,9 +43,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
             }
             return; // サーバー判定があるならプラン名からの推測はしない
           }
-          // サーバー判定が無い古いセッション: 期限切れは従来どおり出し分けない
-          if (localStorage.getItem('isExpired') === 'true') return;
-          if (Number.isFinite(vuMs) && vuMs < Date.now()) return;
           // 🔒 pricingTier が無い応答でも、根拠が無料特典と分かっているなら出し分けない
           if (up && up.entitlementSource === 'promotional_grant') return;
 
@@ -107,275 +60,192 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
     </script>
 
     <div class="pricing-page">
+        <!-- ヒーロー画像（購買後押し） -->
+        <div class="pricing-hero">
+            <picture>
+                <source media="(max-width: 768px)" srcset="/images/ak-pricing-mobile.webp" type="image/webp" />
+                <source media="(max-width: 768px)" srcset="/images/ak-pricing-mobile.png" />
+                <source srcset="/images/ak-pricing-pc.webp" type="image/webp" />
+                <img
+                    src="/images/ak-pricing-pc.png"
+                    alt="勝負を変える、AI分析。中央・南関どちらも対応。Lightで始めて、Premiumで深く勝負。"
+                    class="pricing-hero-img"
+                    width="1672"
+                    height="941"
+                    fetchpriority="high"
+                    decoding="async"
+                />
+            </picture>
+        </div>
+
         <!-- ヘッダー -->
         <div class="pricing-header">
-            {/* 2026-11-11 MK 指示: 抽象的な訴求より、実際に見られるものと無料版との違いを先に出す */}
             <h1 class="pricing-title">
-                <span class="gradient-text">Premium なら、買い目まで</span>
+                🚀 <span class="gradient-text">AI予想で勝つ</span>
             </h1>
-            <p class="pricing-lead">
-                無料の印（◎○▲△）に加えて、<strong>馬単の買い目</strong>・<strong>AI 総合指数</strong>・<strong>全馬の過去走</strong>まで。
-                気になるレースの予想を、追加料金なしで何レースでも取得できます。
-            </p>
-            {showCampaign && (
-                <p class="pricing-campaign-line" data-hide-for-premium>
-                    <span class="pricing-campaign-tag">今なら特別価格</span>
-                    {monthlyPlans.filter((p) => p.campaign?.specialYen && p.id !== 'premium-nankan').map((p, i) => <>{i > 0 && '／'}{p.id === 'premium-jra' ? '中央版・南関版' : '中央＋南関'} <strong>{p.campaign.discountYen.toLocaleString('ja-JP')}円OFF</strong></>)}{annualCampaign?.specialYen && <>／年額 <strong>{annualCampaign.discountYen.toLocaleString('ja-JP')}円OFF</strong></>}
-                </p>
-            )}
-            <table class="pricing-compare" aria-label="無料版と Premium の違い">
-                <thead><tr><th scope="col"></th><th scope="col">無料</th><th scope="col">Premium</th></tr></thead>
-                <tbody>
-                    <tr><th scope="row">印（◎○▲△）</th><td>全レース</td><td>全レース</td></tr>
-                    <tr><th scope="row">近走の見どころ</th><td>全レース</td><td>全馬の過去走・出走表</td></tr>
-                    <tr><th scope="row">AI 総合指数・連下／抑え</th><td>―</td><td>全馬</td></tr>
-                    <tr><th scope="row">馬単の買い目</th><td>―</td><td>通常の買い目＋点数を絞った買い目</td></tr>
-                </tbody>
-            </table>
             <p class="pricing-subtitle">
-                Premium の画面は<a href="/free-prediction/sample/">見本（終了したレース）</a>でご確認いただけます。銀行振込（年払い・買い切り）は、ページ下の「銀行振込のプラン」からお申し込みいただけます。
+                中央競馬・南関競馬の両方に対応するAI予想システム。1つのプランでどちらもご利用いただけます。
             </p>
-            {/* 2026-11-02 MK 指示: クレジット決済（月額）をページの先頭に置いたため、枠へのリンク（2026-10-22）は撤去 */}
             <!-- Light 会員のときだけ CSS で表示（上位プランのみに絞っている旨の説明） -->
             <p class="pricing-upgrade-note">
-                <strong>Light 会員さまへ：</strong><strong>中央＋南関の全レース</strong>の買い目が見られる <strong>Premium 年払い</strong>を、Light会員さま限定の乗り換え特典価格（<strong>¥44,820/年</strong>）でお申し込みいただけます。
+                現在 <strong>Light</strong> プランをご利用中です。アップグレード可能なプランのみ表示しています。<br>
+                Light会員さま限定の<strong>乗り換え特典 ¥4,980 OFF</strong>を適用した価格を表示しています。
             </p>
         </div>
 
-        <!-- Premium（両会場）をご契約中の方にだけ CSS で表示（同じプランの購入ボタンの代わり）-->
-        <div class="premium-member-note">
-            <p>Premium をご利用中です。ご契約内容はマイページでご確認いただけます。</p>
-            <p class="premium-member-links">
-                <a href="/sanrenpuku-demo/" class="plan-button plan-button-annual">次は三連複を見る</a>
-                <a href="/dashboard/" class="plan-button plan-button-free">マイページへ</a>
-            </p>
-        </div>
-
-        {showMonthly && (
-            <section class="monthly-section" id="credit-payment" aria-label="クレジット決済">
-                {/* 月額の定期課金（2026-11-02〜 Paddle・受付先は cardSales.ACTIVE_SUBSCRIPTION_PROVIDER）。金額の正本は stripePlans.STRIPE_PLANS。
-                     2026-11-02 MK 指示: 月額（Premium 中央＋南関・中央・南関）をページの先頭に置く。カード下の「※自動継続のお支払い（決済代行：…）」は出さない
-                     （自動更新・決済代行は FAQ・年払いの条件・規約で説明）。「月額で始める」「毎月自動更新」は前面に出さない（2026-10-15 MK 指示）。
-                     ボタンは data-monthly="<planId>" → 下の startMonthly() → monthly-create-checkout（決済会社は選ばせない）。 */}
-                <p class="plans-lead plans-lead--sub">クレジット決済<br><span>クレジットカード決済はこちら</span></p>
-                <div class="plans-container plans-container--stripe">
-                    {monthlyPlans.map((p) => (
-                        <div class="plan-card" data-plan-tier="2" data-monthly-plan={p.id} data-campaign-first={p.campaign?.specialYen ?? ''}>
-                            <div class="plan-header">
-                                <h3 class="plan-name">{p.copy.name}</h3>
-                                {p.campaign?.specialYen ? (
-                                    <>
-                                        <p class="campaign-tag">今なら特別価格 {p.campaign.discountYen.toLocaleString('ja-JP')}円OFF</p>
-                                        <div class="plan-price">
-                                            <s class="price-regular">{yen(p.campaign.regularYen)}</s>
-                                            <span class="price-amount">{yen(p.campaign.specialYen)}</span>
-                                            <span class="price-period">/月</span>
-                                        </div>
-                                        <p class="campaign-terms">特別価格は最初のお支払いに適用されます。翌月からは {yen(p.campaign.regularYen)}/月 で自動更新されます。</p>
-                                    </>
-                                ) : (
-                                    <div class="plan-price">
-                                        <span class="price-amount">¥{p.amountYen.toLocaleString('ja-JP')}</span>
-                                        <span class="price-period">/月</span>
-                                    </div>
-                                )}
-                                <p class="plan-description" set:html={p.copy.desc} />
-                            </div>
-                            <div class="plan-venues" aria-label="対応会場">
-                                {p.copy.pills.includes('jra') && <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>}
-                                {p.copy.pills.includes('nankan') && <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>}
-                                <span class="plan-venue-note">{p.copy.note}</span>
-                            </div>
-                            <ul class="plan-features">
-                                <li class="feature-item"><span class="check-icon">✓</span><span><strong>{p.copy.scope}の全レース、予想を取得し放題</strong></span></li>
-                                <li class="feature-item"><span class="check-icon">✓</span><span>馬単の買い目（通常＋点数を絞った買い目）</span></li>
-                                <li class="feature-item"><span class="check-icon">✓</span><span>AI 総合指数・全馬の過去走・出走表</span></li>
-                                <li class="feature-item"><span class="check-icon">✓</span><span>優先サポート</span></li>
-                            </ul>
-                            <button type="button" class="plan-button plan-button-credit" data-monthly={p.id}>
-                                クレジットカードで申し込む
-                            </button>
-                        </div>
-                    ))}
-                    {showAnnualSub && (
-                        <div class="plan-card" data-plan-tier="2" data-hide-for="light" data-annual-card-plan="premium-annual" data-campaign-first={annualCampaign?.specialYen ?? ''}>
-                            <div class="plan-header">
-                                <h3 class="plan-name">Premium 年額 中央＋南関</h3>
-                                {annualCampaign?.specialYen ? (
-                                    <>
-                                        <p class="campaign-tag">今なら特別価格 {annualCampaign.discountYen.toLocaleString('ja-JP')}円OFF</p>
-                                        <div class="plan-price">
-                                            <s class="price-regular">{yen(annualCampaign.regularYen)}</s>
-                                            <span class="price-amount">{yen(annualCampaign.specialYen)}</span>
-                                            <span class="price-period">/年</span>
-                                        </div>
-                                        <p class="campaign-terms">特別価格は最初のお支払いに適用されます。翌年からは {yen(annualCampaign.regularYen)}/年 で自動更新されます。</p>
-                                    </>
-                                ) : (
-                                    <div class="plan-price">
-                                        <span class="price-amount">{yen(annualPlan.amountYen)}</span>
-                                        <span class="price-period">/年</span>
-                                    </div>
-                                )}
-                                <p class="plan-description">1 年分をまとめてお支払い</p>
-                            </div>
-                            <div class="plan-venues" aria-label="対応会場">
-                                <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
-                                <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
-                                <span class="plan-venue-note">両方</span>
-                            </div>
-                            <ul class="plan-features">
-                                <li class="feature-item"><span class="check-icon">✓</span><span><strong>中央・南関の全レース、予想を取得し放題</strong></span></li>
-                                <li class="feature-item"><span class="check-icon">✓</span><span>馬単の買い目（通常＋点数を絞った買い目）</span></li>
-                                <li class="feature-item"><span class="check-icon">✓</span><span>AI 総合指数・全馬の過去走・出走表</span></li>
-                            </ul>
-                            <button type="button" class="plan-button plan-button-credit" data-subscription="premium-annual">
-                                クレジットカードで申し込む
-                            </button>
-                        </div>
-                    )}
+        <!-- プラン比較カード -->
+        <div class="plans-container">
+            <!-- プレミアム年払いプラン -->
+            <div class="plan-card plan-card-recommended" data-plan-tier="2">
+                <div class="recommended-badge" data-hide-for="light">
+                    <span>✨ お得</span>
                 </div>
-                {showCampaign && (
-                    <p class="campaign-note">特別価格はクレジットカードでの新規のお申し込みが対象です（これまでにクレジット決済の定期購読をご利用の方は通常価格です）。お申し込みの金額は、決済画面で必ずご確認いただけます。</p>
-                )}
-                <div class="checkout-message" id="monthlyMessage" role="status" hidden></div>
-            </section>
-        )}
-
-        {/* 2026-11-02 MK 指示: 月額（Premium 中央＋南関・中央・南関）を上に。年払い・買い切り（銀行振込）は下に置き、既定で閉じる
-             （銀行振込を探す方が見出しで気付ければよい）。受付を閉じているとき（showMonthly=false）・Light 会員（乗り換え特典が年払い）・
-             #bank-plans で来たときは開く。 */}
-        <details class="bank-plans" id="bank-plans" open={!showMonthly}>
-            <summary class="bank-plans-summary">🏦 銀行振込のプラン（年払い・買い切り）</summary>
-            <!-- プラン比較カード（2026-10-11 MK 確定: 新規の月払いは全面停止。販売は銀行振込の年払い・買い切りだけ）
-                 月払いの再開は MK の次回明示決定まで行わない（stripePlans.js の MONTHLY_SALES_OPEN）。
-                 金額・商品・販売条件は従来どおり（年払い ¥49,800／Light 会員 ¥44,820・買い切り ¥78,000）。 -->
-            <p class="plans-lead">中央＋南関の全レースを、<br><span>年払い・買い切りで。</span></p>
-            <div class="plans-container plans-container--stripe">
-                <!-- Premium 年払い（銀行振込）-->
-                <div class="plan-card plan-card-recommended" data-plan-tier="2" data-bank-plan="annual">
-                    <div class="recommended-badge" data-only-for="light">
-                        <span>⬆️ Light会員さま乗り換え特典</span>
+                <div class="recommended-badge" data-only-for="light">
+                    <span>🔁 乗り換え特典</span>
+                </div>
+                <div class="plan-header">
+                    <h3 class="plan-name">プレミアム年払い</h3>
+                    <div class="plan-price" data-hide-for="light">
+                        <span class="price-amount">¥49,800</span>
+                        <span class="price-period">/年</span>
                     </div>
-                    <div class="plan-header">
-                        <h3 class="plan-name">Premium 年払い</h3>
-                        <div class="plan-price" data-hide-for="light">
-                            <span class="price-amount">¥49,800</span>
-                            <span class="price-period">/年</span>
-                        </div>
-                        <div class="plan-price" data-only-for="light">
-                            <span class="price-amount">¥44,820</span>
-                            <span class="price-period">/年</span>
-                        </div>
-                        <p class="plan-description">中央＋南関の全レースを 1 年間</p>
+                    <!-- Light からの乗り換え価格: ¥49,800 − ¥4,980 = ¥44,820 -->
+                    <div class="plan-price" data-only-for="light">
+                        <div class="price-strike">¥49,800</div>
+                        <span class="price-amount">¥44,820</span>
+                        <span class="price-period">/年</span>
+                        <p class="plan-description">Light会員さま限定 ¥4,980 OFF</p>
                     </div>
-
-                    <div class="plan-venues" aria-label="対応会場">
-                        <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
-                        <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
-                        <span class="plan-venue-note">両方</span>
-                    </div>
-
-                    <ul class="plan-features">
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span><strong>中央・南関の全レース、予想を取得し放題</strong></span>
-                        </li>
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span>高精度AI予想・詳細な投資戦略</span>
-                        </li>
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span>平日（南関）も週末（中央）も</span>
-                        </li>
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span>優先サポート</span>
-                        </li>
-                    </ul>
-
-                    <button type="button" class="plan-button plan-button-annual" data-hide-for="light" onclick="openBankModal('Premium Annual', 49800, 'annual')">
-                        🏦 銀行振込で申し込む
-                    </button>
-                    <!-- 「- Campaign」は bank-transfer-application.js が除去して planName='Premium' /
-                         planType='Annual' に正規化する既存パターン。別の接尾辞にすると Airtable の
-                         Single select が不正値になり登録が落ちる（エラーは握りつぶされる） -->
-                    <button type="button" class="plan-button plan-button-annual" data-only-for="light" onclick="openBankModal('Premium Annual - Campaign', 44820, 'annual')">
-                        🏦 乗り換え特典価格で申し込む
-                    </button>
-                    <p class="plan-billing-note">銀行振込・1 年ごとのお支払い</p>
-                    {showAnnualSub && (
-                        <>
-                            {/* 年額の定期課金（PayPal）。送るのは商品 ID だけ（金額・Light 特典の資格はサーバーが決める）。 */}
-                            <button type="button" class="plan-button plan-button-credit" data-hide-for="light" data-subscription="premium-annual">
-                                💳 クレジットカードで申し込む（自動更新）
-                            </button>
-                            <button type="button" class="plan-button plan-button-credit" data-only-for="light" data-subscription="premium-annual-light">
-                                💳 乗り換え特典価格をカードで申し込む（自動更新）
-                            </button>
-                            <div class="annual-renewal-terms" data-annual-terms>
-                                <p><strong>{providerCopy.annualTitle}</strong></p>
-                                <ul>
-                                    <li>12 か月ごとに、通常の年額（¥49,800。Light 会員さまの乗り換え特典は ¥44,820）で自動的に更新・請求されます（決済代行：{providerCopy.label}）。特別価格は最初のお支払いだけに適用されます。</li>
-                                </ul>
-                            </div>
-                        </>
-                    )}
                 </div>
 
-                <!-- Premium 買い切り（銀行振込）-->
-                <div class="plan-card" data-plan-tier="2" data-bank-plan="lifetime">
-                    <div class="plan-header">
-                        <h3 class="plan-name">Premium 買い切り</h3>
-                        <div class="plan-price">
-                            <span class="price-amount">¥78,000</span>
-                            <span class="price-period">/一度きり</span>
-                        </div>
-                        <p class="plan-description">中央＋南関の全レースを期限なく</p>
-                    </div>
-
-                    <div class="plan-venues" aria-label="対応会場">
-                        <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
-                        <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
-                        <span class="plan-venue-note">両方</span>
-                    </div>
-
-                    <ul class="plan-features">
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span><strong>中央・南関の全レース、予想を取得し放題</strong></span>
-                        </li>
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span>高精度AI予想・詳細な投資戦略</span>
-                        </li>
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span>更新のお手続き不要</span>
-                        </li>
-                        <li class="feature-item">
-                            <span class="check-icon">✓</span>
-                            <span>優先サポート</span>
-                        </li>
-                    </ul>
-
-                    <button type="button" class="plan-button plan-button-monthly" onclick="openBankModal('Premium Lifetime', 78000, 'lifetime')">
-                        🏦 銀行振込で申し込む
-                    </button>
-                    <p class="plan-billing-note">銀行振込・一度きりのお支払い</p>
+                <div class="plan-venues" aria-label="対応会場">
+                    <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
+                    <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
+                    <span class="plan-venue-note">両方対応</span>
                 </div>
+
+                <ul class="plan-features">
+                    <li class="feature-item" data-hide-for="light">
+                        <span class="check-icon">✓</span>
+                        <span><strong>月額換算 ¥4,150/30日</strong></span>
+                    </li>
+                    <li class="feature-item" data-only-for="light">
+                        <span class="check-icon">✓</span>
+                        <span><strong>月額換算 ¥3,735/30日</strong></span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span><strong>全レース（1R〜12R）の買い目</strong></span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>高精度AI予想</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>詳細な投資戦略</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>優先サポート</span>
+                    </li>
+                </ul>
+
+                <button class="plan-button plan-button-annual" data-hide-for="light" onclick="openBankModal('Premium Annual', 49800, 'annual')">
+                    🏦 銀行振込へ進む
+                </button>
+                <!-- 「- Campaign」は bank-transfer-application.js が除去して planName='Premium' /
+                     planType='Annual' に正規化する既存パターン。別の接尾辞にすると Airtable の
+                     Single select が不正値になり登録が落ちる（エラーは握りつぶされる） -->
+                <button class="plan-button plan-button-annual" data-only-for="light" onclick="openBankModal('Premium Annual - Campaign', 44820, 'annual')">
+                    🏦 乗り換え特典価格で申し込む
+                </button>
             </div>
-        </details>
-        <script is:inline>
-            (function () {
-                var d = document.getElementById('bank-plans');
-                if (!d) return;
-                if (document.documentElement.getAttribute('data-plan-tier') === '1' || location.hash === '#bank-plans') d.open = true;
-            })();
-        </script>
 
-        <div class="plans-container plans-container--stripe plans-container--free">
+            <!-- プレミアム月払いプラン（非表示中） -->
+            {false && (
+            <div class="plan-card" data-plan-tier="2">
+                <div class="plan-header">
+                    <h3 class="plan-name">プレミアム月払い</h3>
+                    <div class="plan-price">
+                        <span class="price-amount">¥18,000</span>
+                        <span class="price-period">/30日</span>
+                    </div>
+                </div>
+
+                <div class="plan-venues" aria-label="対応会場">
+                    <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
+                    <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
+                    <span class="plan-venue-note">両方対応</span>
+                </div>
+
+                <ul class="plan-features">
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span><strong>全レース（1R〜12R）の買い目</strong></span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>高精度AI予想</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>詳細な投資戦略</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>優先サポート</span>
+                    </li>
+                </ul>
+
+                <button class="plan-button plan-button-monthly" onclick="openBankModal('Premium Monthly', 18000, 'monthly')">
+                    🏦 銀行振込へ進む
+                </button>
+            </div>
+            )}
+
+            <!-- Lightプラン -->
+            <div class="plan-card" data-plan-tier="1">
+                <div class="plan-header">
+                    <h3 class="plan-name">Light</h3>
+                    <div class="plan-price">
+                        <div class="price-strike">¥5,980</div>
+                        <span class="price-amount">¥4,980</span>
+                        <span class="price-period">/30日</span>
+                    </div>
+                    <p class="plan-description">有料版を試したい方に</p>
+                </div>
+
+                <div class="plan-venues" aria-label="対応会場">
+                    <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
+                    <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
+                    <span class="plan-venue-note">両方対応</span>
+                </div>
+
+                <ul class="plan-features">
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span><strong>メインレースの買い目</strong></span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>無料予想</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>高精度AI予想</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>サポート</span>
+                    </li>
+                </ul>
+
+                <button class="plan-button plan-button-standard" onclick="openBankModal('Light', 4980, 'monthly')">
+                    🏦 銀行振込へ進む
+                </button>
+            </div>
+
             <!-- 無料プラン -->
             <div class="plan-card" data-plan-tier="0">
                 <div class="plan-header">
@@ -399,6 +269,10 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
                     </li>
                     <li class="feature-item">
                         <span class="check-icon">✓</span>
+                        <span>基本的な競馬情報</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
                         <span>予想結果の確認</span>
                     </li>
                 </ul>
@@ -407,34 +281,58 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
                     無料会員登録
                 </a>
             </div>
-        </div>
 
-        <!-- 使い方（2026-10-05 MK: 取得し放題の趣旨を申込前に伝える） -->
-        <section class="howto" aria-label="ご利用の流れ">
-            <h2 class="howto-title">ご利用の流れ</h2>
-            <ol class="howto-steps">
-                <li><span class="howto-num">1</span><b>レースを選ぶ</b><small>今日の中央・南関のレース一覧から、気になるレースを選びます</small></li>
-                <li><span class="howto-num">2</span><b>予想を取得</b><small>ボタンひとつで、そのレースの予想（買い目・印・AI 総合指数・過去走）を取得。何件でも取得できます</small></li>
-                <li><span class="howto-num">3</span><b>結果で答え合わせ</b><small>レース後は、取得した予想の的中・不的中と払戻をマイページで確認できます</small></li>
-            </ol>
-        </section>
-
-        <!-- Light の更新・再開（既存の有料 Light 会員だけ。新規募集は 2026-10-02 停止）-->
-        <details class="other-payments" id="otherPayments" data-only-for="light">
-            <summary>Light の更新・再開をご希望の方</summary>
-            <div class="other-payments-body">
-                <!-- Light の更新・再開（2026-10-02〜 新規募集停止。既存の有料 Light 会員だけに表示する補助導線。
-                     主に案内するのは Premium 年払い（乗り換え特典 ¥44,820/年）への変更）-->
-                <div class="other-plan" data-only-for="light">
-                    <div class="other-plan-head">
-                        <span class="other-plan-name">Light の更新・再開（Light 会員さま）</span>
-                        <span class="other-plan-price">¥4,980<small>/30日・メインレースのみ</small></span>
-                    </div>
-                    <button class="other-plan-button" onclick="openBankModal('Light', 4980, 'monthly')">🏦 銀行振込で更新する</button>
+            <!-- プレミアム買い切りプラン（中央・おすすめ）※一時非表示 -->
+            <div class="plan-card plan-card-recommended" data-plan-tier="2" style="display: none;">
+                <!-- 人気バッジ -->
+                <div class="recommended-badge">
+                    <span>🔥 今だけ特別価格</span>
                 </div>
-                <p class="other-payments-note">銀行振込は、お振込み後に報告フォームをご送信いただき、入金確認後にご利用開始となります。</p>
+
+                <div class="plan-header">
+                    <h3 class="plan-name">プレミアム買い切り</h3>
+                    <div class="plan-price">
+                        <div class="price-strike">¥108,000</div>
+                        <span class="price-amount">¥78,000</span>
+                        <div class="price-period-lifetime">永久アクセス</div>
+                    </div>
+                    <p class="plan-description">一度きりの支払いで永久に使える</p>
+                </div>
+
+                <div class="plan-venues" aria-label="対応会場">
+                    <span class="plan-venue-pill plan-venue-pill--jra">🏇 中央<small>JRA</small></span>
+                    <span class="plan-venue-pill plan-venue-pill--nankan">🏁 南関</span>
+                    <span class="plan-venue-note">両方対応</span>
+                </div>
+
+                <ul class="plan-features">
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span><strong>永久アクセス（追加料金なし）</strong></span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span><strong>全レース（1R〜12R）の買い目</strong></span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>高精度AI予想</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>詳細な投資戦略</span>
+                    </li>
+                    <li class="feature-item">
+                        <span class="check-icon">✓</span>
+                        <span>優先サポート</span>
+                    </li>
+                </ul>
+
+                <button class="plan-button plan-button-lifetime" onclick="openBankModal('Premium Lifetime', 78000, 'lifetime')">
+                    🏦 銀行振込へ進む
+                </button>
             </div>
-        </details>
+        </div>
 
         <!-- FAQ -->
         <div class="faq-section">
@@ -448,40 +346,39 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
                 <div class="faq-item" data-hide-for="light">
                     <h3 class="faq-question">Q: 無料プランでも予想は見れますか？</h3>
                     <p class="faq-answer">
-                        はい。登録なしで、全レースの印（◎○▲△）と近走の見どころをご覧いただけます。AI 総合指数と買い目は Premium でのご提供です。<br>
-                        買い目は有料プランでのご提供ですが、前日の有料メインレース買い目とその結果は「昨日の買い目」ページで公開しています。
+                        はい。無料プランでも全レースの無料予想（AI指数・印・分析）をご覧いただけます。<br>
+                        買い目は有料プランでのご提供ですが、有料メインレース買い目とその結果は「最新の買い目」ページで公開しています。
+                    </p>
+                </div>
+
+                <div class="faq-item" data-hide-for="light">
+                    <h3 class="faq-question">Q: Lightプランでは何が見られますか？</h3>
+                    <p class="faq-answer">
+                        メインレースの馬単買い目（最大5点）に加えて、全レースの予想を買い目なしでご覧いただけます。<br>
+                        中央（JRA）・南関の両方に対応しており、1つのプランでどちらもご利用いただけます。
                     </p>
                 </div>
 
                 <div class="faq-item">
-                    <h3 class="faq-question">Q: Premium では何が見られますか？</h3>
+                    <h3 class="faq-question">Q: プレミアム年払いでは何が見られますか？</h3>
                     <p class="faq-answer">
-                        全レース（1R〜12R）の中から、気になるレースの予想（買い目・印・AI 総合指数・過去走）を 1 件ずつ取得できます。取得できる回数に上限はありません。加えて、詳細な投資戦略と優先サポートをご利用いただけます。<br>
-                        中央（JRA）・南関の両方のすべてのレースが対象です。
+                        全レース（1R〜12R）の買い目をご覧いただけます。加えて、詳細な投資戦略と優先サポートをご利用いただけます。<br>
+                        中央（JRA）・南関の両方で、すべてのレースが対象です。
                     </p>
                 </div>
 
-                {showCampaign && (
-                    <div class="faq-item" data-hide-for="light">
-                        <h3 class="faq-question">Q: 特別価格の条件は？</h3>
-                        <p class="faq-answer">
-                            クレジットカードで新規にお申し込みの方が対象で、最初のお支払い 1 回に適用されます（{monthlyPlans.filter((p) => p.campaign?.specialYen).map((p) => `${p.copy.name} ${yen(p.campaign.specialYen)}（通常 ${yen(p.campaign.regularYen)}）`).join('、')}{annualCampaign?.specialYen && <>、Premium 年額 {yen(annualCampaign.specialYen)}（通常 {yen(annualCampaign.regularYen)}）</>}）。2 回目以降は通常料金で自動更新されます。<br>
-                            これまでにクレジット決済の定期購読をご利用の方、銀行振込のプラン、Light 会員さまの乗り換え特典は対象外です。お支払いの金額は決済画面に表示されます。
-                        </p>
-                    </div>
-                )}
-
                 <div class="faq-item">
-                    <h3 class="faq-question">Q: 取得できる回数に上限はありますか？</h3>
+                    <h3 class="faq-question">Q: 中央（JRA）と南関、両方見られますか？</h3>
                     <p class="faq-answer">
-                        ありません。追加料金なしで、対象のレースの予想を何件でも取得できます。取得した予想はマイページの「取得済みの予想」に残り、レース後の結果（的中・不的中）もそこで確認できます。
+                        はい。すべてのプランが中央・南関の両方に対応しており、会場ごとに追加料金はかかりません。<br>
+                        中央は主に土日、南関は主に平日に開催されるため、平日・週末どちらもAI予想をご利用いただけます。
                     </p>
                 </div>
 
                 <div class="faq-item">
                     <h3 class="faq-question">Q: 買い目は何点ですか？</h3>
                     <p class="faq-answer">
-                        買い目は<a href="/results-showcase/nankan/">昨日の買い目（南関）</a>・<a href="/results-showcase/jra/">昨日の買い目（中央）</a>で公開しています。ご購入前にご確認ください。
+                        買い目は<a href="/results-showcase/nankan/">最新の買い目（南関）</a>・<a href="/results-showcase/jra/">最新の買い目（中央）</a>で公開しています。ご購入前にご確認ください。
                     </p>
                 </div>
 
@@ -494,54 +391,84 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
                 </div>
 
                 <div class="faq-item" data-only-for="light">
-                    <h3 class="faq-question">Q: Light から Premium への変更手順は？</h3>
+                    <h3 class="faq-question">Q: Lightを続けるのと、プレミアム年払いはどちらがお得ですか？</h3>
                     <p class="faq-answer">
-                        上の「Premium 年払い」の「🏦 乗り換え特典価格で申し込む」から銀行振込でお申し込みください。入金確認後に Premium をご利用いただけます。Light は更新のお手続きをしなければ、有効期限で終了します。
+                        Light は ¥4,980/30日のため、1年間（12回）継続すると <strong>¥59,760</strong> になります。<br>
+                        乗り換え特典価格のプレミアム年払いは <strong>¥44,820/年</strong>（月額換算 ¥3,735）で、<strong>¥14,940 お得</strong>な上に、買い目がメインレースのみから全レースへ広がります。
+                    </p>
+                </div>
+
+                <div class="faq-item" data-only-for="light">
+                    <h3 class="faq-question">Q: Lightからプレミアム年払いへの切り替え手順は？</h3>
+                    <p class="faq-answer">
+                        上の「🏦 乗り換え特典価格で申し込む」で口座情報をご確認のうえ <strong>¥44,820</strong> をお振込みいただき、振込完了後に報告フォームをご送信ください。入金確認取れ次第、プレミアムのご利用を開始いただけます。<br>
+                        ご不明な点はお気軽にお問い合わせください。
                     </p>
                 </div>
 
                 <div class="faq-item">
                     <h3 class="faq-question">Q: 支払い方法は何が利用できますか？</h3>
                     <p class="faq-answer">
-                        Premium の年払い・買い切りは銀行振込でお申し込みいただけます。{showAnnualSub && <>年払いはクレジットカード（12 か月ごとの自動更新）でもお申し込みいただけます。</>}<br>
-                        銀行振込が難しい方は、クレジット決済（Premium・中央版・南関版）もご利用いただけます。決済代行は {providerCopy.label} で、お支払いは自動で継続されます。
+                        現在、銀行振込のみ対応しております。振込後、入金確認取れ次第、即時にログイン情報をメールでお送りいたします。
+                    </p>
+                </div>
+
+                <!-- 買い切り関連FAQ ※一時非表示
+                <div class="faq-item">
+                    <h3 class="faq-question">Q: 買い切りプランと年払い・月払いの違いは？</h3>
+                    <p class="faq-answer">
+                        <strong>【買い切りプラン】</strong><br>
+                        ・¥78,000の一度きりの支払いで永久アクセス<br>
+                        ・追加料金は一切かかりません<br>
+                        ・AIは毎日進化し続けるため、長く使うほどお得<br><br>
+                        <strong>【年払いプラン】</strong><br>
+                        ・¥49,800/年（月額換算¥4,150）<br><br>
+                        <strong>【月払いプラン】</strong><br>
+                        ・¥18,000/30日<br>
+                        ・いつでも解約可能
                     </p>
                 </div>
 
                 <div class="faq-item">
-                    <h3 class="faq-question">Q: クレジット決済の解約（退会）は？</h3>
+                    <h3 class="faq-question">Q: 買い切りプランは本当に永久に使えますか？</h3>
                     <p class="faq-answer">
-                        退会のお手続きは、ログイン後のマイページの「登録変更」の「退会する」から行えます（確認画面で「退会を確定する」を押した時点で確定します）。以降のお支払いはその時点で止まります。<br>
-                        退会すると、利用期限まで日数が残っていても、即時に有料コンテンツを閲覧できなくなります。残り期間分の返金はありません。以降の請求はありません。残りの期間のご利用を希望される場合は、退会せずにそのままご利用ください。最低利用期間はなく、日割りでの返金は行っておりません。退会後もログインして無料予想をご利用いただけます。再びご利用の場合は新しくお申し込みいただけます。<br>
-                        銀行振込のプラン（年払い・買い切り）は自動更新・継続課金がないため、退会のお手続きはありません。
+                        はい。一度ご購入いただければ、追加料金なしで永久にご利用いただけます。AIは毎日進化し続けるため、長く使うほどお得になります。50年間使えば月額換算¥130です。
                     </p>
                 </div>
 
                 <div class="faq-item">
-                    <h3 class="faq-question">Q: 年払い・買い切りはありますか？</h3>
+                    <h3 class="faq-question">Q: 利用期間について教えてください</h3>
                     <p class="faq-answer">
-                        はい。上の「Premium 年払い」「Premium 買い切り」から銀行振込でお申し込みいただけます。<br>
-                        年払いは ¥49,800/年（1年間）、買い切りは ¥78,000 の一度きりのお支払いで期限なくご利用いただけます。どちらも中央・南関の両方が対象です。
+                        <strong>【買い切りプラン】</strong>永久アクセス（追加料金なし）<br>
+                        <strong>【年払いプラン】</strong>1年間（自動更新）<br>
+                        <strong>【月払いプラン】</strong>1ヶ月ごとの自動更新
                     </p>
                 </div>
+                -->
 
-                <!-- 銀行振込の手順は銀行振込モーダル内の .bank-steps と必ず一致させること（振込が先） -->
+                <!-- 手順は銀行振込モーダル内の .bank-steps と必ず一致させること（振込が先） -->
                 <div class="faq-item">
                     <h3 class="faq-question">Q: 利用開始までの流れは？</h3>
                     <p class="faq-answer">
-                        <strong>【銀行振込】</strong>①お振込み → ②振込完了後、報告フォームをご送信 → ③入金確認後、ご利用開始です。フォームは<strong>お振込みが済んでから</strong>ご送信ください。<br>
-                        <strong>【クレジット決済】</strong>①「クレジットカードで申し込む」（ログインしていない方は、ご利用になるメールアドレスを入力） → ②{providerCopy.flowStep2} → ③お支払いが確認でき次第、ご利用開始です。決済完了の画面から Premium の利用画面へ自動でご案内します（ログインしていない方は、ログイン画面でお申し込みのメールアドレスを入力し、届いたログインリンクからログイン。決済しただけでメールやログインリンクが自動で届くことはありません）。
+                        ①銀行振込 → ②振込完了後、報告フォームをご送信 → ③入金確認後、ログイン情報をメールでお送りします。<br>
+                        フォームは<strong>お振込みが済んでから</strong>ご送信ください。入金確認取れ次第、即時にご利用開始いただけます。
                     </p>
                 </div>
 
                 <div class="faq-item">
-                    <h3 class="faq-question">Q: 更新や有効期限はどうなりますか？</h3>
+                    <h3 class="faq-question">Q: 有効期限が切れたらどうなりますか？</h3>
                     <p class="faq-answer">
-                        銀行振込の年払いは、有効期限が近づきましたらメールでお知らせいたします。継続をご希望の場合は、再度お振込みいただくことで延長できます。<br>
-                        クレジット決済は毎月同じ日に自動で継続され、お支払いが確認できるたびに利用期限が延びます。お支払いが止まった場合は、支払い済みの期間が終わるとご利用いただけなくなります。
+                        有効期限が近づきましたらメールでお知らせいたします。継続をご希望の場合は、再度お振込みいただくことでご利用を延長できます。
                     </p>
                 </div>
 
+                <!-- Light 会員には上の「切り替え手順」FAQ が同じ役割を果たすため出さない -->
+                <div class="faq-item" data-hide-for="light">
+                    <h3 class="faq-question">Q: プランの変更はできますか？</h3>
+                    <p class="faq-answer">
+                        はい、可能です。Lightプランからプレミアムプランへのアップグレードなど、お気軽にご相談ください。
+                    </p>
+                </div>
             </div>
         </div>
     </div>
@@ -579,7 +506,7 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
           </div>
           <div class="bank-info-item">
             <span class="bank-info-label">口座名義</span>
-            <span class="bank-info-value">ｳｴﾌﾞｹｲﾊﾞ
+            <span class="bank-info-value" style="font-size: 0.95rem;">ｳｴﾌﾞｹｲﾊﾞ
               <button class="copy-button" onclick="copyToClipboard('ｳｴﾌﾞｹｲﾊﾞ')">コピー</button>
             </span>
           </div>
@@ -610,7 +537,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
           <div class="bank-form-title">💳 銀行振込完了の報告フォーム</div>
           <div class="bank-form-note">
             ※ こちらは <strong>銀行振込完了後</strong> にご送信いただくフォームです。<br>
-            事前予約や <strong>未入金状態での申し込みフォームではありません</strong>。<br>
             必ず銀行振込を済ませてから送信してください。
           </div>
 
@@ -665,9 +591,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         <div class="bank-warning">
           <div class="bank-warning-title">⚠️ ご注意事項</div>
           <div class="bank-warning-text">
-            ・<strong>本フォームは振込完了の報告用です</strong>。送信前に必ず銀行振込を完了してください<br>
-            ・<strong>振込完了日は未来の日付では送信できません</strong><br>
-            ・振込手数料はお客様負担となります<br>
             ・土日祝日の場合、確認が翌営業日となる場合がございます<br>
             ・<strong>お名前と同じ名義で振込をお願いします</strong><br>
             ・名義が異なる場合は、備考欄にその旨をご記入ください<br>
@@ -679,149 +602,12 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 </BaseLayout>
 
 <script is:inline>
-  // ── 月額（PayPal の定期課金・2026-10-15 MK 決定）の申込 ─────────────
-  // 金額はサーバー（PayPal の Plan）が決める。送るのはプラン ID（と未ログインのときだけメールアドレス）。
-  // 2026-10-21: 無料会員はセッションを持たないため、ログイン必須だと無料会員・初めての方が申し込めなかった。
-  // 未ログインはサーバーが email_required を返す → 押したカードの下でメールアドレスを入力して進む（旧 Stripe 月額と同じ）。
-  (function () {
-    var msg = document.getElementById('monthlyMessage');
-    if (!msg) return;
-    var busy = false;
-    // 押したボタンのすぐ下に出す（3 枚の下にまとめて出すと、画面の端に隠れて「押しても何も起きない」に見えた）
-    function show(html, btn) {
-      msg.innerHTML = html; msg.hidden = false;
-      var card = btn && btn.closest('.plan-card');
-      if (card) card.appendChild(msg);
-      msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
-    function esc(v) { return String(v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-    // 無料会員としてログイン中なら、そのメールアドレスを入れておく（確認して進める。自動では送らない）
-    function savedEmail() {
-      try { var e = localStorage.getItem('isLoggedIn') === 'true' ? (localStorage.getItem('userEmail') || '') : ''; return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : ''; } catch (_) { return ''; }
-    }
-    function askEmail(planId, btn, note, value) {
-      show((note ? '<span class="checkout-email-note">' + note + '</span>' : '')
-        + '<form class="checkout-email-form" novalidate>'
-        + '<label class="form-label" for="monthlyEmail">ご利用になるメールアドレス</label>'
-        + '<input type="email" id="monthlyEmail" class="form-input" required autocomplete="email" placeholder="example@email.com" value="' + esc(value || savedEmail()) + '">'
-        + '<small>お申し込み後は、このメールアドレスでログインしてすぐにご利用いただけます。</small>'
-        + '<button type="submit">決済へ進む</button>'
-        + '</form>', btn);
-      var form = msg.querySelector('form');
-      form.addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        var v = String(form.querySelector('input').value || '').trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return askEmail(planId, btn, 'メールアドレスをご確認ください。', v);
-        startMonthly(planId, btn, v);
-      });
-      var input = form.querySelector('input');
-      if (input && !input.value) input.focus();
-    }
-    // GA4 の段（funnel-analytics.js の cardCheckoutStep・閉じた語彙。メール・金額は渡さない）
-    function step(planId, name) { try { if (window.AkFunnel && window.AkFunnel.cardCheckoutStep) window.AkFunnel.cardCheckoutStep(planId, name); } catch (_) {} }
-    async function startMonthly(planId, btn, email) {
-      if (busy) return;
-      busy = true; btn.disabled = true;
-      var label = btn.textContent;
-      btn.textContent = '決済画面へ移動しています…';
-      msg.hidden = true;
-      var leaving = false;
-      try {
-        var res = await fetch('/.netlify/functions/monthly-create-checkout', {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(email ? { plan: planId, email: email } : { plan: planId }),
-        });
-        var data = await res.json().catch(function () { return {}; });
-        if (res.ok && data.url) {
-          var provider = data.provider === 'paypal' || data.provider === 'paddle' ? data.provider : 'stripe';
-          var go = function () {
-            // GA4 begin_checkout: サーバーが決済画面の URL を返した後だけ（閉じた語彙・個人情報なし）。金額はサーバーが返した初回の請求額
-            try { if (window.AkFunnel && window.AkFunnel.checkoutStart) window.AkFunnel.checkoutStart(planId, provider, data.price && data.price.firstYen); } catch (_) {}
-            leaving = true; location.href = data.url;
-          };
-          // 特別価格（2026-11-11）: カードに特別価格を見せていたのに、この方は対象外（過去にカード定期課金あり等）だった
-          // → 決済画面へ移る前に、サーバーが返した請求額を案内する（見せた額と請求額をずらさない）
-          var priced = btn.closest('[data-campaign-first]');
-          if (priced && priced.getAttribute('data-campaign-first') && data.price && data.price.campaign === false) {
-            var per = /^premium-annual/.test(planId) ? '年' : '月';
-            show('このお申し込みは<strong>通常価格 ¥' + Number(data.price.firstYen).toLocaleString('ja-JP') + '/' + per + '</strong>になります。'
-              + '特別価格は、クレジット決済の定期購読を初めてご利用の方が対象です。'
-              + '<button type="button" class="checkout-continue">通常価格で決済へ進む</button>', btn);
-            var cont = msg.querySelector('.checkout-continue');
-            if (cont) cont.addEventListener('click', function () { cont.disabled = true; go(); });
-            return;
-          }
-          go(); return;
-        }
-        var err = data.error || '';
-        // 未ログインはそのままログインへ（ログイン後はこのページへ戻る）
-        if (err === 'login_required') { leaving = true; btn.textContent = 'ログイン画面へ移動しています…'; location.href = '/login/?next=/pricing/'; return; }
-        // 未ログイン: メールアドレスで申し込む（無料会員・初めての方）
-        if (err === 'email_required') step(planId, 'email_form');
-        if (err === 'email_required') return askEmail(planId, btn);
-        if (err === 'invalid_email') return askEmail(planId, btn, 'メールアドレスをご確認ください。', email);
-        // サーバーが理由つきで断った（既に契約中・対象外 等）＝ blocked、理由の分からない失敗＝ error
-        step(planId, /^(account_conflict|account_unavailable|lifetime_bank_transfer_only|already_subscribed|not_eligible|already_premium|card_sales_not_open|plan_not_configured|[a-z_]+_key_missing)$/.test(err) ? 'blocked' : 'error');
-        if (err === 'account_conflict' || err === 'account_unavailable') return show('このメールアドレスではお申し込みを受け付けられませんでした。お手数ですが<a href="/contact/">お問い合わせ</a>ください。', btn);
-        if (err === 'lifetime_bank_transfer_only') return show('買い切りは銀行振込でお申し込みいただけます。', btn);
-        if (err === 'already_subscribed') return show('すでにクレジット決済でご契約中です。ご契約内容はマイページの「登録変更」でご確認いただけます。<a href="/dashboard/">マイページへ</a>', btn);
-        if (err === 'not_eligible') return show('乗り換え特典価格は Light 会員さま限定です。通常価格でお申し込みいただけます。', btn);
-        if (err === 'already_premium') return show('すでに Premium（中央＋南関）をご利用中のため、お申し込みは不要です。ご不明な点は<a href="/contact/">お問い合わせ</a>ください。', btn);
-        if (err === 'card_sales_not_open' || /_key_missing$/.test(err) || err === 'plan_not_configured') return show('ただいまクレジット決済のお申し込みを準備中です。銀行振込（年払い・買い切り）は通常どおりお申し込みいただけます。', btn);
-        show('お申し込みを開始できませんでした。時間をおいて再度お試しください。', btn);
-      } catch (_) {
-        step(planId, 'error');
-        show('通信に失敗しました。時間をおいて再度お試しください。', btn);
-      } finally {
-        if (!leaving) { busy = false; btn.disabled = false; btn.textContent = label; }
-      }
-    }
-    // 月額（data-monthly）と年額の定期課金（data-subscription・2026-10-20〜）は同じ共通入口・同じ判定
-    var buttons = document.querySelectorAll('[data-monthly], [data-subscription]');
-    buttons.forEach(function (btn) {
-      btn.dataset.label = btn.textContent;
-      // GA4: 押した（サーバー呼出しの前・申込の処理より先に登録）
-      btn.addEventListener('click', function () { step(btn.getAttribute('data-monthly') || btn.getAttribute('data-subscription'), 'click'); });
-      btn.addEventListener('click', function () { startMonthly(btn.getAttribute('data-monthly') || btn.getAttribute('data-subscription'), btn); });
-    });
-    // ログイン等から ?plan=<商品> 付きで戻ったら、その商品の申込をそのまま始める（表示中のボタンがあるときだけ）
-    try {
-      var want = new URLSearchParams(location.search).get('plan') || '';
-      if (/^[a-z-]{3,40}$/.test(want)) {
-        var target = Array.prototype.find.call(buttons, function (b) { return (b.getAttribute('data-monthly') || b.getAttribute('data-subscription')) === want && b.offsetParent !== null; });
-        if (target) startMonthly(want, target);
-      }
-    } catch (_) { /* 自動で始めなくても、ボタンは押せる */ }
-    // 閲覧傾向に合ったプランを先頭に（2026-11-11 MK）: 無料予想の案内から ?suggest=<プラン>、
-    // または無料予想の閲覧記録（premium-campaign.js が localStorage に残す会場別の閲覧日）から決める。表示順だけで価格・申込は変えない
-    try {
-      var sug = new URLSearchParams(location.search).get('suggest') || '';
-      if (!/^premium(-jra|-nankan|-annual)?$/.test(sug)) {
-        var seen = JSON.parse(localStorage.getItem('ak:free-venue-days') || '{}');
-        var j = Array.isArray(seen.jra) ? seen.jra.length : 0;
-        var n = Array.isArray(seen.nankan) ? seen.nankan.length : 0;
-        sug = j && n ? 'premium' : (j ? 'premium-jra' : (n ? 'premium-nankan' : ''));
-      }
-      var card = sug && document.querySelector('[data-monthly-plan="' + sug + '"], [data-annual-card-plan="' + sug + '"]');
-      if (card && card.parentNode) {
-        card.parentNode.insertBefore(card, card.parentNode.firstElementChild);
-        card.classList.add('is-suggested');
-      }
-    } catch (_) { /* 既定の順のまま */ }
-    // PayPal・ログインから「戻る」で帰ってきたとき（bfcache）に「移動しています…」のまま押せなくならないように
-    window.addEventListener('pageshow', function (e) {
-      if (!e.persisted) return;
-      busy = false;
-      buttons.forEach(function (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; });
-    });
-  })();
-
-  // 2026-10-11 MK 確定: 新規の月払い（Stripe 月額）は全面停止。ここから Stripe Checkout を呼ぶ処理は置かない
-  // （サーバー側も stripe-create-checkout が 410 monthly_sales_ended で拒否する）。
-
   let currentPlan = '';
   let currentAmount = 0;
   let currentPlanType = 'monthly';
 
+  // お客様に見せるプラン名は料金ページと同じ日本語に（送信する productName は変えない・2026-12-07 例外 9）
+  function shownPlanName(n) { return String(n || '').replace(/^Premium Annual( - Campaign)?/, 'プレミアム年払い').replace(/^Premium Monthly/, 'プレミアム月払い').replace(/^Premium Lifetime/, 'プレミアム買い切り'); }
   function openBankModal(planName, amount, planType = 'monthly') {
     currentPlan = planName;
     currentAmount = amount;
@@ -836,7 +622,7 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
       periodText = '/30日';
     }
 
-    document.getElementById('modalPlanInfo').textContent = `プラン: ${planName} (¥${amount.toLocaleString()}${periodText})`;
+    document.getElementById('modalPlanInfo').textContent = `プラン: ${shownPlanName(planName)} (¥${amount.toLocaleString()}${periodText})`;
     document.getElementById('modalAmount').textContent = `¥${amount.toLocaleString()}`;
     document.getElementById('transferAmount').value = amount;
     document.getElementById('bankModal').classList.add('active');
@@ -977,12 +763,12 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
               messageEl: formMessage,
               options: {
                 title: '入金完了のご報告を受け付けました',
-                message: `${formData.productName} のご報告を受け付けました。`,
+                message: `${shownPlanName(formData.productName)} のご報告を受け付けました。`,
                 subMessage: '確認メールをお送りしましたのでご確認ください。マイページから申請状況も確認できます。'
               },
               history: {
                 type: 'bank-transfer',
-                label: `銀行振込お申し込み: ${formData.productName}`,
+                label: `銀行振込お申し込み: ${shownPlanName(formData.productName)}`,
                 status: 'pending',
                 details: { email: formData.email, transferAmount: formData.transferAmount, transferDate: formData.transferDate, productName: formData.productName }
               }
@@ -1012,8 +798,29 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
     }
 
     /* ヒーロー画像 */
+    .pricing-hero {
+        max-width: 1100px;
+        margin: 0 auto 2.5rem;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 20px 60px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(59, 130, 246, 0.18);
+    }
+
+    .pricing-hero-img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1672 / 941; /* PC: 横長。CLS防止のため領域を予約 */
+    }
 
     @media (max-width: 768px) {
+        .pricing-hero {
+            border-radius: 14px;
+            margin-bottom: 2rem;
+        }
+        .pricing-hero-img {
+            aspect-ratio: 941 / 1672; /* モバイル: 縦長 */
+        }
     }
 
     /* ヘッダー */
@@ -1064,9 +871,8 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         display: block;
     }
 
-    /* 2026-09-29 MK 確定: Light 会員にも Light カードを出す（Light の更新・再開を実行できるように）。
-       隠すのは無料カードだけ。 */
-    :global(:root[data-plan-tier="1"]) .plan-card[data-plan-tier="0"] {
+    :global(:root[data-plan-tier="1"]) .plan-card[data-plan-tier="0"],
+    :global(:root[data-plan-tier="1"]) .plan-card[data-plan-tier="1"] {
         display: none;
     }
 
@@ -1076,16 +882,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 
        !important は必須。.plan-button など「display を持つクラス」は同じ詳細度で
        後に定義されるため、!important 無しだと乗り換え価格のボタンが全員に見えてしまう。 */
-    /* ご利用の流れ（ページの他カードと同じ濃紺の面・青のアクセント） */
-    .howto { max-width: 960px; margin: 2.5rem auto 1.5rem; padding: 0 1rem; }
-    .howto-title { text-align: center; font-size: 1.3rem; margin: 0 0 1rem; color: #e2e8f0; }
-    .howto-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .howto-steps li { display: grid; gap: 4px; padding: 16px; border-radius: 14px; background: linear-gradient(155deg, rgba(59,130,246,0.12), rgba(37,99,235,0.05)); border: 1px solid rgba(96,165,250,0.4); }
-    .howto-num { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(96,165,250,0.7); background: rgba(59,130,246,0.18); color: #7cc4ff; font-weight: 900; }
-    .howto-steps b { color: #7cc4ff; font-size: 1.02rem; }
-    .howto-steps small { color: #cbd5e1; font-size: 0.85rem; line-height: 1.6; }
-    @media (max-width: 720px) { .howto-steps { grid-template-columns: 1fr; } }
-
     [data-only-for] {
         display: none !important;
     }
@@ -1104,273 +900,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 
     :global(:root[data-plan-tier="1"]) .feature-item[data-only-for="light"] {
         display: flex !important;
-    }
-
-    :global(:root[data-plan-tier="1"]) .other-plan-price[data-only-for="light"],
-    :global(:root[data-plan-tier="1"]) .other-plan-button[data-only-for="light"] {
-        display: inline-block !important;
-    }
-
-    :global(:root[data-plan-tier="1"]) .other-plan[data-only-for="light"] {
-        display: flex !important;
-    }
-
-    /* Light の更新・再開の欄（2026-10-11〜 Light 会員だけに出す折りたたみ）*/
-    :global(:root[data-plan-tier="1"]) .other-payments[data-only-for="light"] {
-        display: block !important;
-    }
-
-    /* ===== Premium（両会場）ご契約中: 同じプランの購入ボタンを出さず、次段（三連複）へ ===== */
-    .premium-member-note {
-        display: none;
-        max-width: 640px;
-        margin: 0 auto 2rem;
-        padding: 1.25rem;
-        border: 1px solid rgba(59, 130, 246, 0.4);
-        border-radius: 0.75rem;
-        background: rgba(59, 130, 246, 0.08);
-        color: #cbd5e1;
-        text-align: center;
-    }
-
-    .premium-member-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        justify-content: center;
-        margin-top: 0.75rem;
-    }
-
-    .premium-member-links .plan-button {
-        width: auto;
-        min-width: 180px;
-    }
-
-    :global(:root[data-premium-active="1"]) .premium-member-note {
-        display: block;
-    }
-
-    :global(:root[data-premium-active="1"]) .plans-lead,
-    :global(:root[data-premium-active="1"]) .plan-card[data-plan-tier="0"],
-    :global(:root[data-premium-active="1"]) .plan-card[data-stripe-plan],
-    :global(:root[data-premium-active="1"]) .monthly-section {
-        display: none !important;
-    }
-
-    .monthly-section { scroll-margin-top: 80px; }
-
-    /* 銀行振込のプラン（年払い・買い切り）: 既定で閉じる（2026-11-02 MK 指示）。見出しは青のガラス（会員の操作） */
-    .bank-plans { margin: 2.5rem auto 0; scroll-margin-top: 80px; }
-    .bank-plans-summary {
-        display: block; max-width: 640px; margin: 0 auto; padding: 0.9rem 1.2rem; cursor: pointer;
-        text-align: center; font-weight: bold; color: #bfdbfe; list-style: none;
-        background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(96, 165, 250, 0.4); border-radius: 12px;
-    }
-    .bank-plans-summary::-webkit-details-marker { display: none; }
-    .bank-plans-summary::after { content: ' ▼'; font-size: 0.8em; }
-    .bank-plans[open] > .bank-plans-summary::after { content: ' ▲'; }
-    .bank-plans-summary:hover { background: rgba(59, 130, 246, 0.18); }
-    .bank-plans[open] > .bank-plans-summary { margin-bottom: 1.5rem; }
-    /* 閉じた「銀行振込のプラン」と無料プランの間を空ける（2026-11-02 MK 指示）。開いたときは上の枠の下余白（5rem）と相殺される */
-    /* 後ろの .plans-container { margin: … } の一括指定に上書きされないよう 2 クラスで指定する（2026-11-02 #855 では効いていなかった） */
-    .plans-container.plans-container--free { margin-top: 3rem; }
-
-    .monthly-section { margin-top: 2.5rem; }
-    .monthly-section .checkout-message { text-align: center; color: #e2e8f0; margin: 1rem auto 0; max-width: 640px; line-height: 1.7; }
-    /* 未ログインのメールアドレス入力（startMonthly が innerHTML で差し込むので :global）*/
-    #monthlyMessage :global(.checkout-email-form) { display: flex; flex-direction: column; gap: 0.4rem; text-align: left; margin-top: 0.5rem; }
-    #monthlyMessage :global(.checkout-email-form .form-input) { box-sizing: border-box; width: 100%; padding: 0.7rem 0.8rem; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.5); background: #0f172a; color: #f8fafc; font-size: 1rem; }
-    #monthlyMessage :global(.checkout-email-form small) { color: #94a3b8; font-size: 0.8rem; }
-    #monthlyMessage :global(.checkout-email-note) { display: block; color: #fbbf24; }
-    #monthlyMessage :global(.checkout-email-form button) { margin-top: 0.3rem; padding: 0.8rem 1rem; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; }
-
-    /* ===== Stripe 月額（主導線） ===== */
-    .plans-lead {
-        text-align: center;
-        color: #e2e8f0;
-        font-size: 1.25rem;
-        font-weight: 700;
-        margin: 0 0 1.5rem;
-        line-height: 1.6;
-    }
-
-    .plans-lead span {
-        color: #34d399;
-        font-size: 1rem;
-    }
-
-    /* クレジット決済（銀行振込が難しい方向けの控えめな選択肢・2026-10-15 MK 指示）*/
-    .plans-lead--sub {
-        font-size: 1.05rem;
-        color: #cbd5e1;
-        margin-top: 2.5rem;
-    }
-    .plans-lead--sub span {
-        color: #94a3b8;
-        font-size: 0.9rem;
-        font-weight: 500;
-    }
-
-    .plan-card-recommended .recommended-badge {
-        white-space: nowrap;
-    }
-
-    .annual-renewal-terms {
-        margin: 0.75rem 0 0;
-        padding: 0.6rem 0.75rem;
-        border: 1px solid rgba(59, 130, 246, 0.35);
-        background: rgba(59, 130, 246, 0.08);
-        border-radius: 0.5rem;
-        color: #cbd5e1;
-        font-size: 0.78rem;
-        line-height: 1.6;
-        text-align: left;
-    }
-    .annual-renewal-terms p { margin: 0 0 0.3rem; color: #93c5fd; }
-    .annual-renewal-terms ul { margin: 0; padding-left: 1.1rem; }
-    .annual-renewal-terms li + li { margin-top: 0.2rem; }
-
-    .plan-billing-note {
-        margin: 0.6rem 0 0;
-        text-align: center;
-        color: #94a3b8;
-        font-size: 0.8rem;
-    }
-
-    .plan-description strong {
-        color: #34d399;
-    }
-
-    .checkout-panel {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        background: rgba(2, 6, 23, 0.75);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-    }
-
-    .checkout-panel[hidden] {
-        display: none;
-    }
-
-    .checkout-panel-inner {
-        box-sizing: border-box;
-        width: 100%;
-        max-width: 420px;
-        background: #0f172a;
-        border: 1px solid rgba(59, 130, 246, 0.4);
-        border-radius: 1rem;
-        padding: 1.5rem;
-    }
-
-    .checkout-panel-title {
-        color: #f8fafc;
-        font-weight: 700;
-        font-size: 1.1rem;
-        margin: 0 0 1rem;
-    }
-
-    .checkout-email-form .form-input {
-        box-sizing: border-box;
-        width: 100%;
-        margin: 0.4rem 0;
-    }
-
-    .checkout-hint {
-        color: #94a3b8;
-        font-size: 0.85rem;
-        margin: 0 0 1rem;
-    }
-
-    .checkout-message {
-        color: #fbbf24;
-        font-size: 0.9rem;
-        line-height: 1.6;
-        margin: 1rem 0 0;
-    }
-
-    .checkout-message a {
-        color: #60a5fa;
-    }
-
-    .checkout-panel-close {
-        margin-top: 1rem;
-        background: none;
-        border: none;
-        color: #94a3b8;
-        cursor: pointer;
-        width: 100%;
-    }
-
-    /* 銀行振込（年払い・買い切り）は控えめに */
-    .other-payments {
-        max-width: 760px;
-        margin: 2.5rem auto 0;
-        border: 1px solid rgba(51, 65, 85, 0.5);
-        border-radius: 0.75rem;
-        background: rgba(15, 23, 42, 0.5);
-        color: #94a3b8;
-    }
-
-    .other-payments summary {
-        cursor: pointer;
-        padding: 0.9rem 1.2rem;
-        font-size: 0.9rem;
-    }
-
-    .other-payments-body {
-        padding: 0 1.2rem 1.2rem;
-    }
-
-    .other-plan {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.6rem;
-        padding: 0.9rem 0;
-        border-top: 1px solid rgba(51, 65, 85, 0.5);
-    }
-
-    .other-plan-head {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        min-width: 0;
-    }
-
-    .other-plan-name {
-        color: #cbd5e1;
-        font-size: 0.95rem;
-    }
-
-    .other-plan-price {
-        color: #e2e8f0;
-        font-weight: 700;
-    }
-
-    .other-plan-price small {
-        color: #94a3b8;
-        font-weight: 400;
-        margin-left: 0.2rem;
-    }
-
-    .other-plan-button {
-        background: transparent;
-        border: 1px solid rgba(148, 163, 184, 0.5);
-        color: #cbd5e1;
-        border-radius: 0.5rem;
-        padding: 0.5rem 0.9rem;
-        font-size: 0.85rem;
-        cursor: pointer;
-    }
-
-    .other-payments-note {
-        font-size: 0.8rem;
-        margin: 0.6rem 0 0;
     }
 
     /* 残り 1 枚になっても 4 カラムに引き伸ばされないよう中央寄せ
@@ -1464,92 +993,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
         font-size: 1rem;
     }
 
-    /* 特別価格（2026-11-11 MK）: 特別な案内 = 金（GLASS_DESIGN_RULES の役割表）。白抜き・グラデーション文字にしない */
-    .campaign-tag, .pricing-campaign-tag {
-        display: inline-block;
-        margin: 0 0 0.5rem;
-        padding: 0.2rem 0.7rem;
-        border-radius: 999px;
-        background: rgba(251, 191, 36, 0.14);
-        border: 1px solid rgba(251, 191, 36, 0.45);
-        color: #fcd34d;
-        font-size: 0.85rem;
-        font-weight: 700;
-    }
-    .price-regular {
-        display: block;
-        color: #94a3b8;
-        font-size: 1rem;
-    }
-    .campaign-terms {
-        margin: 0.25rem 0 0.75rem;
-        color: #cbd5e1;
-        font-size: 0.85rem;
-        line-height: 1.6;
-    }
-    .campaign-note {
-        max-width: 960px;
-        margin: 1rem auto 0;
-        color: #cbd5e1;
-        font-size: 0.85rem;
-        line-height: 1.7;
-        text-align: center;
-    }
-    .plan-card.is-suggested {
-        border-color: rgba(167, 139, 250, 0.7);
-        box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.35), 0 8px 28px rgba(139, 92, 246, 0.18);
-    }
-    .checkout-continue {
-        display: block;
-        margin: 0.75rem auto 0;
-        padding: 0.6rem 1.2rem;
-        border-radius: 10px;
-        background: rgba(96, 165, 250, 0.16);
-        border: 1px solid rgba(96, 165, 250, 0.5);
-        color: #bfdbfe;
-        font-weight: 700;
-        cursor: pointer;
-    }
-    .pricing-lead {
-        color: #e2e8f0;
-        font-size: 1.05rem;
-        line-height: 1.8;
-        margin: 0 auto 1rem;
-    }
-    .pricing-campaign-line {
-        color: #fde68a;
-        font-size: 0.95rem;
-        line-height: 1.8;
-        margin: 0 auto 1.25rem;
-    }
-    :global(:root[data-premium-active="1"]) [data-hide-for-premium] { display: none; }
-    .pricing-compare {
-        width: 100%;
-        max-width: 560px;
-        margin: 0 auto 1rem;
-        border-collapse: separate;
-        border-spacing: 0;
-        font-size: 0.9rem;
-        background: rgba(139, 92, 246, 0.08);
-        border: 1px solid rgba(167, 139, 250, 0.3);
-        border-radius: 12px;
-        overflow: hidden;
-    }
-    .pricing-compare th, .pricing-compare td {
-        padding: 0.55rem 0.6rem;
-        border-bottom: 1px solid rgba(167, 139, 250, 0.15);
-        text-align: center;
-        color: #e2e8f0;
-    }
-    .pricing-compare tbody th { text-align: left; font-weight: 600; color: #ddd6fe; }
-    .pricing-compare thead th { color: #c4b5fd; font-weight: 700; }
-    .pricing-compare tbody tr:last-child th, .pricing-compare tbody tr:last-child td { border-bottom: 0; }
-    .pricing-compare td:last-child { color: #ede9fe; font-weight: 600; }
-    @media (max-width: 480px) {
-        .pricing-compare { font-size: 0.85rem; }
-        .pricing-compare th, .pricing-compare td { padding: 0.5rem 0.35rem; }
-    }
-
     .price-period-lifetime {
         color: #10b981;
         font-size: 1.2rem;
@@ -1637,10 +1080,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 
     /* ボタン */
     .plan-button {
-        /* 2026-09-27: 幅に余白・枠を含める。<button> は既定で border-box だが、
-           無料プランの <a> は content-box のため「100% ＋ 余白 ＋ 枠」でカードからはみ出し、
-           スマホで /pricing/ が 401px（390px 画面）まで横に広がっていた。 */
-        box-sizing: border-box;
         width: 100%;
         padding: 0.75rem 1rem;
         border-radius: 0.5rem;
@@ -1657,20 +1096,6 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
     .plan-button:hover {
         transform: translateY(-2px);
         box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
-    }
-
-        /* 2026-10-15 MK: 明るい AI らしいボタン（シアン→ブルー→バイオレット）*/
-    .plan-button-credit {
-        background: linear-gradient(135deg, #22d3ee 0%, #3b82f6 50%, #8b5cf6 100%);
-        color: #ffffff;
-        border: 1px solid rgba(165, 243, 252, 0.6);
-        box-shadow: 0 4px 18px rgba(59, 130, 246, 0.45), 0 0 12px rgba(34, 211, 238, 0.35);
-        text-shadow: 0 1px 2px rgba(15, 23, 42, 0.35);
-    }
-
-    .plan-button-credit:hover {
-        background: linear-gradient(135deg, #06b6d4 0%, #2563eb 50%, #7c3aed 100%);
-        box-shadow: 0 6px 22px rgba(59, 130, 246, 0.55), 0 0 16px rgba(34, 211, 238, 0.45);
     }
 
     .plan-button-free {
@@ -1811,6 +1236,8 @@ const yen = (n) => `¥${Number(n).toLocaleString('ja-JP')}`;
 
     /* レスポンシブ */
     @media (max-width: 768px) {
+        /* 2026-12-07 例外 9（スマホ表示の崩れ）: 無料会員登録のボタン（<a>）がカードをはみ出し、料金ページが横にずれていた。スマホだけ枠内に収める（PC は 7/31 版のまま） */
+        .plan-button { box-sizing: border-box; }
         .pricing-title {
             font-size: 2rem;
         }

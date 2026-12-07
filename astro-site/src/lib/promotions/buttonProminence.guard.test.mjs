@@ -15,6 +15,10 @@
  *    本文（予想）より主張が強かった。12 ページに同じ CSS がコピーされている。
  *
  * ソースの文字列を読む guard。**新しいページを足したときも自動で対象に入る**。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。予想ページの「本日の穴馬抽出ツール」は 7/31 版のオレンジの塗り・浮き上がり・白い見出しに戻した。
+ *   穴馬リンクの 4 件をその形（予想ページ全部で同じ）に書き換えた。マイページ（dashboard.astro）は候補版では今のマイページの
+ *   控えめな形のままなので、揃える対象から外して「リンクがある」ことだけを確かめる。申込ボタンの大きさの 3 件は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -91,39 +95,42 @@ test('穴馬リンクを置いているページを取りこぼしていない',
   assert.ok(DARK_PAGES.length >= 10, `検査対象が ${DARK_PAGES.length} ページしかない`);
 });
 
-test('穴馬リンクは塗りつぶしのオレンジにしない（本文より目立たせない）', () => {
-  for (const p of DARK_PAGES) {
+/** 予想ページ（マイページを除く）。7/31 版の見た目で揃える対象 */
+const PREDICTION_DARK_PAGES = DARK_PAGES.filter((p) => p !== DASHBOARD);
+
+test('穴馬リンクは 7/31 版のオレンジの塗り（予想ページ）・マイページにもリンクがある', () => {
+  assert.ok(PREDICTION_DARK_PAGES.length >= 9, `予想ページの検査対象が ${PREDICTION_DARK_PAGES.length} ページしかない`);
+  for (const p of PREDICTION_DARK_PAGES) {
     const [rule] = rules(read(p), '.dark-horse-link-btn');
     assert.ok(rule, `${rel(p)}: ルールが無い`);
-    const bg = String(decl(rule, 'background') ?? '');
-    assert.ok(!/linear-gradient/.test(bg), `${rel(p)}: 塗りつぶしのグラデーションが残っている`);
-    assert.match(bg, /rgba\(245,\s*158,\s*11/, `${rel(p)}: 想定の淡い背景ではない（${bg}）`);
+    assert.equal(decl(rule, 'background'), 'linear-gradient(135deg, #f59e0b, #ea580c)', `${rel(p)}: 7/31 版の塗りではない`);
   }
+  assert.ok(rules(read(DASHBOARD), '.dark-horse-link-btn')[0], 'マイページの穴馬リンクのルールが無い');
+  assert.match(read(DASHBOARD), /<a href="\/dark-horse-picks\/" class="dark-horse-link-btn">/);
 });
 
-test('穴馬リンクは浮き上がらせない・強い影を落とさない', () => {
-  for (const p of DARK_PAGES) {
+test('穴馬リンクは 7/31 版どおり押す前に浮き上がり・影で反応する（予想ページ）', () => {
+  for (const p of PREDICTION_DARK_PAGES) {
     const [hover] = rules(read(p), '.dark-horse-link-btn:hover');
     assert.ok(hover, `${rel(p)}: :hover が無い`);
-    assert.equal(decl(hover, 'transform'), null, `${rel(p)}: 浮き上がりが残っている`);
-    assert.equal(decl(hover, 'box-shadow'), null, `${rel(p)}: 影が残っている`);
+    assert.equal(decl(hover, 'transform'), 'translateY(-3px)', `${rel(p)}: 浮き上がりが 7/31 版と違う`);
+    assert.equal(decl(hover, 'box-shadow'), '0 12px 30px rgba(245, 158, 11, 0.4)', `${rel(p)}: 影が 7/31 版と違う`);
   }
 });
 
-test('穴馬リンクの文字は白い見出しにしない（淡い琥珀色）', () => {
-  for (const p of DARK_PAGES) {
+test('穴馬リンクの文字は 7/31 版どおり白い見出し（オレンジの塗りの上で読める）', () => {
+  for (const p of PREDICTION_DARK_PAGES) {
     const [title] = rules(read(p), '.dark-horse-title');
     assert.ok(title, `${rel(p)}: .dark-horse-title が無い`);
-    const color = String(decl(title, 'color') ?? '');
-    assert.ok(!/^(#fff|#ffffff|white)$/i.test(color), `${rel(p)}: 白い見出しのまま`);
+    assert.equal(String(decl(title, 'color') ?? ''), 'white', `${rel(p)}: 見出しが白くない`);
   }
 });
 
-test('全ページで同じ大きさ（ページごとに育たせない）', () => {
+test('予想ページ全部で同じ大きさ（ページごとに育たせない）', () => {
   const sig = (p) => {
     const [r] = rules(read(p), '.dark-horse-link-btn');
     return ['padding', 'border-radius', 'gap', 'background'].map((k) => decl(r, k)).join('|');
   };
-  const first = sig(DARK_PAGES[0]);
-  for (const p of DARK_PAGES) assert.equal(sig(p), first, `${rel(p)}: 他ページと大きさが違う`);
+  const first = sig(PREDICTION_DARK_PAGES[0]);
+  for (const p of PREDICTION_DARK_PAGES) assert.equal(sig(p), first, `${rel(p)}: 他ページと大きさが違う`);
 });

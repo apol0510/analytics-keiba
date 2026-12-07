@@ -48,6 +48,7 @@ import {
 } from '../promotions/promotionalOffer.js';
 import { resolveEntitlements, fromAirtableFields } from '../entitlements/resolveEntitlements.js';
 import { normalizePlan } from '../auth/planNormalization.js';
+import { isPermanentMembership } from '../payments/bankPaymentFlow.js';
 import { isWithdrawnAllowedForOffer } from '../entitlements/comebackPolicy.js';
 
 /** 1 回の操作で扱える最大件数（暴走防止。超えたら計画自体を作らない） */
@@ -240,11 +241,12 @@ export function describeCustomerState(fields, nowMs) {
   const grants = resolvePromotionalGrants(f, nowMs);
   const tier = normalizePlan(String(f['プラン'] ?? f.Plan ?? '').trim()) ?? 'free';
   const expiry = paidExpiryMs(f);
-  const planType = String(f.PlanType ?? '').trim().toLowerCase();
+  // 買い切り = PlanType=Lifetime または有効期限が永久（本番は PlanType=Monthly・2099-12-31 の形）
+  const permanent = isPermanentMembership({ planType: f.PlanType, expiration: f['有効期限'] ?? f.ExpiryDate ?? null });
 
   let paid;
   if (ent.paidPremiumActive) {
-    paid = planType === 'lifetime'
+    paid = permanent
       ? '有効 Premium（買い切り）'
       : `有効 Premium${expiry ? `（〜${fmtDay(expiry)}）` : ''}`;
   } else if (ent.paidLightActive) {
@@ -269,7 +271,7 @@ export function describeCustomerState(fields, nowMs) {
     lifetimeSanrenpuku: ent.lifetimeSanrenpuku,
     paidPremiumActive: ent.paidPremiumActive,
     paidExpiryMs: expiry,
-    paidLifetime: planType === 'lifetime',
+    paidLifetime: permanent,
   };
 }
 

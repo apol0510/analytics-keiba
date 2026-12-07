@@ -34,7 +34,10 @@ test('本人の確認ができなければ付与しない（Cookie なし・改�
   await flush();
   assert.equal((await handlePointsVisit({ cmd, secret: SECRET, nowMs: T(12, 2, 8), cookieHeader: '' })).status, 401);
   const c = await freeCookie();
-  const tampered = c.replace(/.$/, (x) => (x === 'A' ? 'B' : 'A'));
+  // 署名の途中の 1 文字を替える（最後の文字は base64url の余りのビットを含み、A↔B では復号後の署名が変わらないことがある）
+  const sigAt = c.lastIndexOf('.') + 1 + Math.floor((c.length - c.lastIndexOf('.') - 1) / 2);
+  const tampered = c.slice(0, sigAt) + (c[sigAt] === 'A' ? 'B' : 'A') + c.slice(sigAt + 1);
+  assert.notEqual(tampered, c);
   assert.equal((await handlePointsVisit({ cmd, secret: SECRET, nowMs: T(12, 2, 8), cookieHeader: tampered })).status, 401);
   const r = await handlePointsVisit({ cmd, secret: SECRET, nowMs: T(12, 2, 8), cookieHeader: c });
   assert.equal(r.body.granted, 10);
