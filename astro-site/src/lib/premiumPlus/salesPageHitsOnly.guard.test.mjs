@@ -1,6 +1,8 @@
 /**
- * 販売ページ /premium-plus-v2/ は的中が主役（MK 2026-11-25・共通 A-2）。
- * 不的中の投票控え・×・不的中を題材にした口コミ / FAQ を出さない。全件は /results-showcase/premium-plus/ に置く。
+ * 販売ページ /premium-plus-v2/ の実績の見せ方。
+ * MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md・§2 で 11/25 の「的中が主役」と 12/7 途中の「的中の抜粋」より優先）。
+ * 7/31 版はカード（最新 8 件）・帯（最新 14 件）に全件を渡し、不的中も ✅ / × で出す。その形を確かめる。
+ * hitResults（的中だけの抜粋）の単体の性質は残す（実績ページ・他の導線で使う）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,20 +34,13 @@ test('販売ページのカードは的中した回だけから作る', () => {
   assert.ok(cards.every((c) => c.isHit));
 });
 
-test('販売ページは的中だけを渡し、不的中の表示・口コミ・FAQ を持たない', () => {
+test('販売ページは 7/31 版のとおり全件（不的中を含む）を記録から渡す・統計は記録から数える', () => {
   const page = read('pages/premium-plus-v2.astro');
-  assert.match(page, /const ppHits = hitResults\(ppResultsRaw\)/);
-  // MK 2026-12-07: カードは 7/31 版の枚数（limit 8）のまま、的中だけを渡す
-  assert.match(page, /latestCards\(ppHits\b/);
-  assert.match(page, /sortResults\(ppHits\)/);
-  assert.ok(!page.includes('latestCards(ppResultsRaw)'), 'カードに全件を渡している');
-  assert.ok(!page.includes('sortResults(ppResultsRaw)'), '帯に全件を渡している');
-  // 本文（frontmatter と style を除く）に「不的中」「× の結果アイコン」を出さない
+  assert.match(page, /const ppCards = latestCards\(ppResultsRaw, \{ limit: 8 \}\)/, '7/31 版のカード');
+  assert.match(page, /sortResults\(ppResultsRaw\)\.slice\(0, 14\)/, '7/31 版の帯');
+  assert.match(page, /const ppStats = computeStats\(ppResultsRaw\)/, '統計は記録から数える');
   const body = page.split('</style>').slice(1).join('</style>');
-  assert.ok(!body.includes('不的中'), '販売ページ本文に「不的中」がある');
-  assert.ok(!body.includes("'×'"), '帯に × のアイコンが残っている');
-  assert.ok(!body.includes('正直'), '販売文言に「正直」がある');
-  assert.ok(page.includes('/results-showcase/premium-plus/'), '全件の実績ページへの導線が無い');
+  assert.ok(body.includes("e.isHit ? '✅' : '×'"), '7/31 版の帯の結果アイコン');
 });
 
 test('全件は実績ページ /results-showcase/premium-plus/ に置く', () => {

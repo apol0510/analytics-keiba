@@ -7,6 +7,10 @@
  * 修正: `.plan-button` に box-sizing: border-box。
  *
  * 実測（プラン出し分け 5 状態・銀行振込モーダル表示中）は PR で実施。ここでは再発の原因を固定する。
+ *
+ * MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3・§4「見た目の改善はしない」）。
+ * 7/31 版の .plan-button には box-sizing の指定が無いので、その形（width: 100%・box-sizing 指定なし）を確かめる形にした。
+ * スマホ幅で無料プランの <a> ボタンがはみ出す事象は差分の一覧に書き、MK の最終確認で判断する。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,9 +24,9 @@ const style = page.slice(page.indexOf('<style'), page.lastIndexOf('</style>')).r
 const rules = (sel) => [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]);
 
-test('.plan-button は幅に余白・枠を含める（box-sizing: border-box）', () => {
+test('.plan-button は 7/31 版の指定（width: 100%・box-sizing の指定なし）', () => {
   const decl = rules('.plan-button').join(';');
-  assert.match(decl, /box-sizing:\s*border-box/, '.plan-button に border-box が無い（<a> のボタンがカードからはみ出す）');
+  assert.doesNotMatch(decl, /box-sizing/, '7/31 版に無い box-sizing の指定');
   assert.match(decl, /width:\s*100%/, '前提（width: 100%）が変わった');
 });
 

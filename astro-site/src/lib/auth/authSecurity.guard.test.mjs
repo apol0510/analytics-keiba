@@ -224,7 +224,9 @@ const CLIENT_ONLY_PAID_PAGES_KNOWN = [
  * リダイレクト専用になったページの契約は `redirectOnlyPages.guard.test.mjs` が固定する。
  */
 const SERVER_AUTH_PAID_PAGES_KNOWN = [
+  'src/pages/light-predictions-funabashi.astro', // 2026-12-07 7/31 版のページを戻し、gatePaidPage で守る
   'src/pages/light-predictions-jra.astro',
+  'src/pages/light-predictions-urawa.astro', // 2026-12-07 7/31 版のページを戻し、gatePaidPage で守る
   'src/pages/light-predictions.astro',
   'src/pages/premium-plus-v2.astro',
   'src/pages/premium-prediction/jra.astro',

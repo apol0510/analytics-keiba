@@ -60,21 +60,20 @@ test('的中 0 の日は 0 のタイルを出さない（合計配当 0・最高
   assert.equal(topHitView(null).hitCount, 0);
 });
 
-test('トップに分母・的中率・合計購入点数を出さない', () => {
+test('トップの「昨日の的中結果」は 7/31 版のとおり的中数/レース数・的中率・合計購入点数を記録された値から出す', () => {
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3・§2 で共通原則の「不的中・分母を出さない」より優先）
   const src = stripComments(read('src/pages/index.astro'));
-  assert.ok(!/hitCount\}\s*\/\s*\{/.test(src), '的中の分母（{hitCount}/{totalCount}）');
-  assert.ok(!/totalCount/.test(src), 'totalCount');
-  assert.ok(!/Results\.hitRate\}/.test(src), '的中率のタイル');
-  assert.ok(!src.includes('合計購入点数'), '合計購入点数');
-  assert.ok(!/totalBetPoints/.test(src), 'totalBetPoints');
-  assert.ok(!/racePurchasedPoints/.test(src), 'レースごとの購入点数');
+  for (const v of ['yesterdayResults', 'yesterdayJraResults']) {
+    assert.ok(src.includes(`{${v}.hitCount}/{${v}.totalCount}`), `${v}: 7/31 版の的中数/レース数`);
+    assert.ok(src.includes(`{${v}.totalBetPoints}点`), `${v}: 7/31 版の合計購入点数`);
+  }
+  assert.match(src, /hitCount: latestResult\.hitRaces/, '的中数はアーカイブの記録値');
+  assert.match(src, /totalCount: latestResult\.totalRaces/, 'レース数はアーカイブの記録値');
+  assert.ok(!/racePurchasedPoints/.test(src), 'レースごとの購入点数（7/31 版に無い）');
 });
 
-test('トップの的中数・合計配当は 0 のとき出さない', () => {
+test('トップの合計配当・的中レース一覧はアーカイブの記録値から出す（固定値を書かない）', () => {
   const src = read('src/pages/index.astro');
-  for (const v of ['yesterdayResults', 'yesterdayJraResults']) {
-    assert.ok(src.includes(`{${v}.hitCount > 0 && (`), `${v}: 的中数のバッジ`);
-    assert.ok(src.includes(`{${v}.totalPayout > 0 && (`), `${v}: 合計配当`);
-  }
-  assert.ok(src.includes('yesterdayResults?.hitRaceList.map('), '南関の的中レース一覧は topHitView から');
+  assert.match(src, /totalPayout: latestResult\.totalPayout/, '南関の合計配当');
+  assert.match(src, /totalPayout: latestJraResult\.totalPayout/, '中央の合計配当');
 });

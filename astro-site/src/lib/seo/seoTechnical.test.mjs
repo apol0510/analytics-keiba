@@ -102,5 +102,6 @@ test('トップの title・説明は 7/31 版（「AI競馬予想で投資効率
   assert.ok(m);
   assert.equal(m[1], 'AI競馬予想で投資効率を最大化');
   for (const w of ['中央競馬', '地方競馬', 'AI', '的中率']) assert.ok(m[2].includes(w), w);
-  assert.equal(/回収率/.test(m[2]), false, '説明に回収率を出さない');
+  // MK 2026-12-07 完全回帰: 7/31 版の説明は「的中率87%、回収率156%を実現」。値はアーカイブから数え、回収率はシミュレーションと書く（§5）
+  assert.ok(m[2].includes('的中率${UMATAN_ALL.percent}%、回収率${RECOVERY_ALL.percent}%（シミュレーション）を実現'), '7/31 版の説明（計算値）');
 });

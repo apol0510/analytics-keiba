@@ -1,7 +1,9 @@
 // aiBetPoints.test.mjs — 実績の購入点数は AI レース別算定（MK 確定仕様 2026-10-06・本番反映は Preview 目視後）
 // 正本 docs/BET_POINT_LOGIC.md「MK確定仕様: 実績の購入点数は AI レース別算定」
-// MK 2026-12-07: 7/31 版へ回帰。7/31 版の実績ページ・トップ・Light は回収率を出さない（回収率は非表示を維持）ので、
-// 「ページ内に回収率の計算が残っていても画面に出さない」ことと、値を出す lib（ショーケース・昨日の結果）が単一源を使うことを確かめる形にした。
+// MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §5）。実績ページ・トップ・Light は 7/31 版のとおり回収率を出す。
+// 値は 7/31 版の算定（合計配当 ÷ 記録された購入点数 × 100 円・今は 1 レース 5 点）で今のデータから数え、
+// 「シミュレーション」の表記と算定条件（RecoveryCondition）を同じページに置くことを確かめる形にした。
+// AI レース別算定（aiBetPoints.js）の単体の性質は下の各 test のまま確かめる（画面にはつながない）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -146,7 +148,7 @@ const SAME_VALUE_PAGES = [
   'src/pages/light-predictions-jra.astro',
 ];
 
-/** 7/31 版の実績ページ・トップ・Light（回収率を画面に出さない） */
+/** 7/31 版の実績ページ・トップ・Light（7/31 版のとおり回収率を出す） */
 const NO_RATE_PAGES = [
   'src/pages/archive/jra/index.astro', 'src/pages/archive/jra/[year]/index.astro',
   'src/pages/archive/jra/[year]/[month]/index.astro', 'src/pages/archive/nankan/index.astro', 'src/pages/archive/nankan/[year]/index.astro',
@@ -158,17 +160,20 @@ const templateOf = (s) => s.replace(/^---[\s\S]*?^---/m, '')
   .replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
   .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
 
-test('実績ページ（7/31 版）は回収率を画面に出さない・値を出す lib は単一源を使い、旧 5 点固定の returnRate を読まない', () => {
+test('実績ページ（7/31 版）は回収率を「シミュレーション」の表記と算定条件つきで出す・値は記録された購入点数から数える', () => {
   for (const p of NO_RATE_PAGES) {
     const t = templateOf(read(p));
-    assert.doesNotMatch(t, /回収率/, `${p}: 回収率の表記`);
-    assert.doesNotMatch(t, /\{[^}]*(returnRate|recoveryRate|RecoveryRate|ReturnRate)[^}]*\}/, `${p}: 回収率の値を描画している`);
+    if (!/回収率/.test(t)) continue; // 7/31 版で回収率を出していないページ（南関アーカイブの入口）
+    assert.match(t, /シミュレーション|回収率※/, `${p}: シミュレーションの区別が無い`);
+    assert.ok(t.includes('<RecoveryCondition'), `${p}: 算定条件が同じページに無い`);
   }
-  for (const p of RESULT_PAGES) {
-    assert.doesNotMatch(read(p), /returnRate\s*\?\?\s*[a-zA-Z.]*recoveryRate|\.returnRate\s*\?\?/, `${p}: 旧 5 点固定の returnRate を読んでいる`);
+  for (const p of ['src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/archive/jra/[year]/[month]/index.astro']) {
+    assert.match(templateOf(read(p)), /回収率/, `${p}: 7/31 版の月間回収率が無い`);
   }
+  // 値を出す lib はデータに記録された 7/31 版の値（returnRate / recoveryRate・totalBetPoints）を使い、AI レース別算定を画面につながない
   for (const p of ['src/lib/resultsShowcase.js', 'src/lib/archive-utils.js']) {
-    assert.match(read(p), /results\/aiBetPoints\.js/, `${p}: 単一源を import していない`);
+    assert.doesNotMatch(read(p), /results\/aiBetPoints\.js/, `${p}: 7/31 版に無い算定を画面につないでいる`);
+    assert.match(read(p), /totalBetPoints/, `${p}: 記録された購入点数を読んでいない`);
   }
 });
 
@@ -182,33 +187,33 @@ test('第 3 の買い目に見せない: 算定した組を画面に出さず、
   assert.equal(AI_POINTS_NOTE, '的中は本線＋抑えで判定・購入点数は本線＋抑えの全組');
 });
 
-test('回収率 100% 未満を赤字で警告しない（他の実績値と同じ扱い）', () => {
-  for (const p of [...RESULT_PAGES, ...SAME_VALUE_PAGES]) {
-    assert.doesNotMatch(read(p), /(returnRate|recoveryRate|ReturnRate)[^\n]*'loss'/, `${p}: 100% 未満を loss（赤）にしている`);
+test('回収率の色分けは 7/31 版のとおり（100% 以上を profit・未満を loss）', () => {
+  for (const p of ['src/pages/archive/jra/index.astro', 'src/pages/archive/jra/[year]/index.astro']) {
+    assert.match(read(p), /parseFloat\([\w.]*returnRate\) >= 100 \? 'profit' : 'loss'/, `${p}: 7/31 版の色分けが無い`);
   }
 });
 
-test('同じ日・同じデータなら、どの実績画面の算定も単一源と一致する', async () => {
+test('同じ日・同じデータなら、ショーケースの回収率は 7/31 版の算定（合計配当 ÷ 購入点数 × 100 円）と一致する', async () => {
   const { buildShowcaseDay } = await import('../resultsShowcase.js');
   for (const f of ['src/data/archiveResults.json', 'src/data/archiveResultsJra.json']) {
     for (const day of JSON.parse(read(f)).slice(0, 10)) {
       const sd = buildShowcaseDay(day);
-      if (!sd) continue;
-      const ai = summarizeAiDay(day);
-      assert.equal(sd.recoveryRate, ai.recoveryRate, `${f} ${day.date}: ショーケースの回収率`);
-      assert.equal(sd.totalBetPoints, ai.points, `${f} ${day.date}: ショーケースの購入点数`);
+      if (!sd || !(sd.totalBetPoints > 0)) continue;
+      const calc = Math.round((day.totalPayout / (sd.totalBetPoints * 100)) * 1000) / 10;
+      assert.ok(Math.abs(Number(sd.recoveryRate) - calc) <= 0.1, `${f} ${day.date}: ショーケースの回収率 ${sd.recoveryRate} ≠ ${calc}`);
     }
   }
-  // 「昨日の結果」（Light ページ等）も単一源から取る（JSON の旧 5 点固定 returnRate を読まない）
+  // 「昨日の結果」（Light ページ等）も同じ記録値（JSON の returnRate / recoveryRate）を読む（7/31 版）
   const utils = read('src/lib/archive-utils.js');
   const yesterday = utils.slice(utils.indexOf('export function convertToYesterdayResults('), utils.indexOf('export function getLatestSanrenpukuDayData('));
-  assert.equal((yesterday.match(/summarizeAiDay\(latestData\)/g) || []).length, 2, '南関・中央の両方で単一源を使う');
-  assert.doesNotMatch(yesterday, /returnRate|bettingPoints|betPoints/, '旧方式の点数・回収率を読まない');
+  assert.equal((yesterday.match(/latestData\.returnRate \?\? latestData\.recoveryRate/g) || []).length, 2, '南関・中央の両方で記録値を使う');
 });
 
-test('ショーケースのメインレースに「馬単 N点」を出さない（全レース 5 点の誤解を防ぐ）', () => {
+test('ショーケースのメインレースの「馬単 N点」は 7/31 版のとおりデータの点数から出す（固定値を書かない）', () => {
   for (const p of ['src/pages/results-showcase/jra.astro', 'src/pages/results-showcase/nankan.astro']) {
-    assert.doesNotMatch(read(p), /馬単 \{g\.mainRace\.betPoints\}点/);
+    const src = read(p);
+    assert.match(src, /馬単 \{g\.mainRace\.betPoints\}点/, `${p}: 7/31 版の表記`);
+    assert.doesNotMatch(src, /馬単 \d+点/, `${p}: 点数の直書き`);
   }
 });
 

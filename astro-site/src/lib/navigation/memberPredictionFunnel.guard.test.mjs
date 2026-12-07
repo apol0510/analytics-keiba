@@ -145,15 +145,16 @@ test('マイページを共有キャッシュへ載せない（別人へ配ら�
   assert.match(read(DASHBOARD), /private, no-store/, 'Cache-Control が private, no-store でない');
 });
 
-// ── 会場別 Light ページは 301 のみ ──────────────────────────────
-test('孤立していた Light 会場別ページは 301 のみ（予想を描画しない）', () => {
+// ── 会場別 Light ページ（7/31 版のページ）──────────────────────────────
+// MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3「7/31 版にあったページは 7/31 版の姿に戻す」）。
+// 浦和・船橋の Light ページは 7/31 版の画面で戻し、有料本文はサーバーで権利を確かめてから描く（例外 4）。
+test('会場別 Light ページは 7/31 版の画面・サーバー側認可（standard）・本文は AccessControl の内側だけ', () => {
   for (const rel of REDIRECT_ONLY_PAGES) {
     const src = read(rel);
-    assert.match(src, /Astro\.redirect\('\/light-predictions\/', 301\)/, `${rel}: 301 になっていない`);
-    const code = codeOnly(src);
-    for (const banned of ['pickLatestAndAdapt', 'AccessControl', 'gatePaidPage', 'bettingLines']) {
-      assert.ok(!code.includes(banned), `${rel}: 予想描画（${banned}）が復活している`);
-    }
+    assert.doesNotMatch(src, /Astro\.redirect\('\/light-predictions\/', 301\)/, `${rel}: 7/31 版のページが 301 のまま`);
+    assert.match(src, /gatePaidPage\(\{[\s\S]*?requiredPlan: 'standard'/, `${rel}: サーバー側認可が無い`);
+    assert.match(src, /<AccessControl requiredPlan="standard" serverVerified=\{gate\.ok === true\}[^>]*serverDenied=\{!gate\.ok\}/, `${rel}: 拒否時に本文を描かない配線が無い`);
+    assert.match(src, /\{gate\.ok && <SessionKeepAlive \/>\}/, `${rel}: keep-alive が無い`);
   }
 });
 

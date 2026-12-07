@@ -41,13 +41,14 @@ test('本命カードのラベルに使っていないモデル名を出さな�
   }
 });
 
-test('トップと /technology/ は実際の独自評価の 4 項目と、照合したレース数を出す', () => {
+test('トップと /technology/ は実際の独自評価の 4 項目を出し、レース数を出すなら的中率と同じ母数', () => {
   for (const p of ['src/pages/index.astro', 'src/pages/technology.astro']) {
     const s = read(p);
     for (const w of ['先行力', '前走', '騎手', '上がり']) assert.ok(s.includes(w), `${p}: ${w}`);
     // 照合したレース数は的中率と同じ母数（UMATAN_ALL.totalRaces）。別の数え方（verifiedRaceTotal）だと
-    // 「的中率71%（6,648R）」の近くに「4,980レース」が並ぶ食い違いになる（2026-12-07）
-    assert.match(s, /const verifiedRaces = UMATAN_ALL\.totalRaces;/, `${p}: 照合レース数は的中率の母数`);
+    // 「的中率71%（6,648R）」の近くに「4,980レース」が並ぶ食い違いになる（2026-12-07）。
+    // MK 2026-12-07 完全回帰: 7/31 版のトップ・/technology/ に「照合したレース数」の欄は無いので、出すなら同じ母数、を確かめる
+    if (/verifiedRaces/.test(s)) assert.match(s, /const verifiedRaces = UMATAN_ALL\.totalRaces;/, `${p}: 照合レース数は的中率の母数`);
     assert.doesNotMatch(s, /verifiedRaceTotal\(/, `${p}: 別の数え方を使わない`);
   }
   const own = read('src/utils/ownIndex.js');

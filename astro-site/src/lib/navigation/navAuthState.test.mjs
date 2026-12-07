@@ -90,15 +90,22 @@ test('ナビは判定を自前で書かない（単一源を使う）', () => {
     'プラン名を画面で直接比較している（綴り違いで有料会員が未ログイン扱いになる）');
 });
 
-test('ログアウトはマイページの 1 実装だけ（ナビに不完全な実装を置かない）', () => {
-  // ナビ版はサーバーの ak_session を消さず、localStorage も 5 個しか消していなかった
-  assert.ok(!LAYOUT.includes('nav-logout'), 'ナビにログアウトを注入している');
-  assert.doesNotMatch(LAYOUT, /window\.logout\s*=/, 'ナビに別のログアウト実装がある');
+test('ログアウトの実装はマイページの 1 つだけ・ナビ（7/31 版の位置）はそれを呼ぶ', () => {
+  // MK 2026-12-07: 7/31 版へ完全回帰。ナビのログアウト（nav-logout）は 7/31 版の位置・見た目で戻す。
+  // 7/31 版のナビ版はサーバーの ak_session を消さず、localStorage も一部しか消していなかった（例外 4）ので、
+  // ナビは実装を持たず、マイページの window.logout（Cookie 削除 → 端末キー全削除）を呼ぶ／マイページへ移って呼ぶ。
+  assert.ok(LAYOUT.includes('nav-logout'), '7/31 版のナビのログアウトが無い');
+  assert.doesNotMatch(LAYOUT, /window\.logout\s*=(?!=)/, 'ナビに別のログアウト実装がある');
+  const navLogout = LAYOUT.slice(LAYOUT.indexOf('function akNavLogout('), LAYOUT.indexOf('}', LAYOUT.indexOf("'/dashboard/?logout=1'")) + 1);
+  assert.ok(navLogout.length > 0, 'ナビのログアウト関数が無い');
+  assert.doesNotMatch(navLogout, /localStorage|fetch\(|functions\/logout/, 'ナビが自前でログアウトしている');
+  assert.match(LAYOUT, /window\.location\.href = '\/dashboard\/\?logout=1'/, 'マイページの実装へ渡していない');
 
   const dash = readFileSync(new URL('../../pages/dashboard.astro', import.meta.url).pathname, 'utf8');
   assert.match(dash, /window\.logout\s*=/, 'マイページにログアウトが無い');
   assert.match(dash, /functions\/logout/, 'サーバーのセッションを消していない');
   assert.match(dash, /clearAuthLocalStorage/, '端末側のキーを消し切っていない');
+  assert.match(dash, /searchParams\.get\('logout'\) === '1'/, 'ナビからのログアウトを受けていない');
 });
 
 test('ログイン中はナビから「マイページ」へ行ける（ログアウトへの唯一の入口）', () => {

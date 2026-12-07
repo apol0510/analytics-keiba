@@ -270,12 +270,13 @@ test('applyLive: 順次反映するが archive の確定値は上書きしない
   assert.equal(races[2].startAt, '2026-11-04T06:40:00.000Z');
 });
 
-test('guard: 無料予想に埋め込む実績バナーも的中だけ（分母・0 件を出さない・2026-11-25 MK・共通 A-2）', () => {
+test('guard: 無料予想に埋め込む実績バナーは 7/31 版の形（的中数/レース数・回収率はシミュレーションの区別と算定条件つき）', () => {
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md・§2 で共通原則の「分母を出さない」より優先）
   const src = readFileSync(new URL('../components/ResultsShowcaseBanner.astro', import.meta.url), 'utf-8');
   const markup = src.split('---').slice(2).join('---');
-  assert.ok(!markup.includes('totalRaces'), '分母（totalRaces）を出している');
-  assert.ok(!/hitRaces\}\s*\//.test(markup), '的中数 / 総数 の形が残っている');
-  assert.match(markup, /Number\(view\.hitRaces\) > 0 &&/, '的中 0 件でも件数を出している');
+  assert.match(markup, /\{view\.hitRaces\}\/\{view\.totalRaces\}/, '7/31 版の的中数/レース数');
+  assert.match(markup, /（シミュレーション）/, '回収率にシミュレーションの区別が無い');
+  assert.match(markup, /<RecoveryCondition /, '算定条件が無い');
 });
 
 // ── ポーリングの間引き（Functions 起動の削減・2026-12-02）──────────────────

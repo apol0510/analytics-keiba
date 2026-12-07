@@ -60,6 +60,15 @@ const ALLOW = new Map([
   ['pages/service-description.astro', ['Netlify']],
   // 商品デモとして「管理画面」の画面例を見せているページ（MK 判断待ち）
   ['pages/pro-demo.astro', ['管理画面']],
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §3）。次は 7/31 版の実績ページにあった文言をそのまま戻したもの
+  //   中央の月別: 「※買い目は内部ルールに基づき調整しています」
+  ['pages/archive/jra/[year]/[month]/index.astro', ['内部ルール']],
+  //   南関のアーカイブ: 2026-04-14 以前の参考実績の注記（「旧集計基準」「現在基準集計」）
+  ['pages/archive/nankan/index.astro', ['旧集計基準', '現在基準集計']],
+  ['pages/archive/nankan/[year]/index.astro', ['旧集計基準', '現在基準集計']],
+  ['pages/archive/nankan/[year]/[month]/index.astro', ['旧集計基準', '現在基準集計']],
+  //   三連複の全実績: 副題「AI_SANRENPUKU_AXIS_V1 による自動集計実績」（データと取込に実在する方式名）
+  ['pages/archive-sanrenpuku-all/index.astro', ['AI_SANRENPUKU_AXIS_V1']],
 ]);
 
 /** 管理用ページはこの監査の対象外（顧客向けではない） */

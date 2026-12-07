@@ -405,7 +405,7 @@ test('障害レースは対象外と明示する（レース一覧で番号が�
   assert.match(page, /障害レースは対象外です（AI は平地のレースだけを評価しています）/);
 });
 
-test('KEIBA LIVE へ（2026-10-29 MK）: マイページの入口は会員全員（無料も）・新しいタブ／/ai-lab/ は誰でも 301 で keiba-live.com へ', async () => {
+test('KEIBA LIVE へ（2026-10-29 MK）: マイページの入口は会員全員（無料も）・新しいタブ／/ai-lab/ は誰でも 301 で 7/31 版の /technology/ へ（MK 2026-12-07 回帰）', async () => {
   const { AI_LAB_REDIRECT_URL, MYPAGE_KEIBA_LIVE_URL } = await import('./aiLabRedirect.js');
   assert.equal(MYPAGE_KEIBA_LIVE_URL, 'https://keiba-live.com/?utm_source=analytics-keiba&utm_medium=referral&utm_campaign=mypage_ai_live');
   assert.equal(AI_LAB_REDIRECT_URL, 'https://keiba-live.com/?utm_source=analytics-keiba&utm_medium=referral&utm_campaign=ai_lab_redirect');
@@ -419,9 +419,11 @@ test('KEIBA LIVE へ（2026-10-29 MK）: マイページの入口は会員全員
   // KEIBA LIVE はオッズ・期待値の数値を公開しないので、入口の文言でも約束しない
   assert.equal(/オッズ|期待値/.test(body), false);
   assert.equal(/href="\/ai-lab\/"/.test(dash), false, 'マイページから旧 AI ラボへの入口を残さない');
-  // /ai-lab/: 会員判定・Airtable を通さず、誰にでも同じ 301
+  // /ai-lab/: 会員判定・Airtable を通さず、誰にでも同じ 301。
+  // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md）。/ai-lab/ は 7/31 版の販売画面に無いページで、
+  // 行き先は 7/31 版の対応ページ（/technology/・クエリは引き継ぐ）。KEIBA LIVE への 301 は 8 月以降の販売方針なので戻した
   const page = read('src/pages/ai-lab/index.astro');
   const code = page.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(code, /return Astro\.redirect\(AI_LAB_REDIRECT_URL, 301\)/);
+  assert.match(code, /return Astro\.redirect\('\/technology\/' \+ Astro\.url\.search, 301\)/);
   assert.equal(/gatePaidPage|resolveViewer|airtable|AiLabBoard/i.test(code), false);
 });
