@@ -42,7 +42,7 @@
  */
 
 import { planFromPriceId, venueAccessValue } from './stripePlans.js';
-import { jstDateString } from '../payments/bankPaymentFlow.js';
+import { jstDateString, isPermanentMembership } from '../payments/bankPaymentFlow.js';
 import { normalizePlan } from '../auth/planNormalization.js';
 
 /** 請求期間の終わりから閲覧を続ける猶予（カード再試行・Webhook 遅延の吸収） */
@@ -100,8 +100,11 @@ const isTruthy = (v) => v === true || v === 1 || /^(true|1|yes)$/i.test(String(v
 export function withdrawalFields({ fields = {}, now = new Date(), reason = null } = {}) {
   const yesterday = jstDateString(new Date(now.getTime() - 24 * 60 * 60 * 1000));
   const current = String(fields['有効期限'] || '').trim();
+  // 買い切り（有効期限が永久）の期限は縮めない。本番の買い切り会員は PlanType=Monthly・2099-12-31 の形で、
+  // 期限が買い切りの唯一の印になる（縮めると退会後に残すはずの買い切りが消える・2026-12-07）
+  const permanent = isPermanentMembership({ planType: fields.PlanType, expiration: current });
   const out = {
-    '有効期限': current && current < yesterday ? current : yesterday,
+    '有効期限': permanent ? current : current && current < yesterday ? current : yesterday,
     CancelledAt: isTruthy(fields.WithdrawalRequested) && fields.CancelledAt ? fields.CancelledAt : now.toISOString(),
   };
   if (!isTruthy(fields.WithdrawalRequested)) {
@@ -182,7 +185,8 @@ export function decideSubscriptionSync({ fields = {}, sub, env = {}, now = new D
     const endYmd = expirationAfterEnd(paidThrough) || jstDateString(now);
     const current = String(f['有効期限'] || '').trim();
     // 期限は**縮めるだけ**（延ばさない）。猶予 2 日の分だけ縮み、支払い済みの分は残る。
-    const expiration = current && current < endYmd ? current : endYmd;
+    const expiration = isPermanentMembership({ planType: f.PlanType, expiration: current }) ? current // 買い切りの期限は縮めない
+      : current && current < endYmd ? current : endYmd;
     return {
       action: 'write',
       reason: 'ended',

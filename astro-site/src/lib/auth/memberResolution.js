@@ -73,6 +73,7 @@ import {
 } from './planNormalization.js';
 import { resolvePromotionalGrants } from '../entitlements/promotionalGrants.js';
 import { honorsGrantDespiteWithdrawal } from '../entitlements/comebackPolicy.js';
+import { isPermanentMembership } from '../payments/bankPaymentFlow.js';
 
 export const MEMBER_TYPE = Object.freeze({
   FREE: 'free',
@@ -335,12 +336,16 @@ export function resolveMembership(input = {}) {
   // 期間が切れれば自動的に下の free へ戻る（会員資格の自動復帰ではない）。
   //
   // ── 買い切りの権利は退会で消さない（2026-10-15 MK 確定「買い切り等の独立した既存権利を意図せず消さない」）──
-  // 退会で止めるのは月額・年払いなど期間のある契約だけ。`PlanType=Lifetime` の有料プラン（Premium 買い切り）と
+  // 退会で止めるのは月額・年払いなど期間のある契約だけ。`PlanType=Lifetime` または有効期限が永久の有料プラン（Premium 買い切り）と
   // 三連複の買い切り（LifetimeSanrenpuku）は退会後もそのまま使える。
   // ※ ティアの判定には `PlanType` を使わない（上の注意）。ここは「買い切りかどうか」の判定にだけ使う。
   if (withdrawn) {
+    // 買い切り = PlanType=Lifetime または有効期限が永久（本番は PlanType=Monthly・2099-12-31 の形・#977 と同じ判定）
     const lifetimeContract = isPaidPlan(plan)
-      && String(readRaw(fields, ['PlanType']) ?? '').trim().toLowerCase() === 'lifetime'
+      && isPermanentMembership({
+        planType: readRaw(fields, ['PlanType']),
+        expiration: readRaw(fields, ['有効期限', 'ValidUntil', 'ExpiryDate', 'ExpirationDate']),
+      })
       && !PENDING_STATUS.has(status)
       && !isExpiredDate(readRaw(fields, ['有効期限', 'ValidUntil', 'ExpiryDate', 'ExpirationDate']), now);
     if (lifetimeContract) {

@@ -346,3 +346,37 @@ test('退会: Paddle の定期課金（2026-11-02〜）もマイページから�
     else assert.deepEqual(JSON.parse(r.body), { error: 'cancel_failed' });
   }
 });
+
+// ── 本番の形の買い切り会員（PlanType=Monthly・有効期限 2099-12-31・2026-12-07 本番の読み取り確認・#977 と同じ判定）──
+const legacyLifetimePremium = () => ({
+  Email: 'lp@example.com', 'プラン': 'Premium', PlanType: 'Monthly', Status: 'active', '有効期限': '2099-12-31',
+  PaymentMethod: 'Bank Transfer', PaidAt: '2026-07-23T01:56:45.605Z',
+});
+const legacyLifetimePaypal = () => ({ ...legacyLifetimePremium(), Email: 'lpp@example.com', PaymentMethod: 'PayPal' });
+// 年払いの会員も本番では PlanType=Monthly・期限 1 年後
+const legacyAnnualPremium = () => ({ ...legacyLifetimePremium(), Email: 'la@example.com', '有効期限': '2027-10-01' });
+
+test('本番の形の買い切り（Monthly・2099-12-31）: 退会の種類は銀行振込・買い切りが残ると表示する', () => {
+  const r = classifyMemberWithdrawal(legacyLifetimePremium(), NOW.getTime());
+  assert.equal(r.kind, KIND.BANK_TRANSFER);
+  assert.equal(r.keeps.premiumLifetime, true);
+  // 年払い（Monthly・1 年後）は買い切りではない
+  assert.equal(classifyMemberWithdrawal(legacyAnnualPremium(), NOW.getTime()).keeps.premiumLifetime, false);
+});
+
+test('本番の形の買い切り: 退会の印が付いても Premium の閲覧とログイン後の権限が残る（期限 2099-12-31 を縮めない）', () => {
+  for (const fields of [legacyLifetimePremium(), legacyLifetimePaypal()]) {
+    const w = withdrawn(fields);
+    assert.equal(w['有効期限'], '2099-12-31', fields.Email);
+    assert.equal(w.WithdrawalRequested, true);
+    const ent = resolveEntitlements(fromAirtableFields(w), NOW.getTime());
+    assert.equal(ent.canViewPremium, true, fields.Email);
+    assert.ok(ent.reasons.includes('WITHDRAWN_LIFETIME_KEPT'), fields.Email);
+    const m = resolveMembership({ recordId: REC_A, fields: w, now: NOW.getTime() });
+    assert.equal(m.reason, MEMBER_REASON.WITHDRAWN_LIFETIME_KEPT, fields.Email);
+  }
+  // 年払い（Monthly・1 年後）の退会は従来どおり期限を昨日へ縮め、Premium を止める
+  const a = withdrawn({ ...legacyAnnualPremium(), PaymentMethod: 'PayPal' });
+  assert.notEqual(a['有効期限'], '2027-10-01');
+  assert.equal(resolveEntitlements(fromAirtableFields(a), NOW.getTime()).canViewPremium, false);
+});

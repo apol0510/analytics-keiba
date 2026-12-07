@@ -29,7 +29,7 @@ import { SUBSCRIPTION_PLANS, subscriptionPlanById, isAnnualPlan, PAYPAL_PLAN_COD
 import { SUBSCRIPTION_PLAN_NAMES, assertSubscriptionPlanName } from '../paymentDisplayNames.js';
 import { venueAccessValue } from '../stripePlans.js';
 import { checkMemberOnlyPricing } from '../../pricing/pricingEligibility.js';
-import { jstDateString } from '../../payments/bankPaymentFlow.js';
+import { jstDateString, isPermanentMembership } from '../../payments/bankPaymentFlow.js';
 import { normalizePlan } from '../../auth/planNormalization.js';
 import { withdrawalFields } from '../stripeSubscriptionSync.js';
 import { paddleCampaignDiscount } from '../subscriptionCampaign.js';
@@ -218,7 +218,8 @@ export function decidePaddleSubscriptionSync({ fields = {}, sub, ownedSubId = nu
     // 終了した購読は期間を持たないことがあるので、そのときは今の期限（最後に払われた期間＋猶予）を延ばさずに残す
     const current = String(f['有効期限'] || '').trim();
     const paidEnd = sub.periodEndsAt ? plusDays(jstDateString(new Date(sub.periodEndsAt)), 1) : null;
-    const expiration = paidEnd ? (current && current < paidEnd ? current : paidEnd) : (current || jstDateString(now));
+    const expiration = isPermanentMembership({ planType: f.PlanType, expiration: current }) ? current // 買い切りの期限は縮めない
+      : paidEnd ? (current && current < paidEnd ? current : paidEnd) : (current || jstDateString(now));
     const out = { '有効期限': expiration };
     if (blank(f.CancelledAt)) out.CancelledAt = (sub.canceledAt || now.toISOString());
     return { action: 'write', reason: 'ended', expiration, fields: out };
