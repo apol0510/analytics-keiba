@@ -23,23 +23,44 @@
 /** 断る理由（呼び出し側はそのまま返す） */
 export const DUPLICATE_PURCHASE = Object.freeze({
   SANRENPUKU_OWNED: 'sanrenpuku_already_owned',
+  HIGHER_PLAN_ACTIVE: 'higher_plan_active',
 });
 
 const MESSAGE = Object.freeze({
   [DUPLICATE_PURCHASE.SANRENPUKU_OWNED]:
     '三連複プランはすでにお持ちです。マイページからご覧いただけます。'
     + 'ご不明な点がございましたら、お問い合わせください。',
+  [DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE]:
+    'すでに上位のプランをご利用中です。マイページからご覧いただけます。'
+    + 'ご不明な点がございましたら、お問い合わせください。',
 });
 
 /**
- * @param {{ planName?: string, planType?: string, entitlements?: object }} input
- *   `planName` / `planType` は申込 Function の語彙（`RequestedPlan` / `RequestedPlanType`）
+ * @param {{ planName?: string, planType?: string, entitlements?: object, currentPlanType?: string|null }} input
+ *   `planName` / `planType` は申込 Function の語彙（`RequestedPlan` / `RequestedPlanType`）。
+ *   `currentPlanType` は会員レコードの今の `PlanType`（買い切りの判定に使う）
  * @returns {{ blocked: boolean, reason: string, message: string }}
  */
-export function resolveDuplicatePurchase({ planName, planType, entitlements } = {}) {
+export function resolveDuplicatePurchase({ planName, planType, entitlements, currentPlanType = null } = {}) {
   const ok = { blocked: false, reason: '', message: '' };
   const e = entitlements || {};
   const name = String(planName || '').trim().toLowerCase();
+  const paidPremium = e.paidPremiumActive === true || e.paidPremiumVenueActive === true;
+  const higherPlanActive = {
+    blocked: true,
+    reason: DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE,
+    message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
+  };
+
+  // 有料の Premium 買い切り（PlanType=Lifetime）の会員が Premium を申し込んだ: 入金確認で買い切りが
+  // 年払い等に変わり、有効期限が 2099-12-31 から 1 年後へ縮む（2026-12-07）。もう一度の買い切りも二重購入になる。
+  if (name === 'premium' && String(currentPlanType || '').trim().toLowerCase() === 'lifetime' && paidPremium) {
+    return higherPlanActive;
+  }
+
+  // 有効な有料 Premium（両会場・会場限定とも）の会員が Light を申し込んだ: 入金確認で Light に下がる。
+  // ⚠️ 無料特典の Premium は有料契約ではないので止めない（Light の購入で特典は消えない）。
+  if (name === 'light') return paidPremium ? higherPlanActive : ok;
 
   // 三連複の申込だけを見る（他の商品は更新・乗り換えがあるので止めない）
   if (name !== 'premium sanrenpuku') return ok;

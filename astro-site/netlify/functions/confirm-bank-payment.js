@@ -32,7 +32,7 @@ import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js
 installAirtableCallMeter({ source: 'confirm-bank-payment' });
 import { SUPPORT_EMAIL, ADMIN_EMAIL } from './config/email-config.js';
 import { resolveVerifiedSender } from '../../src/lib/payments/senderIdentity.js';
-import { buildConfirmationFields } from '../../src/lib/payments/bankPaymentFlow.js';
+import { buildConfirmationFields, isLowerThanActivePlan } from '../../src/lib/payments/bankPaymentFlow.js';
 import {
   buildPremiumConversionFields, assertOnlyConversionFields, PREMIUM_CONVERSION_TAG,
 } from '../../src/lib/payments/premiumConversion.js';
@@ -217,6 +217,7 @@ exports.handler = async (event) => {
           current: {
             status: fields['Status'],
             plan: fields['プラン'],
+            planType: fields['PlanType'],
             expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
           },
         })
@@ -227,13 +228,28 @@ exports.handler = async (event) => {
           current: {
             status: fields['Status'],
             plan: fields['プラン'],
+            planType: fields['PlanType'],
             expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
           },
         });
 
     if (!confirmation) {
-      // フォーム未経由 / 二重実行 / PlanType 不明。推測で昇格させず管理者へ通知する
-      const reason = fields['RequestedPlan']
+      // フォーム未経由 / 二重実行 / PlanType 不明 / 有効な上位プラン・買い切りを下げる申込。
+      // 推測で昇格させず管理者へ通知する
+      const downgrade = isLowerThanActivePlan({
+        requestedPlan: fields['RequestedPlan'],
+        requestedPlanType: fields['RequestedPlanType'],
+        confirmedAt,
+        current: {
+          status: fields['Status'],
+          plan: fields['プラン'],
+          planType: fields['PlanType'],
+          expiration: fields['有効期限'] || fields['ExpiryDate'] || null,
+        },
+      });
+      const reason = downgrade
+        ? `有効な上位プラン（${fields['プラン']} / ${fields['PlanType'] || '-'}）を申込（${fields['RequestedPlan']} / ${fields['RequestedPlanType'] || '-'}）で上書きしないため、昇格を止めました`
+        : fields['RequestedPlan']
         ? `RequestedPlanType が不正: ${fields['RequestedPlanType']}`
         : 'RequestedPlan が空（申込フォーム未経由、または既に処理済み）';
       console.warn(`⏸️ [confirm-bank-payment] 昇格スキップ: ${email} / ${reason}`);
@@ -245,7 +261,9 @@ exports.handler = async (event) => {
           subject: `【要手動対応】入金確認の自動昇格をスキップしました - ${email}`,
           html: `<p>${email}（recordId: ${recordId}）の PaymentConfirmed が押されましたが、自動昇格をスキップしました。</p>
                  <p>理由: ${reason}</p>
-                 <p>Airtable でプラン・PlanType・有効期限・Status を手動で設定してください。</p>`
+                 ${downgrade
+                   ? '<p>上位プラン・買い切りはそのままです。お申し込みの内容（返金・別商品への振替など）をご確認ください。</p>'
+                   : '<p>Airtable でプラン・PlanType・有効期限・Status を手動で設定してください。</p>'}`
         }).catch((e) => console.error('管理者通知メール失敗:', e.message));
       }
 
