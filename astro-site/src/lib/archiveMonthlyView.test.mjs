@@ -257,13 +257,14 @@ describe('旧月の閲覧維持 / 2026-07-01 維持', () => {
     assert.ok(legacy.totalRaces > 0);
   });
 
-  it('2026-07-01 は現在基準・10/12・回収率368%相当を維持', () => {
+  // 2026-11-06 から的中は本線＋抑えで判定（07-01 の archive は 11/12・416%）。値は archive の記録どおりに表示されることを確かめる。
+  it('2026-07-01 は現在基準・11/12・回収率416%（archive の記録どおり）を維持', () => {
     const merged = buildMergedMonthData(loadArchive(), {}, '2026', '07');
     const d1 = merged['01'];
     assert.ok(d1, '07-01(キー"01")が存在');
-    assert.equal(d1.hitRaces, 10);
+    assert.equal(d1.hitRaces, 11);
     assert.equal(d1.totalRaces, 12);
-    assert.equal(Math.round(d1.recoveryRate), 368);
+    assert.equal(Math.round(d1.recoveryRate), 416);
     const { current } = aggregateMonthByBasis(merged, '2026', '07');
     assert.ok(current.totalRaces >= 12);
   });
