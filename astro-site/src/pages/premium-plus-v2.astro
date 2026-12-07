@@ -873,9 +873,6 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
           {ppStats.rate.available && (
             <div class="stat"><b>{ppStats.rate.hitRate}%</b><span>的中率（直近 {ppStats.rate.races} 鞍）</span></div>
           )}
-          {ppStats.rate.available && (
-            <div class="stat"><b>{ppStats.rate.roi}%</b><span>回収率（直近 {ppStats.rate.races} 鞍）</span></div>
-          )}
           {ppStats.payout.available && (
             <div class="stat"><b>{formatYen(ppStats.payout.max)}</b><span>最高払戻</span></div>
           )}

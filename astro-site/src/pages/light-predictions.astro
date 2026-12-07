@@ -1,4 +1,5 @@
 ---
+import { UMATAN_NANKAN } from '../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AccordionClickClose from '../components/AccordionClickClose.astro';
@@ -227,12 +228,8 @@ export const dailyResultsData = {
             <div class="ai-metrics-headline">🚀 Premium プランの実績</div>
             <div class="ai-metrics">
                 <div class="metric">
-                    <div class="metric-value">72%</div>
+                    <div class="metric-value">{UMATAN_NANKAN.percent}%</div>
                     <div class="metric-label">平均的中率</div>
-                </div>
-                <div class="metric">
-                    <div class="metric-value">176%</div>
-                    <div class="metric-label">平均回収率</div>
                 </div>
                 <div class="metric">
                     <div class="metric-value">全12R</div>
@@ -281,10 +278,6 @@ export const dailyResultsData = {
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
                         <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
                         <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
-                    </div>
-                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
-                        <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                     </div>
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
                         <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>

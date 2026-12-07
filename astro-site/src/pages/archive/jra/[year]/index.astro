@@ -68,7 +68,7 @@ const pageTitle = hasData
   ? `${year}年 中央競馬（JRA）的中実績アーカイブ`
   : `${year}年 中央競馬の的中実績はまだありません`;
 const pageDescription = hasData
-  ? `${year}年の中央競馬（JRA）全的中実績。年間的中率${yearHitRate}%・年間回収率${yearReturnRate}%・年間合計配当¥${yTotalPayout.toLocaleString()}の実績データ。`
+  ? `${year}年の中央競馬（JRA）全的中実績。年間的中率${yearHitRate}%・年間合計配当¥${yTotalPayout.toLocaleString()}の実績データ。`
   : `${year}年の中央競馬（JRA）の的中実績アーカイブ。`;
 ---
 
@@ -99,12 +99,6 @@ const pageDescription = hasData
               <div class="stat-label">年間的中率</div>
             </div>
             <div class="stat-card">
-              <div class={`stat-value ${parseFloat(yearReturnRate) >= 100 ? 'profit' : 'loss'}`}>
-                {yearReturnRate}%
-              </div>
-              <div class="stat-label">年間回収率</div>
-            </div>
-            <div class="stat-card">
               <div class="stat-value profit">¥{yTotalPayout.toLocaleString()}</div>
               <div class="stat-label">年間合計配当</div>
             </div>
@@ -131,10 +125,6 @@ const pageDescription = hasData
                   <div class="month-stat">
                     <div class="month-stat-value">{m.hitRate}%</div>
                     <div class="month-stat-label">的中率</div>
-                  </div>
-                  <div class="month-stat">
-                    <div class={`month-stat-value ${parseFloat(m.returnRate) >= 100 ? 'profit' : 'loss'}`}>{m.returnRate}%</div>
-                    <div class="month-stat-label">回収率</div>
                   </div>
                   <div class="month-stat">
                     <div class="month-stat-value">{m.daysCount}日</div>

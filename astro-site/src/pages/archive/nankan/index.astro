@@ -2,7 +2,9 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { buildMergedMonthData, aggregateMonthByBasis, CURRENT_BASIS_START_LABEL, LEGACY_BASIS_END_LABEL } from '../../../lib/archiveMonthlyView.js';
+import { buildMergedMonthData, aggregateMonthByBasis, CURRENT_BASIS_START, LEGACY_BASIS_END_LABEL } from '../../../lib/archiveMonthlyView.js';
+// 7/31 版の表示文言（lib から LABEL が消えたので、同じ開始日から組み立てる）
+const CURRENT_BASIS_START_LABEL = (([y, m, d]) => `${y}年${Number(m)}月${Number(d)}日`)(CURRENT_BASIS_START.split('-'));
 
 export const prerender = true;
 

@@ -381,32 +381,6 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
             </a>
         </div>
 
-        <!-- AI分析サマリー -->
-        <div class="analysis-summary">
-            <h4 style="color: #3b82f6; margin-bottom: 20px; margin-top: 30px; font-size: 1.2rem;">📊 重要指標</h4>
-            <div class="key-indicators-grid">
-                <div class="indicator-card">
-                    <div class="indicator-icon">🎯</div>
-                    <div class="indicator-label">展開予測精度</div>
-                    <div class="indicator-value">{analysis?.keyIndicators?.accuracy || '85'}%</div>
-                </div>
-                <div class="indicator-card">
-                    <div class="indicator-icon">📈</div>
-                    <div class="indicator-label">過去類似レース</div>
-                    <div class="indicator-value">{analysis?.keyIndicators?.similarRaces || '1,000以上'}</div>
-                </div>
-                <div class="indicator-card">
-                    <div class="indicator-icon">🔒</div>
-                    <div class="indicator-label">信頼区間</div>
-                    <div class="indicator-value">{analysis?.keyIndicators?.confidenceInterval || '92'}%</div>
-                </div>
-                <div class="indicator-card">
-                    <div class="indicator-icon">📊</div>
-                    <div class="indicator-label">特徴量数</div>
-                    <div class="indicator-value">{analysis?.keyIndicators?.featureCount || '150+'}</div>
-                </div>
-            </div>
-        </div>
 
         <!-- AI予想の技術的背景 -->
         <div class="analysis-section" style="opacity: 1; transform: translateY(0px); transition: opacity 0.6s ease 0s, transform 0.6s ease 0s;">
@@ -420,16 +394,14 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
             <div style="margin-bottom:20px">
                 <h4 style="color:#3b82f6;margin-bottom:8px">🤖 XGBoost</h4>
                 <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
-                    <li>着順予測精度: 91.2%</li>
-                    <li>50種類以上の特徴量を勾配ブースティングで解析</li>
-                    <li>過去10,000レース以上の学習データ</li>
+                    <li>特徴量を勾配ブースティングで解析</li>
+                    <li>過去レースの学習データ</li>
                 </ul>
             </div>
 
             <div style="margin-bottom:20px">
                 <h4 style="color:#3b82f6;margin-bottom:8px">🧠 LSTM（長短期記憶）</h4>
                 <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
-                    <li>オッズ変動予測精度: 85.7%</li>
                     <li>時系列パターン認識による展開予測</li>
                     <li>リカレント構造で過去パフォーマンスを記憶</li>
                 </ul>
@@ -438,12 +410,11 @@ const subHorseScore = getHorseConfidenceFromMark(mainRace.horses.sub);
             <div style="margin-bottom:20px">
                 <h4 style="color:#3b82f6;margin-bottom:8px">🔥 ニューラルネットワーク</h4>
                 <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
-                    <li>複合要因分析精度: 89.1%</li>
                     <li>深層学習による非線形パターン抽出</li>
                 </ul>
             </div>
 
-            <h3 style="color:#8b5cf6;margin-bottom:15px;margin-top:25px">主要特徴量（50項目から抜粋）</h3>
+            <h3 style="color:#8b5cf6;margin-bottom:15px;margin-top:25px">主要特徴量（抜粋）</h3>
             <ul style="color:#e2e8f0;line-height:1.8;margin-left:20px">
                 <li><strong style="color:#10b981">過去パフォーマンス</strong>: 5走の着順・タイム・上がり3ハロン</li>
                 <li><strong style="color:#10b981">環境要因</strong>: 馬場状態・天候・距離適性・枠順</li>

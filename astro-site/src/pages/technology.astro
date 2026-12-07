@@ -1,4 +1,5 @@
 ---
+import { UMATAN_ALL } from '../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
@@ -31,13 +32,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <div style="text-align: center;">
                         <div style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0.3) 100%); width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 2rem;">📊</div>
                         <h3 style="color: var(--accent-color); font-weight: 700; margin-bottom: 10px;">データ収集</h3>
-                        <p style="color: var(--accent-text-color); line-height: 1.6;">過去5年間50,000レース以上の詳細データを自動収集・前処理</p>
+                        <p style="color: var(--accent-text-color); line-height: 1.6;">過去の詳細データを自動収集・前処理</p>
                     </div>
                     
                     <div style="text-align: center;">
                         <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(139, 92, 246, 0.3) 100%); width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 2rem;">🤖</div>
                         <h3 style="color: var(--accent-color); font-weight: 700; margin-bottom: 10px;">AI学習</h3>
-                        <p style="color: var(--accent-text-color); line-height: 1.6;">複数の機械学習モデルで150+特徴量から最適パターンを自動学習</p>
+                        <p style="color: var(--accent-text-color); line-height: 1.6;">複数の機械学習モデルで特徴量から最適パターンを自動学習</p>
                     </div>
                     
                     <div style="text-align: center;">
@@ -51,20 +52,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <h4 style="color: var(--success-color); font-weight: 700; margin-bottom: 15px; font-size: 1.2rem;">📈 システム性能指標</h4>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 20px;">
                         <div>
-                            <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">87.3%</div>
+                            <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">{UMATAN_ALL.percent1}%</div>
                             <div style="color: var(--accent-text-color); font-size: 0.9rem;">総合精度</div>
-                        </div>
-                        <div>
-                            <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">156%</div>
-                            <div style="color: var(--accent-text-color); font-size: 0.9rem;">平均回収率</div>
-                        </div>
-                        <div>
-                            <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">150+</div>
-                            <div style="color: var(--accent-text-color); font-size: 0.9rem;">特徴量数</div>
-                        </div>
-                        <div>
-                            <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">50,000+</div>
-                            <div style="color: var(--accent-text-color); font-size: 0.9rem;">学習データ数</div>
                         </div>
                     </div>
                 </div>
@@ -85,7 +74,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <div style="background: var(--success-color); width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem;">📈</div>
                     <div>
                         <h3 style="color: var(--success-color); font-weight: 700; font-size: 1.4rem; margin-bottom: 5px;">XGBoost</h3>
-                        <div style="color: var(--success-color); font-weight: 600; font-size: 1.1rem;">精度 91.2%</div>
                     </div>
                 </div>
                 
@@ -93,7 +81,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <h4 style="color: var(--body-text-color); font-weight: 700; margin-bottom: 15px;">技術仕様</h4>
                     <ul style="color: var(--accent-text-color); line-height: 1.8; padding-left: 20px;">
                         <li>勾配ブースティング決定木</li>
-                        <li>150以上の特徴量を自動学習</li>
+                        <li>特徴量を自動学習</li>
                         <li>過学習防止機能内蔵</li>
                         <li>高速並列処理対応</li>
                     </ul>
@@ -122,7 +110,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <div style="background: var(--accent-color); width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem;">🧠</div>
                     <div>
                         <h3 style="color: var(--accent-color); font-weight: 700; font-size: 1.4rem; margin-bottom: 5px;">LSTM</h3>
-                        <div style="color: var(--accent-color); font-weight: 600; font-size: 1.1rem;">精度 85.7%</div>
                     </div>
                 </div>
                 
@@ -160,7 +147,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <div style="background: #8b5cf6; width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem;">🔗</div>
                     <div>
                         <h3 style="color: #8b5cf6; font-weight: 700; font-size: 1.4rem; margin-bottom: 5px;">Deep Neural Network</h3>
-                        <div style="color: #8b5cf6; font-weight: 600; font-size: 1.1rem;">精度 89.1%</div>
                     </div>
                 </div>
                 
@@ -199,7 +185,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <div style="background: var(--warning-color); width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem;">⚡</div>
                     <div>
                         <h3 style="color: var(--warning-color); font-weight: 700; font-size: 1.4rem; margin-bottom: 5px;">Ensemble Learning</h3>
-                        <div style="color: var(--warning-color); font-weight: 600; font-size: 1.1rem;">精度 88.4%</div>
                     </div>
                 </div>
                 
@@ -267,7 +252,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                     <div style="background: rgba(255, 255, 255, 0.05); padding: 25px; border-radius: 12px; border: 1px solid rgba(139, 92, 246, 0.2); text-align: center;">
                         <div style="color: #8b5cf6; font-size: 2rem; margin-bottom: 15px;">⚙️</div>
                         <h3 style="color: #8b5cf6; font-weight: 700; margin-bottom: 10px; font-size: 1.1rem;">特徴量生成</h3>
-                        <p style="color: var(--accent-text-color); font-size: 0.9rem;">150+特徴量の自動生成・選択</p>
+                        <p style="color: var(--accent-text-color); font-size: 0.9rem;">特徴量の自動生成・選択</p>
                     </div>
                     
                     <div style="background: rgba(255, 255, 255, 0.05); padding: 25px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, 0.2); text-align: center;">

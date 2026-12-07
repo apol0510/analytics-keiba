@@ -100,12 +100,6 @@ const pageDescription = hasData
             <div class="stat-value">{hitRate}%</div>
             <div class="stat-label">月間的中率</div>
           </div>
-          {recoveryRateMonth != null && (
-            <div class="stat-card">
-              <div class="stat-value">{recoveryRateMonth}%</div>
-              <div class="stat-label">月間回収率</div>
-            </div>
-          )}
           <div class="stat-card">
             <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
             <div class="stat-label">月間合計配当</div>
@@ -140,11 +134,6 @@ const pageDescription = hasData
                 <div class="summary-item">
                   📊 的中率: <span class="summary-value">{dayHitRate}%</span>
                 </div>
-                {hasInvestment && (
-                  <div class="summary-item">
-                    📈 回収率: <span class="summary-value">{recoveryRate}%</span>
-                  </div>
-                )}
                 {totalBetPoints > 0 && (
                   <div class="summary-item">
                     🎯 合計購入点数: <span class="summary-value">{totalBetPoints}点</span>

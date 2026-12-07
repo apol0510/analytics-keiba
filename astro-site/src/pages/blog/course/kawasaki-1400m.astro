@@ -1,3 +1,8 @@
+---
+// 静的化（内容はビルド時に決まる。SSR のままだと 1 アクセスごとに Function が起動する）
+export const prerender = true;
+import { UMATAN_ALL } from '../../../lib/marketing/siteHitRate.js';
+---
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1301,21 +1306,13 @@
             <h2>🚀 AI予想で的中率を最大化！</h2>
             <p>
                 KEIBA AnalyticsのAI機械学習モデルが<br>
-                <span style="font-size: 26px; font-weight: bold;">的中率87%、回収率156%を実現</span>
+                <span style="font-size: 26px; font-weight: bold;">的中率{UMATAN_ALL.percent}%を実現</span>
             </p>
 
             <div class="ai-stats-grid">
                 <div class="ai-stat-card">
-                    <div class="ai-stat-value">87.3%</div>
+                    <div class="ai-stat-value">{UMATAN_ALL.percent1}%</div>
                     <div class="ai-stat-label">AIモデル精度</div>
-                </div>
-                <div class="ai-stat-card">
-                    <div class="ai-stat-value">156.0%</div>
-                    <div class="ai-stat-label">回収率</div>
-                </div>
-                <div class="ai-stat-card">
-                    <div class="ai-stat-value">10,000+</div>
-                    <div class="ai-stat-label">学習データ数</div>
                 </div>
             </div>
 

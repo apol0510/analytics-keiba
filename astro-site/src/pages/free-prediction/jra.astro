@@ -639,32 +639,6 @@ if (!error && Array.isArray(venues) && venues.length > 0) {
             </a>
           </div>
 
-          <!-- AI分析サマリー（南関版と同じ） -->
-          <div class="analysis-summary">
-            <h4 class="analysis-summary-title">📊 重要指標</h4>
-            <div class="key-indicators-grid">
-              <div class="indicator-card">
-                <div class="indicator-icon">🎯</div>
-                <div class="indicator-label">展開予測精度</div>
-                <div class="indicator-value">85%</div>
-              </div>
-              <div class="indicator-card">
-                <div class="indicator-icon">📈</div>
-                <div class="indicator-label">過去類似レース</div>
-                <div class="indicator-value">1,000以上</div>
-              </div>
-              <div class="indicator-card">
-                <div class="indicator-icon">🔒</div>
-                <div class="indicator-label">信頼区間</div>
-                <div class="indicator-value">92%</div>
-              </div>
-              <div class="indicator-card">
-                <div class="indicator-icon">📊</div>
-                <div class="indicator-label">特徴量数</div>
-                <div class="indicator-value">150+</div>
-              </div>
-            </div>
-          </div>
 
           <!-- AI予想の技術的背景（南関版と同じ） -->
           <div class="tech-background">
@@ -678,16 +652,14 @@ if (!error && Array.isArray(venues) && venues.length > 0) {
             <div class="tech-block">
               <h4 class="tech-block-title">🤖 XGBoost</h4>
               <ul class="tech-list">
-                <li>着順予測精度: 91.2%</li>
-                <li>50種類以上の特徴量を勾配ブースティングで解析</li>
-                <li>過去10,000レース以上の学習データ</li>
+                <li>特徴量を勾配ブースティングで解析</li>
+                <li>過去レースの学習データ</li>
               </ul>
             </div>
 
             <div class="tech-block">
               <h4 class="tech-block-title">🧠 LSTM（長短期記憶）</h4>
               <ul class="tech-list">
-                <li>オッズ変動予測精度: 85.7%</li>
                 <li>時系列パターン認識による展開予測</li>
                 <li>リカレント構造で過去パフォーマンスを記憶</li>
               </ul>
@@ -696,12 +668,11 @@ if (!error && Array.isArray(venues) && venues.length > 0) {
             <div class="tech-block">
               <h4 class="tech-block-title">🔥 ニューラルネットワーク</h4>
               <ul class="tech-list">
-                <li>複合要因分析精度: 89.1%</li>
                 <li>深層学習による非線形パターン抽出</li>
               </ul>
             </div>
 
-            <h3 class="tech-heading tech-heading-spaced">主要特徴量（50項目から抜粋）</h3>
+            <h3 class="tech-heading tech-heading-spaced">主要特徴量（抜粋）</h3>
             <ul class="tech-list tech-list-features">
               <li><strong>過去パフォーマンス</strong>: 5走の着順・タイム・上がり3ハロン</li>
               <li><strong>環境要因</strong>: 馬場状態・天候・距離適性・枠順</li>

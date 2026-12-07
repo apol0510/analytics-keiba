@@ -47,11 +47,6 @@ const teaserMain = view?.venueGroups?.map((g: any) => g.mainRace).find(Boolean) 
       </div>
       <div class="scb-stats">
         <span class="scb-stat">的中 <b>{view.hitRaces}/{view.totalRaces}</b></span>
-        {view.recoveryRate != null && (
-          <span class={`scb-stat ${Number(view.recoveryRate) >= 100 ? 'profit' : ''}`}>
-            回収率 <b>{view.recoveryRate}%</b>
-          </span>
-        )}
         {teaserMain && teaserMain.isHit && teaserMain.payout && (
           <span class="scb-stat hit">メイン的中 <b>¥{teaserMain.payout.toLocaleString()}</b></span>
         )}
