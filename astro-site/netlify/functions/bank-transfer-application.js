@@ -667,6 +667,7 @@ exports.handler = async (event, context) => {
               planType: d.planType,
               entitlements: resolveEntitlements(fromAirtableFields(rec0.fields || {}), Date.now()),
               currentPlanType: (rec0.fields || {}).PlanType || null,
+              currentExpiration: (rec0.fields || {})['有効期限'] || (rec0.fields || {}).ExpiryDate || null,
             });
           }
         }
@@ -1158,7 +1159,9 @@ exports.handler = async (event, context) => {
             ? resolveEntitlements(fromAirtableFields(ownedFields), Date.now())
             : {};
           const dup = resolveDuplicatePurchase({
-            planName, planType, entitlements: ownedEnt, currentPlanType: ownedFields ? ownedFields.PlanType || null : null,
+            planName, planType, entitlements: ownedEnt,
+            currentPlanType: ownedFields ? ownedFields.PlanType || null : null,
+            currentExpiration: ownedFields ? ownedFields['有効期限'] || ownedFields.ExpiryDate || null : null,
           });
           if (dup.blocked) {
             console.warn('🚫 [bank-transfer] すでにお持ちの商品のため申込を停止:', {
@@ -1662,6 +1665,7 @@ async function handleOwnerAction({ action, token, headers }) {
       planName: p.planName, planType: p.planType,
       entitlements: resolveEntitlements(fromAirtableFields(fields), Date.now()),
       currentPlanType: fields.PlanType || null,
+      currentExpiration: fields['有効期限'] || fields.ExpiryDate || null,
     });
     if (dup.blocked) {
       return respond(409, { success: false, code: dup.reason, error: dup.message });

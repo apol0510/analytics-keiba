@@ -4,6 +4,7 @@
  *
  * 2026-12-07: Premium 買い切り（PlanType=Lifetime・有効期限 2099-12-31）の会員が Premium 年払いを銀行振込で申し込むと、
  * 入金確認（confirm-bank-payment）で PlanType が Annual・有効期限が 1 年後に置き換わり、買い切りの権利が消えていた。
+ * 本番の買い切り会員は PlanType=Monthly・有効期限 2099-12-31 の形でもいるので、両方の形で確かめる。
  *
  * `bank-transfer-application` と `confirm-bank-payment` を実際に呼び、Airtable / SendGrid / Upstash を
  * fetch 差し替えで模擬する（本番・外部サービスへは一切接続しない。アドレスは example.test のダミー）。
@@ -20,7 +21,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createSession } from '../auth/session.js';
 import { DUPLICATE_PURCHASE, resolveDuplicatePurchase } from './duplicatePurchase.js';
-import { buildConfirmationFields, isLowerThanActivePlan } from './bankPaymentFlow.js';
+import { buildConfirmationFields, isLowerThanActivePlan, isPermanentMembership } from './bankPaymentFlow.js';
 import { buildV2ConfirmationFields } from './promotionV2.js';
 
 const SIGNING_KEY = randomBytes(32).toString('hex');
@@ -29,6 +30,11 @@ const REDIS_URL = 'https://redis.example.test';
 const LIFETIME = {
   Email: 'lifetime@example.test', '氏名': '買切 太郎', Status: 'active', 'プラン': 'Premium',
   PlanType: 'Lifetime', '有効期限': '2099-12-31', PaidAt: '2026-03-01T00:00:00.000Z',
+};
+// 本番の買い切り会員の実際の形: PlanType は Monthly のまま、有効期限 2099-12-31 だけで買い切りを表す（2026-12-07 読み取り確認）
+const LEGACY_LIFETIME = {
+  Email: 'legacy-lifetime@example.test', '氏名': '買切 次郎', Status: 'active', 'プラン': 'Premium',
+  PlanType: 'Monthly', '有効期限': '2099-12-31', PaidAt: '2026-07-23T01:56:45.605Z',
 };
 const ANNUAL = {
   Email: 'annual@example.test', '氏名': '年払 花子', Status: 'active', 'プラン': 'Premium',
@@ -39,7 +45,7 @@ const ANNUAL = {
 let db; let mails; let writes; let redis;
 
 function resetWorld() {
-  db = new Map([['recLifetime', { ...LIFETIME }], ['recAnnual', { ...ANNUAL }]]);
+  db = new Map([['recLifetime', { ...LIFETIME }], ['recLegacyLifetime', { ...LEGACY_LIFETIME }], ['recAnnual', { ...ANNUAL }]]);
   mails = []; writes = []; redis = new Map();
 }
 
@@ -160,16 +166,21 @@ async function confirm(recordId) {
   return { status: r.statusCode, body: JSON.parse(r.body) };
 }
 
+const LIFETIME_MEMBERS = [['recLifetime', LIFETIME], ['recLegacyLifetime', LEGACY_LIFETIME]];
+
 test('申込: Premium 買い切りの会員の Premium 年払い・買い切りは 409（higher_plan_active）・メールも書き込みもしない', async () => {
-  for (const product of [ANNUAL_PRODUCT, LIFETIME_PRODUCT]) {
-    resetWorld();
-    const r = await apply('recLifetime', product);
-    assert.equal(r.status, 409, product.productName);
-    assert.equal(r.body.code, DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE, product.productName);
-    assert.equal(r.body.sideEffects, 'none');
-    assert.equal(mails.length, 0, `メールを送った: ${product.productName}`);
-    assert.equal(writes.length, 0, `Airtable へ書き込んだ: ${product.productName}`);
-    assert.deepEqual(db.get('recLifetime'), LIFETIME);
+  for (const [id, member] of LIFETIME_MEMBERS) {
+    for (const product of [ANNUAL_PRODUCT, LIFETIME_PRODUCT]) {
+      resetWorld();
+      const label = `${id} ${product.productName}`;
+      const r = await apply(id, product);
+      assert.equal(r.status, 409, label);
+      assert.equal(r.body.code, DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE, label);
+      assert.equal(r.body.sideEffects, 'none');
+      assert.equal(mails.length, 0, `メールを送った: ${label}`);
+      assert.equal(writes.length, 0, `Airtable へ書き込んだ: ${label}`);
+      assert.deepEqual(db.get(id), member);
+    }
   }
 });
 
@@ -193,22 +204,23 @@ test('未ログインの申込: 確定リンクで確定するときも買い切
 });
 
 test('入金確認: 申込内容が残っていても買い切りを年払いで上書きしない・管理者へ理由を通知する', async () => {
-  // 修正前に受け付けた申込・別経路で残った申込（RequestedPlan=Premium / Annual）を想定
-  db.set('recLifetime', {
-    ...LIFETIME, RequestedPlan: 'Premium', RequestedPlanType: 'Annual', RequestedAmount: 49800, PaymentConfirmed: true,
-  });
-  const r = await confirm('recLifetime');
-  assert.equal(r.status, 200);
-  assert.equal(r.body.skipped, true);
-  assert.match(r.body.reason, /上書きしないため/);
-  const after = db.get('recLifetime');
-  assert.equal(after.PlanType, 'Lifetime');
-  assert.equal(after['有効期限'], '2099-12-31');
-  assert.equal(after['プラン'], 'Premium');
-  assert.equal(writes.length, 0, '会員レコードへ書き込んだ');
-  assert.equal(mails.length, 1);
-  assert.match(mails[0].subject, /要手動対応/);
-  assert.match(mails[0].html, /上位プラン・買い切りはそのままです/);
+  for (const [id, member] of LIFETIME_MEMBERS) {
+    resetWorld();
+    // 修正前に受け付けた申込・別経路で残った申込（RequestedPlan=Premium / Annual）を想定
+    db.set(id, { ...member, RequestedPlan: 'Premium', RequestedPlanType: 'Annual', RequestedAmount: 49800, PaymentConfirmed: true });
+    const r = await confirm(id);
+    assert.equal(r.status, 200, id);
+    assert.equal(r.body.skipped, true, id);
+    assert.match(r.body.reason, /上書きしないため/);
+    const after = db.get(id);
+    assert.equal(after.PlanType, member.PlanType, id);
+    assert.equal(after['有効期限'], '2099-12-31', id);
+    assert.equal(after['プラン'], 'Premium');
+    assert.equal(writes.length, 0, `会員レコードへ書き込んだ: ${id}`);
+    assert.equal(mails.length, 1);
+    assert.match(mails[0].subject, /要手動対応/);
+    assert.match(mails[0].html, /上位プラン・買い切りはそのままです/);
+  }
 });
 
 test('年払いの Premium 会員の年払い更新は従来どおり受け付け、入金確認で期限を延ばす', async () => {
@@ -236,14 +248,18 @@ test('年払いの Premium 会員の買い切りへの切り替えは従来ど�
 // ── 判定の単一源（純粋関数）──────────────────────────────
 const confirmedAt = new Date('2026-12-07T03:00:00Z');
 const lifetimePremium = { status: 'active', plan: 'Premium', planType: 'Lifetime', expiration: '2099-12-31' };
+const legacyLifetimePremium = { status: 'active', plan: 'Premium', planType: 'Monthly', expiration: '2099-12-31' };
 
 test('入金確認の判定: 買い切り会員の Premium 月払い・年払い・Light は昇格しない（v2 も同じ）', () => {
-  for (const [plan, type] of [['Premium', 'Monthly'], ['Premium', 'Annual'], ['Light', 'Annual']]) {
-    assert.equal(isLowerThanActivePlan({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current: lifetimePremium }), true, plan + type);
-    assert.equal(buildConfirmationFields({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current: lifetimePremium }), null, plan + type);
-    assert.equal(buildV2ConfirmationFields({
-      requestedPlan: plan, requestedPlanType: type, confirmedAt, recordId: 'recTEST', current: lifetimePremium,
-    }), null, plan + type);
+  for (const current of [lifetimePremium, legacyLifetimePremium, { ...legacyLifetimePremium, plan: 'Premium Sanrenpuku' }]) {
+    for (const [plan, type] of [['Premium', 'Monthly'], ['Premium', 'Annual'], ['Light', 'Annual']]) {
+      const label = `${current.plan}/${current.planType} ← ${plan}/${type}`;
+      assert.equal(isLowerThanActivePlan({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current }), true, label);
+      assert.equal(buildConfirmationFields({ requestedPlan: plan, requestedPlanType: type, confirmedAt, current }), null, label);
+      assert.equal(buildV2ConfirmationFields({
+        requestedPlan: plan, requestedPlanType: type, confirmedAt, recordId: 'recTEST', current,
+      }), null, label);
+    }
   }
 });
 
@@ -271,12 +287,23 @@ test('申込の判定: 有料の買い切り会員の Premium・有料 Premium �
   for (const planType of ['Monthly', 'Annual', 'Lifetime']) {
     const r = resolveDuplicatePurchase({ planName: 'Premium', planType, entitlements: { paidPremiumActive: true }, currentPlanType: 'Lifetime' });
     assert.equal(r.reason, DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE, planType);
+    // 本番の形（PlanType=Monthly・有効期限 2099-12-31）も買い切りとして止める
+    const legacy = resolveDuplicatePurchase({
+      planName: 'Premium', planType, entitlements: { paidPremiumActive: true }, currentPlanType: 'Monthly', currentExpiration: '2099-12-31',
+    });
+    assert.equal(legacy.reason, DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE, `legacy ${planType}`);
   }
+  assert.equal(isPermanentMembership({ planType: 'Monthly', expiration: '2099-08-19' }), true);
+  assert.equal(isPermanentMembership({ planType: 'Monthly', expiration: '2027-08-01' }), false);
+  assert.equal(isPermanentMembership({ planType: 'Annual', expiration: '' }), false);
   assert.equal(resolveDuplicatePurchase({ planName: 'Light', planType: 'Annual', entitlements: { paidPremiumActive: true }, currentPlanType: 'Annual' }).reason, DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE);
   assert.equal(resolveDuplicatePurchase({ planName: 'Light', planType: 'Annual', entitlements: { paidPremiumVenueActive: true } }).blocked, true);
   // 無料特典の Premium・年払い会員の Premium・三連複の追加・Light 会員の Light 更新は止めない
   assert.equal(resolveDuplicatePurchase({ planName: 'Premium', planType: 'Annual', entitlements: { paidPremiumActive: false, canViewPremium: true }, currentPlanType: 'Lifetime' }).blocked, false);
   assert.equal(resolveDuplicatePurchase({ planName: 'Premium', planType: 'Annual', entitlements: { paidPremiumActive: true }, currentPlanType: 'Annual' }).blocked, false);
+  assert.equal(resolveDuplicatePurchase({
+    planName: 'Premium', planType: 'Annual', entitlements: { paidPremiumActive: true }, currentPlanType: 'Monthly', currentExpiration: '2027-07-14',
+  }).blocked, false);
   assert.equal(resolveDuplicatePurchase({ planName: 'Premium Sanrenpuku', planType: 'Lifetime', entitlements: { paidPremiumActive: true }, currentPlanType: 'Lifetime' }).blocked, false);
   assert.equal(resolveDuplicatePurchase({ planName: 'Light', planType: 'Annual', entitlements: { paidLightActive: true }, currentPlanType: 'Annual' }).blocked, false);
 });

@@ -210,6 +210,23 @@ export function buildApplicationFields({
   return fields;
 }
 
+/** これ以降の有効期限は永久（買い切り）とみなす */
+const PERMANENT_EXPIRATION_FROM = '2099-01-01';
+
+/**
+ * 買い切り（永久）の会員か。`PlanType=Lifetime`、または有効期限が永久（2099 年以降）。
+ *
+ * ⚠️ 本番の Customers では、買い切りの会員も `PlanType` が `Monthly` のまま、有効期限 `2099-12-31` だけで
+ *    買い切りを表しているレコードがある（2026-12-07 の読み取り確認）。PlanType だけで判定しない。
+ *
+ * @param {{ planType?: string|null, expiration?: string|null }} p
+ */
+export function isPermanentMembership({ planType = null, expiration = null } = {}) {
+  if (String(planType || '').trim().toLowerCase() === 'lifetime') return true;
+  const exp = String(expiration || '').trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp >= PERMANENT_EXPIRATION_FROM;
+}
+
 /** Light より上位の有料プラン（canonical）。三連複は買い切りの追加権で、ここでは Premium 本体の扱い。 */
 const HIGHER_THAN_LIGHT = new Set([
   'premium', 'premium-predictions', 'premium-sanrenpuku', 'premium-combo', 'premium-plus',
@@ -225,7 +242,7 @@ const HIGHER_THAN_LIGHT = new Set([
  *
  * 下げると扱うもの:
  *   - 有効な上位プラン（Premium 等）の会員の Light 申込
- *   - 有効な Premium 買い切り（PlanType=Lifetime）の会員の、期間のある Premium 申込（月払い・年払い）
+ *   - 有効な Premium 買い切り（PlanType=Lifetime または有効期限が永久）の会員の、期間のある Premium 申込（月払い・年払い）
  * 「有効」= Status が active かつ 有効期限が入金確認日（JST）以降、または期限が空・永久。
  *
  * @param {{ requestedPlan?: string|null, requestedPlanType?: string|null, confirmedAt: Date,
@@ -236,7 +253,7 @@ export function isLowerThanActivePlan({ requestedPlan, requestedPlanType = null,
   const requested = normalizePlan(String(requestedPlan || '').trim());
   if (!current || !isActiveStatus(current.status)) return false;
   if (!HIGHER_THAN_LIGHT.has(normalizePlan(String(current.plan || '').trim()))) return false;
-  const currentLifetime = String(current.planType || '').trim().toLowerCase() === 'lifetime';
+  const currentLifetime = isPermanentMembership({ planType: current.planType, expiration: current.expiration });
   const requestedLifetime = String(requestedPlanType || '').trim().toLowerCase() === 'lifetime';
   const lowers = requested === 'light'
     || (currentLifetime && !requestedLifetime && (requested === 'premium' || requested === 'premium-predictions'));

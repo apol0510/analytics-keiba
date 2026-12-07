@@ -20,6 +20,8 @@
  *    二重課金は入金確認（人の目）で気づけるが、買えないことには誰も気づけない。
  */
 
+import { isPermanentMembership } from './bankPaymentFlow.js';
+
 /** 断る理由（呼び出し側はそのまま返す） */
 export const DUPLICATE_PURCHASE = Object.freeze({
   SANRENPUKU_OWNED: 'sanrenpuku_already_owned',
@@ -36,12 +38,16 @@ const MESSAGE = Object.freeze({
 });
 
 /**
- * @param {{ planName?: string, planType?: string, entitlements?: object, currentPlanType?: string|null }} input
+ * @param {{ planName?: string, planType?: string, entitlements?: object,
+ *   currentPlanType?: string|null, currentExpiration?: string|null }} input
  *   `planName` / `planType` は申込 Function の語彙（`RequestedPlan` / `RequestedPlanType`）。
- *   `currentPlanType` は会員レコードの今の `PlanType`（買い切りの判定に使う）
+ *   `currentPlanType` / `currentExpiration` は会員レコードの今の `PlanType` / `有効期限`（買い切りの判定に使う。
+ *   本番には PlanType=Monthly・有効期限 2099-12-31 の買い切り会員がいる）
  * @returns {{ blocked: boolean, reason: string, message: string }}
  */
-export function resolveDuplicatePurchase({ planName, planType, entitlements, currentPlanType = null } = {}) {
+export function resolveDuplicatePurchase({
+  planName, planType, entitlements, currentPlanType = null, currentExpiration = null,
+} = {}) {
   const ok = { blocked: false, reason: '', message: '' };
   const e = entitlements || {};
   const name = String(planName || '').trim().toLowerCase();
@@ -52,9 +58,10 @@ export function resolveDuplicatePurchase({ planName, planType, entitlements, cur
     message: MESSAGE[DUPLICATE_PURCHASE.HIGHER_PLAN_ACTIVE],
   };
 
-  // 有料の Premium 買い切り（PlanType=Lifetime）の会員が Premium を申し込んだ: 入金確認で買い切りが
+  // 有料の Premium 買い切り（PlanType=Lifetime または有効期限が永久）の会員が Premium を申し込んだ: 入金確認で買い切りが
   // 年払い等に変わり、有効期限が 2099-12-31 から 1 年後へ縮む（2026-12-07）。もう一度の買い切りも二重購入になる。
-  if (name === 'premium' && String(currentPlanType || '').trim().toLowerCase() === 'lifetime' && paidPremium) {
+  if (name === 'premium' && paidPremium
+      && isPermanentMembership({ planType: currentPlanType, expiration: currentExpiration })) {
     return higherPlanActive;
   }
 

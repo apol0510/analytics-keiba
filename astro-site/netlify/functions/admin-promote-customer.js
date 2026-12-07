@@ -51,6 +51,7 @@ exports.handler = async (event) => {
       current: {
         status: f['Status'],
         plan: f['プラン'],
+        planType: f['PlanType'],
         expiration: f['有効期限'] || f['ExpiryDate'] || null,
       },
     });
