@@ -639,6 +639,51 @@ exports.handler = async (event, context) => {
       }
     }
 
+    // ── ログイン中の申込: 有効な上位プラン・Premium 買い切りを下げる申込を、メール送信・書き込みより前に止める（2026-12-07）──
+    //   Premium 買い切りの会員の Premium 年払いは、入金確認で PlanType が Annual・期限が 1 年後になり、買い切りの権利が消える。
+    //   有効な Premium 会員の Light も入金確認で Light に下がる。三連複の 2 回目も同じくお金が動く前に止める。
+    //   判定は resolveDuplicatePurchase（下の書き込み時・確定リンクと同じ単一源）。入金確認でも isLowerThanActivePlan で下げない。
+    // ⚠️ 未ログインの申込はここで判定しない（そのアドレスが何を持っているかを他人に明かさない）。
+    //    既存のお客様の未ログイン申込は確定リンク（handleOwnerAction）で同じ判定をする。
+    // ⚠️ 会員レコードを読めないときは止めない（fail open）。入金確認でも下げない。
+    if (authenticated && !isPremiumPlusOrder
+        && process.env.AIRTABLE_API_KEY && process.env.AIRTABLE_BASE_ID) {
+      let early = null;
+      try {
+        const d = derivePlanFromProductName(orderProductName);
+        const q = new URLSearchParams({
+          filterByFormula: `LOWER(TRIM({Email})) = '${String(email).toLowerCase().replace(/'/g, "\\'")}'`,
+          maxRecords: '1',
+        });
+        const res = await fetch(
+          `https://api.airtable.com/v0/${process.env.AIRTABLE_BASE_ID}/Customers?${q}`,
+          { headers: { Authorization: `Bearer ${process.env.AIRTABLE_API_KEY}` } },
+        );
+        if (res.ok) {
+          const rec0 = ((await res.json()).records || [])[0] || null;
+          if (rec0) {
+            early = resolveDuplicatePurchase({
+              planName: d.planName,
+              planType: d.planType,
+              entitlements: resolveEntitlements(fromAirtableFields(rec0.fields || {}), Date.now()),
+              currentPlanType: (rec0.fields || {}).PlanType || null,
+              currentExpiration: (rec0.fields || {})['有効期限'] || (rec0.fields || {}).ExpiryDate || null,
+            });
+          }
+        }
+      } catch (e) {
+        early = null;
+      }
+      if (early && early.blocked) {
+        console.warn('🚫 [bank-transfer] ログイン中の申込を停止（すでにお持ちの商品・上位プラン）:', { reason: early.reason });
+        return {
+          statusCode: 409,
+          headers,
+          body: JSON.stringify({ success: false, error: early.message, code: early.reason, sideEffects: 'none' }),
+        };
+      }
+    }
+
     // SendGrid API設定
     const SENDGRID_API_KEY = process.env.SENDGRID_API_KEY;
     // FROM_EMAIL, ADMIN_EMAIL は email-config.js からインポート済み
@@ -1113,7 +1158,11 @@ exports.handler = async (event, context) => {
           const ownedEnt = ownedFields
             ? resolveEntitlements(fromAirtableFields(ownedFields), Date.now())
             : {};
-          const dup = resolveDuplicatePurchase({ planName, planType, entitlements: ownedEnt });
+          const dup = resolveDuplicatePurchase({
+            planName, planType, entitlements: ownedEnt,
+            currentPlanType: ownedFields ? ownedFields.PlanType || null : null,
+            currentExpiration: ownedFields ? ownedFields['有効期限'] || ownedFields.ExpiryDate || null : null,
+          });
           if (dup.blocked) {
             console.warn('🚫 [bank-transfer] すでにお持ちの商品のため申込を停止:', {
               recordId: existingRecords[0] ? existingRecords[0].id : null, reason: dup.reason,
@@ -1615,6 +1664,8 @@ async function handleOwnerAction({ action, token, headers }) {
     const dup = resolveDuplicatePurchase({
       planName: p.planName, planType: p.planType,
       entitlements: resolveEntitlements(fromAirtableFields(fields), Date.now()),
+      currentPlanType: fields.PlanType || null,
+      currentExpiration: fields['有効期限'] || fields.ExpiryDate || null,
     });
     if (dup.blocked) {
       return respond(409, { success: false, code: dup.reason, error: dup.message });

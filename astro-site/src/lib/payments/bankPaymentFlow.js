@@ -210,6 +210,59 @@ export function buildApplicationFields({
   return fields;
 }
 
+/** これ以降の有効期限は永久（買い切り）とみなす */
+const PERMANENT_EXPIRATION_FROM = '2099-01-01';
+
+/**
+ * 買い切り（永久）の会員か。`PlanType=Lifetime`、または有効期限が永久（2099 年以降）。
+ *
+ * ⚠️ 本番の Customers では、買い切りの会員も `PlanType` が `Monthly` のまま、有効期限 `2099-12-31` だけで
+ *    買い切りを表しているレコードがある（2026-12-07 の読み取り確認）。PlanType だけで判定しない。
+ *
+ * @param {{ planType?: string|null, expiration?: string|null }} p
+ */
+export function isPermanentMembership({ planType = null, expiration = null } = {}) {
+  if (String(planType || '').trim().toLowerCase() === 'lifetime') return true;
+  const exp = String(expiration || '').trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp >= PERMANENT_EXPIRATION_FROM;
+}
+
+/** Light より上位の有料プラン（canonical）。三連複は買い切りの追加権で、ここでは Premium 本体の扱い。 */
+const HIGHER_THAN_LIGHT = new Set([
+  'premium', 'premium-predictions', 'premium-sanrenpuku', 'premium-combo', 'premium-plus',
+]);
+
+/**
+ * 有効な上位プラン・買い切りを、申込の内容で下げようとしているか（入金確認の最後の砦）。
+ *
+ * 2026-12-07: Premium 買い切り（PlanType=Lifetime・有効期限 2099-12-31）の会員が Premium 年払いを申し込むと、
+ * 入金確認で PlanType が Annual になり、有効期限が 1 年後へ縮んだ（買い切りの権利が消える）。
+ * 有効な Premium 会員の Light 申込も、入金確認で Light に下がる。
+ * 申込側（resolveDuplicatePurchase）で止めるが、ここでも下げない。
+ *
+ * 下げると扱うもの:
+ *   - 有効な上位プラン（Premium 等）の会員の Light 申込
+ *   - 有効な Premium 買い切り（PlanType=Lifetime または有効期限が永久）の会員の、期間のある Premium 申込（月払い・年払い）
+ * 「有効」= Status が active かつ 有効期限が入金確認日（JST）以降、または期限が空・永久。
+ *
+ * @param {{ requestedPlan?: string|null, requestedPlanType?: string|null, confirmedAt: Date,
+ *   current?: {status?: string|null, plan?: string|null, planType?: string|null, expiration?: string|null}|null }} p
+ * @returns {boolean}
+ */
+export function isLowerThanActivePlan({ requestedPlan, requestedPlanType = null, confirmedAt, current = null }) {
+  const requested = normalizePlan(String(requestedPlan || '').trim());
+  if (!current || !isActiveStatus(current.status)) return false;
+  if (!HIGHER_THAN_LIGHT.has(normalizePlan(String(current.plan || '').trim()))) return false;
+  const currentLifetime = isPermanentMembership({ planType: current.planType, expiration: current.expiration });
+  const requestedLifetime = String(requestedPlanType || '').trim().toLowerCase() === 'lifetime';
+  const lowers = requested === 'light'
+    || (currentLifetime && !requestedLifetime && (requested === 'premium' || requested === 'premium-predictions'));
+  if (!lowers) return false;
+  const exp = String(current.expiration || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(exp)) return true; // 期限が空 = 期限なし（有効）
+  return exp >= jstDateString(confirmedAt);
+}
+
 /**
  * 入金確認（PaymentConfirmed チェック）時に Airtable へ書くフィールドを組み立てる。
  *
@@ -225,8 +278,9 @@ export function buildApplicationFields({
  * @param {string|null} input.requestedPlan
  * @param {string|null} input.requestedPlanType
  * @param {Date} input.confirmedAt 入金確認日時（有効期限の基準）
- * @param {{status?: string|null, plan?: string|null, expiration?: string|null}|null} [input.current]
- *   承認前のレコードの Status / プラン / 有効期限。同じプランの継続なら残日数を繰り越す
+ * @param {{status?: string|null, plan?: string|null, planType?: string|null, expiration?: string|null}|null} [input.current]
+ *   承認前のレコードの Status / プラン / PlanType / 有効期限。同じプランの継続なら残日数を繰り越す。
+ *   有効な上位プラン・買い切りを下げる申込なら null（isLowerThanActivePlan）
  * @returns {{fields: Record<string, unknown>, expiration: string, carriedFrom?: string|null}|null}
  */
 export function buildConfirmationFields({ requestedPlan, requestedPlanType, confirmedAt, current = null }) {
@@ -263,6 +317,8 @@ export function buildConfirmationFields({ requestedPlan, requestedPlanType, conf
   const planType = String(requestedPlanType || '').trim();
   if (!planType) return null;  // 通常購入は PlanType 必須
   if (!canonical) return null; // 不明プランは fail closed（旧: verbatim 書込のリスクを排除）
+  // 有効な上位プラン・買い切りを下げない（呼び出し側は昇格せず管理者へ通知する）
+  if (isLowerThanActivePlan({ requestedPlan: plan, requestedPlanType: planType, confirmedAt, current })) return null;
 
   // 同じプランの継続なら現在の有効期限から延長する（残日数の繰り越し・renewalBaseDate）。
   // PaidAt は実際の入金確認日時のまま。

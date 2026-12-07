@@ -35,7 +35,9 @@ function resetWorld() {
       RequestedPlan: 'Premium', RequestedPlanType: 'Lifetime', RequestedAmount: 98000, PaymentConfirmed: false,
       'プラン': 'Free' }],
     ['recPaid', { Email: 'paid@example.test', '氏名': '会員 太郎', Status: 'active', 'プラン': 'Premium',
-      PlanType: 'Annual', '有効期限': '2099-01-01', PaidAt: '2026-01-01', LifetimeSanrenpuku: true }],
+      // 年払いの会員（期限は常に先の日付）。2099 年以降は買い切り（永久）扱いになり Premium の申込を止めるため使わない
+      PlanType: 'Annual', '有効期限': new Date(Date.now() + 200 * 86400000).toISOString().slice(0, 10),
+      PaidAt: '2026-01-01', LifetimeSanrenpuku: true }],
   ]);
   mails = [];
   writes = [];
