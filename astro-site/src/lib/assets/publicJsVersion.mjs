@@ -9,7 +9,7 @@
  * 計算: shasum -a 256 astro-site/public/js/<name>.js | cut -c1-10
  */
 export const PUBLIC_JS_VERSION = Object.freeze({
-  'submission-result': 'c5092cb092',
+  'submission-result': '9dc76eb2a8',
   'campaign-price': 'dcbfb242cc',
   'funnel-analytics': '4fcddcd95b',
 });

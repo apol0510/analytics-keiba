@@ -230,6 +230,11 @@
       opts.messageEl.classList.add('submission-success-wrapper');
     }
     if (opts.formEl) {
+      // 完了の文言の置き場（formMessage）がフォームの中にあるページでは、フォームを隠すと文言も隠れて
+      // 送信後に何も表示されなかった（7/31 版の料金ページ等・2026-12-07 顧客視点の最終検査で発見）。フォームの直後へ移してから隠す。
+      if (opts.messageEl && opts.formEl.contains && opts.formEl.contains(opts.messageEl) && opts.formEl.parentNode) {
+        opts.formEl.parentNode.insertBefore(opts.messageEl, opts.formEl.nextSibling);
+      }
       opts.formEl.style.display = 'none';
     }
     if (opts.hideEls && opts.hideEls.length) {
