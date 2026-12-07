@@ -11,10 +11,11 @@
  *   kind   'umatan'（既定） | 'sanrenpuku' | 'premium-plus'
  *   from, to / period  対象期間
  *   races  対象レース数（任意）
+ *   align  一言の寄せ（'center' で中央。中央寄せのカードの下に置くとき）
  */
 import { recoveryShown, RECOVERY_SUBNOTE, SANRENPUKU_RECOVERY_SHOWN } from '../lib/results/recoveryMode.js';
 
-const { kind = 'umatan', from = '', to = '', period: periodText = '', races = null } = Astro.props;
+const { kind = 'umatan', from = '', to = '', period: periodText = '', races = null, align = '' } = Astro.props;
 const fmt = (d) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
   return m ? `${m[1]}年${Number(m[2])}月${Number(m[3])}日` : String(d || '');
@@ -33,7 +34,7 @@ if (kind === 'sanrenpuku') {
 const umatan = kind === 'umatan' && recoveryShown();
 ---
 {umatan && (
-<p class="recovery-subnote" style="font-size: 0.72rem; line-height: 1.4; opacity: 0.8; margin: 4px 0 0;">{RECOVERY_SUBNOTE}</p>
+<p class="recovery-subnote" style={`font-size: 0.72rem; line-height: 1.4; opacity: 0.8; margin: 4px 0 0;${align === 'center' ? ' text-align: center;' : ''}`}>{RECOVERY_SUBNOTE}</p>
 )}
 {rule && (
 <p class="recovery-condition" style="font-size: 0.75rem; line-height: 1.5; color: #94a3b8; margin: 8px auto 0; max-width: 960px;">
