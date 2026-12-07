@@ -1,6 +1,11 @@
 ---
-// 2026-12-07 MK 決定（画面を 2026-07-31 版へ戻す）: 7/31 版に無い販売・集客ページは、対応する 7/31 版のページへ 301。
-// クエリ（utm など）は引き継ぐ。
+/**
+ * /ai-lab/ — 2026-10-29 MK: KEIBA LIVE（https://keiba-live.com/）へ転送する（正本 docs/AI_LAB.md 冒頭）。
+ * 会員の判定・Airtable の読み出しはしない（誰が来ても同じ 301・共有キャッシュ可）。
+ * 旧 AI ラボの画面（components/ailab/AiLabBoard.astro）と取込・閲覧 API は残す（戻すときはこの file を戻す）。
+ */
 export const prerender = false;
-return Astro.redirect('/technology/' + Astro.url.search, 301);
+import { AI_LAB_REDIRECT_URL } from '../../lib/ailab/aiLabRedirect.js';
+
+return Astro.redirect(AI_LAB_REDIRECT_URL, 301);
 ---
