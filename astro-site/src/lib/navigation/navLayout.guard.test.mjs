@@ -12,6 +12,11 @@
  *
  * 数えるのは**同時に画面へ出る最大数**。`nav-signup` / `nav-login` は未ログイン、
  * `nav-notice` / `nav-dashboard` はログイン後にだけ出るので、足し合わせない。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版のナビは「無料予想・サイト紹介・実績・ご質問・プラン」＋
+ *   未ログイン（無料で始める・マイページ）/ ログイン後（マイページ）で、同時に最大 7 項目（未ログイン時）。
+ *   上限を 7/31 版の実数（未ログイン 7・ログイン後 6）に置き換え、紹介ページの辿り方を 7/31 版の言葉
+ *   （ナビ: 開発者・AI技術 / フッター: 私たちについて・技術解説）で確かめる形に書き換えた。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,11 +51,16 @@ function simultaneousCounts() {
   };
 }
 
-test('上部ナビは同時に 6 項目まで（実測でヘッダに収まる上限）', () => {
+test('上部ナビは 7/31 版の項目数まで（未ログイン 7・ログイン後 6。これ以上足さない）', () => {
   const c = simultaneousCounts();
   assert.ok(c.items.length > 0, 'ナビの項目を数えられていない（検査が素通りしている）');
-  assert.ok(c.loggedOut <= 6, `未ログイン時に ${c.loggedOut} 項目ある`);
-  assert.ok(c.loggedIn <= 6, `ログイン後に ${c.loggedIn} 項目ある`);
+  assert.ok(c.loggedOut <= 7, `未ログイン時に ${c.loggedOut} 項目ある（7/31 版は 7）`);
+  assert.ok(c.loggedIn <= 6, `ログイン後に ${c.loggedIn} 項目ある（7/31 版は 6）`);
+  // 親項目（submenu 付き）は次の行に名前があるので、名前はナビ全体から拾う
+  const menu = src.slice(src.indexOf('<ul class="nav-menu"'), src.indexOf('</nav>', src.indexOf('<ul class="nav-menu"')));
+  for (const label of ['無料予想', 'サイト紹介', '実績', 'ご質問', 'プラン']) {
+    assert.ok(menu.includes(`<span class="nav-text">${label}</span>`), `7/31 版のナビ項目「${label}」が無い`);
+  }
 });
 
 test('入れ替え制の項目は必ずどちらかの合計に入る（検査が静かに緩まない）', () => {
@@ -64,11 +74,13 @@ test('入れ替え制の項目は必ずどちらかの合計に入る（検査�
   );
 });
 
-test('紹介ページはフッターから辿れる（ナビから外した先が行き止まりにならない）', () => {
+test('紹介ページはナビとフッターの両方から辿れる（7/31 版の言葉で・行き止まりにしない）', () => {
+  const menu = src.slice(src.indexOf('<ul class="nav-menu"'), src.indexOf('</nav>', src.indexOf('<ul class="nav-menu"')));
+  assert.match(menu, /<li><a href="\/about\/"><span class="submenu-emoji">👨‍💻<\/span>開発者<\/a><\/li>/, 'ナビの「開発者」');
+  assert.match(menu, /<li><a href="\/technology\/"><span class="submenu-emoji">🤖<\/span>AI技術<\/a><\/li>/, 'ナビの「AI技術」');
   const footer = src.slice(src.indexOf('<footer'));
-  for (const [href, label] of [['/about/', '開発者'], ['/technology/', 'AI技術']]) {
-    assert.ok(footer.includes(`href="${href}"`), `フッターに ${href} が無い`);
-    assert.ok(footer.includes(label), `フッターの言葉「${label}」が無い（ナビと同じ言葉で探せない）`);
+  for (const [href, label] of [['/about/', '私たちについて'], ['/technology/', '技術解説']]) {
+    assert.ok(footer.includes(`<li><a href="${href}">${label}</a></li>`), `フッターに ${href}（${label}）が無い`);
   }
 });
 

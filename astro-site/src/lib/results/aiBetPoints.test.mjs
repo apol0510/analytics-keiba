@@ -1,5 +1,7 @@
 // aiBetPoints.test.mjs — 実績の購入点数は AI レース別算定（MK 確定仕様 2026-10-06・本番反映は Preview 目視後）
 // 正本 docs/BET_POINT_LOGIC.md「MK確定仕様: 実績の購入点数は AI レース別算定」
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版の実績ページ・トップ・Light は回収率を出さない（回収率は非表示を維持）ので、
+// 「ページ内に回収率の計算が残っていても画面に出さない」ことと、値を出す lib（ショーケース・昨日の結果）が単一源を使うことを確かめる形にした。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -144,15 +146,28 @@ const SAME_VALUE_PAGES = [
   'src/pages/light-predictions-jra.astro',
 ];
 
-test('実績ページは単一源を使い、独自の回収率計算を持たない', () => {
-  for (const p of RESULT_PAGES) {
-    const s = read(p);
-    assert.doesNotMatch(s, /totalPayout\s*\/\s*\(?\s*total(BetAmount|Investment)/, `${p}: 独自の回収率計算`);
-    assert.doesNotMatch(s, /returnRate\s*\?\?\s*[a-zA-Z.]*recoveryRate|\.returnRate\s*\?\?/, `${p}: 旧 5 点固定の returnRate を読んでいる`);
+/** 7/31 版の実績ページ・トップ・Light（回収率を画面に出さない） */
+const NO_RATE_PAGES = [
+  'src/pages/archive/jra/index.astro', 'src/pages/archive/jra/[year]/index.astro',
+  'src/pages/archive/jra/[year]/[month]/index.astro', 'src/pages/archive/nankan/index.astro', 'src/pages/archive/nankan/[year]/index.astro',
+  'src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/index.astro',
+  'src/pages/light-predictions.astro', 'src/pages/light-predictions-jra.astro',
+];
+/** frontmatter とコメントを除いた、画面に出るテンプレート部分 */
+const templateOf = (s) => s.replace(/^---[\s\S]*?^---/m, '')
+  .replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+  .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+
+test('実績ページ（7/31 版）は回収率を画面に出さない・値を出す lib は単一源を使い、旧 5 点固定の returnRate を読まない', () => {
+  for (const p of NO_RATE_PAGES) {
+    const t = templateOf(read(p));
+    assert.doesNotMatch(t, /回収率/, `${p}: 回収率の表記`);
+    assert.doesNotMatch(t, /\{[^}]*(returnRate|recoveryRate|RecoveryRate|ReturnRate)[^}]*\}/, `${p}: 回収率の値を描画している`);
   }
-  for (const p of ['src/lib/resultsShowcase.js', 'src/pages/archive/jra/index.astro', 'src/pages/archive/jra/[year]/index.astro',
-    'src/pages/archive/jra/[year]/[month]/index.astro', 'src/pages/archive/nankan/[year]/index.astro',
-    'src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/index.astro', ...SAME_VALUE_PAGES]) {
+  for (const p of RESULT_PAGES) {
+    assert.doesNotMatch(read(p), /returnRate\s*\?\?\s*[a-zA-Z.]*recoveryRate|\.returnRate\s*\?\?/, `${p}: 旧 5 点固定の returnRate を読んでいる`);
+  }
+  for (const p of ['src/lib/resultsShowcase.js', 'src/lib/archive-utils.js']) {
     assert.match(read(p), /results\/aiBetPoints\.js/, `${p}: 単一源を import していない`);
   }
 });

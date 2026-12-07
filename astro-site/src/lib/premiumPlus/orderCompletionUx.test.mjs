@@ -16,6 +16,9 @@
  *
  * **操作の結果が画面に出るところまでが実装。** 送信できたのか、いくら払うのかが
  * 画面から読み取れないなら、サーバーが正しくても機能は完成していない。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。送信後の表示（フォームを閉じて完了パネル・「お申し込みを受け付けました」）を
+ * 7/31 版の形で確かめるように 2 件を書き換えた。金額の表示と送信額の一致（id の検査）は決済の正しさなので変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -53,24 +56,29 @@ test('金額は必ずサーバーの値。画面で計算しない', () => {
 });
 
 // ── 送信後は「申込の画面」を残さない ────────────────────────
-test('送信後、口座・手順・クーポン欄を残さない（同じ画面に見せない）', () => {
+test('7/31 版: 送信後は申込フォームを閉じ、同じ場所に完了パネルを出す', () => {
+  // 7/31 版の完了表示: フォーム（formEl）を隠し、メッセージ欄（messageEl）を完了パネルに置き換える。
   for (const p of PAGES) {
     const src = read(p);
-    const done = src.slice(src.indexOf('const doneHide'));
-    assert.ok(done.startsWith('const doneHide'), `${p}: 完了時に隠す要素を決めていない`);
-    const head = done.slice(0, 400);
-    for (const sel of ['.modal-title', '.bank-box', '.steps-box', 'ppCouponBlock']) {
-      assert.ok(head.includes(sel), `${p}: 送信後も ${sel} が残る`);
-    }
-    assert.match(src, /hideEls: doneHide/, `${p}: 隠す指定を完了画面へ渡していない`);
+    const i = src.indexOf('window.SubmissionResult.showSuccessScreen({');
+    assert.ok(i > 0, `${p}: 完了パネルを出していない`);
+    const call = src.slice(i, i + 300);
+    assert.match(call, /formEl: form,/, `${p}: 送信後もフォームが残る`);
+    assert.match(call, /messageEl: formMessage,/, `${p}: 完了パネルを出す場所が無い`);
+    // 送信が通ったら入力を消す（同じ内容の二重送信を誘わない）
+    assert.match(src.slice(i - 200, i), /form\.reset\(\);/, `${p}: 送信後に入力を消していない`);
   }
+  const helper = readFileSync(
+    fileURLToPath(new URL('../../../public/js/submission-result.js', import.meta.url)), 'utf8');
+  assert.match(helper, /opts\.formEl\.style\.display = 'none'/, '共通部品がフォームを隠していない');
 });
 
-test('お礼と次の行き先を必ず出す', () => {
+test('受付の案内と次の行き先を必ず出す（7/31 版の文言: お申し込みを受け付けました）', () => {
   for (const p of PAGES) {
     const src = read(p);
     assert.match(src, /showSuccessScreen\(/, `${p}: 完了画面を出していない`);
-    assert.match(src, /ありがとうございます/, `${p}: お礼が無い`);
+    assert.match(src, /title: 'お申し込みを受け付けました'/, `${p}: 受付の案内が無い`);
+    assert.match(src, /確認メールをお送りしましたのでご確認ください。マイページから申請状況も確認できます。/, `${p}: 次の案内が無い`);
   }
   // 次の行き先（マイページ / トップ）は共通部品が必ず描く
   const helper = readFileSync(

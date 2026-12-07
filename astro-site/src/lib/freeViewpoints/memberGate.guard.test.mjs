@@ -8,6 +8,10 @@
  *   - 特典で開くのは**公開事実だけ**。買い目 / pt / AI総合指数 / 役割 / 特徴量は登録しても出さない
  *   - **いま公開しているものを引っ込めてゲートにしない**（第 2 層の存在理由が壊れる）
  *   - 「登録すれば買い目が見える」と読める文言を書かない（有料価値を壊す）
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /free-signup/ は「南関競馬のAI無料予想」を特典に挙げる
+ *   （7/31 版の無料予想は本命◎以外の全頭を無料登録で解放する）。/free-signup/ の 1 件をこの形に書き換え、
+ *   「登録で買い目が見えると約束しない」性質は残した。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,11 +104,16 @@ test('登録 CTA は /free-signup/ を指す（プランページではない）
 
 // ─── /free-signup/ の約束と実態を一致させる ───────────────────
 
-test('/free-signup/ が「登録しなくても見られるもの」を特典として約束しない', () => {
-  assert.equal(signup.includes('南関競馬のAI無料予想'), false,
-    '登録不要で見られるものを特典に挙げている');
-  assert.ok(signup.includes('/free/') || signup.includes('出走間隔'),
-    '拡張表示が特典として書かれていない');
+test('/free-signup/ の特典は 7/31 版のまま（無料予想の全頭解放）で、買い目を約束しない', () => {
+  const list = signup.slice(signup.indexOf('<ul class="benefits-list">'), signup.indexOf('</ul>', signup.indexOf('<ul class="benefits-list">')));
+  assert.ok(list.length > 0, '特典の一覧が無い');
+  assert.ok(list.includes('<li>📊 南関競馬のAI無料予想</li>'), '7/31 版の特典（AI無料予想）が無い');
+  assert.equal(list.includes('買い目'), false, '登録すれば買い目が見えると読める特典を書いている');
+  // 7/31 版の無料予想は、無料登録で全頭を解放する（特典の実体）
+  for (const c of ['jra', 'nankan']) {
+    const page = readFileSync(join(ROOT, `src/pages/free-prediction/${c}.astro`), 'utf-8');
+    assert.ok(page.includes('<a href="/free-signup/" class="unlock-btn unlock-btn-free">無料登録で全頭を見る →</a>'), `${c}: 無料登録で解放するものが無い`);
+  }
 });
 
 // ─── レイアウト（重なり事故の再発防止）─────────────────────────

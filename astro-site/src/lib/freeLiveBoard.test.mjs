@@ -1,3 +1,6 @@
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版の画面（トップ・無料予想）には「次のレース」の帯・ライブ盤が無い。
+//   部品の配置を求めていた guard 2 件を「部品は買い目系を参照しない（今のまま）・7/31 版のページには置かない」に書き換えた。
+//   部品と純関数の検査は今のまま（Functions のポーリング間引きの検査も今のまま）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -117,13 +120,14 @@ test('レースが無ければ何も出さない', () => {
   assert.equal(headline(b, at('12:00')).state, 'none');
 });
 
-test('guard: 部品は単一源だけを使い、買い目系フィールドを参照しない', () => {
+test('guard: 部品は単一源だけを使い、買い目系フィールドを参照しない（7/31 版の無料予想には置かない）', () => {
   const src = readFileSync(new URL('../components/FreeLiveRaceBoard.astro', import.meta.url), 'utf-8');
   assert.match(src, /from '\.\.\/lib\/freeLiveBoard\.js'/);
   for (const banned of ['bettingLines', 'umatan', 'payout', 'isMainRace', 'mainRace']) assert.ok(!src.includes(banned), banned);
   for (const page of ['jra', 'nankan']) {
     const p = readFileSync(new URL(`../pages/free-prediction/${page}.astro`, import.meta.url), 'utf-8');
-    assert.match(p, new RegExp(`<FreeLiveRaceBoard cat="${page}" model=\\{model\\} />`));
+    assert.ok(!p.includes('<FreeLiveRaceBoard'), `${page}: 7/31 版の無料予想にライブ盤を足している`);
+    assert.match(p, /<BaseLayout\s/, `${page}: 7/31 版の無料予想ページが読めない`);
   }
 });
 
@@ -190,13 +194,18 @@ test('buildNextRaceFeed: 今日以降だけ・許可したキーだけ・時刻�
   }
 });
 
-test('guard: 次のレース部品は買い目系を参照せず、対象ページすべてに置かれている', () => {
+test('guard: 次のレース部品は買い目系を参照しない（7/31 版のトップ・無料予想には置かない）', () => {
   for (const f of ['../components/NextRaceStrip.astro', '../components/CountdownRing.astro', './nextRaceFeed.js']) {
     const src = readFileSync(new URL(f, import.meta.url), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const banned of ['bettingLines', 'umatan', 'payout', 'isMainRace', 'mainRace', 'gtag']) assert.ok(!src.includes(banned), `${f}: ${banned}`);
   }
-  for (const page of ['index', 'free/index', 'free/jra', 'free/nankan', 'free-prediction/index']) {
-    assert.match(readFileSync(new URL(`../pages/${page}.astro`, import.meta.url), 'utf-8'), /<NextRaceStrip /, page);
+  // 7/31 版のトップ・無料予想には「次のレース」の帯は無い（/free/ は 7/31 版の無料予想へ 301）
+  for (const page of ['index', 'free-prediction/index', 'free-prediction/jra', 'free-prediction/nankan']) {
+    const src = readFileSync(new URL(`../pages/${page}.astro`, import.meta.url), 'utf-8');
+    assert.ok(!src.includes('<NextRaceStrip '), `${page}: 7/31 版に無い帯を足している`);
+  }
+  for (const page of ['free/index', 'free/jra', 'free/nankan']) {
+    assert.match(readFileSync(new URL(`../pages/${page}.astro`, import.meta.url), 'utf-8'), /return Astro\.redirect\('\/free-prediction\/[a-z/]*' \+ Astro\.url\.search, 301\);/, page);
   }
 });
 

@@ -1,6 +1,10 @@
 /**
  * seoTechnical.test.mjs — 2026-09-28 の技術 SEO 監査で直したものが戻らないよう固定する
  *   node --test src/lib/seo/*.test.mjs
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。トップの title は 7/31 版（「AI競馬予想で投資効率を最大化」）、南関無料予想から
+ * 過去予想一覧へのリンクは 7/31 版の /free-prediction/archive/（ページ自身の 301 で開催日別一覧へ）を期待する形にした。
+ * コース攻略ページの canonical（末尾スラッシュ）は URL の正しさの検査なので変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -81,19 +85,22 @@ test('/free-prediction/[...slug] は SSR で 500 にせず 404 を返す', () =>
   assert.match(src.slice(guard, guard + 300), /status:\s*404/);
 });
 
-test('旧 南関無料予想アーカイブは後継の開催日別一覧へ 301（内部リンクも直接そちらへ）', () => {
+test('旧 南関無料予想アーカイブは後継の開催日別一覧へ 301（7/31 版の内部リンクはこの 301 を経由して届く）', () => {
   const src = read('src/pages/free-prediction/archive.astro');
   // netlify.toml の force 301 は SSR 関数（path:/* + preferStatic）配下の静的ファイルに負けるので、ページ自身が SSR で返す
   assert.match(src, /export const prerender = false;/);
   assert.match(src, /return Astro\.redirect\('\/free-prediction\/nankan\/archive\/', 301\)/);
-  assert.equal(read('src/pages/free-prediction/nankan.astro').includes('href="/free-prediction/archive/"'), false);
+  // 7/31 版の南関無料予想ページの「過去の予想を見る」は旧 URL のまま（上の 301 で一覧へ届く）
+  assert.equal(read('src/pages/free-prediction/nankan.astro').includes('href="/free-prediction/archive/"'), true);
+  // 301 の行き先が実在する
+  assert.match(read('src/pages/free-prediction/nankan/archive.astro'), /export const prerender = true;/);
 });
 
-test('トップの title は検索語（中央競馬・南関競馬・AI予想・無料）を先頭側に持つ', () => {
-  // 2026-09-28 GSC: 最大表示クエリ「中央南関東競馬予想」で平均 5.6 位なのに CTR 0.3%（364 表示 / 1 クリック）。
-  // 旧 title「AI競馬予想で投資効率を最大化」は検索語と一致していなかった。
-  const m = read('src/pages/index.astro').match(/<BaseLayout title="([^"]+)"/);
+test('トップの title・説明は 7/31 版（「AI競馬予想で投資効率を最大化」・説明に中央競馬・地方競馬・AI）', () => {
+  // 7/31 版の title に戻す（2026-09-28 の検索語寄せの title は 7/31 版に無い）。説明文には検索語を残す
+  const m = read('src/pages/index.astro').match(/<BaseLayout title="([^"]+)" description=\{`([^`]+)`\}/);
   assert.ok(m);
-  for (const w of ['中央競馬', '南関競馬', 'AI予想', '無料']) assert.ok(m[1].includes(w), w);
-  assert.ok(m[1].indexOf('中央競馬') < 5, '検索語が後ろに追いやられている');
+  assert.equal(m[1], 'AI競馬予想で投資効率を最大化');
+  for (const w of ['中央競馬', '地方競馬', 'AI', '的中率']) assert.ok(m[2].includes(w), w);
+  assert.equal(/回収率/.test(m[2]), false, '説明に回収率を出さない');
 });

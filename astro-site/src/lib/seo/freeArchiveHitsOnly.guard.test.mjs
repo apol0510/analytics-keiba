@@ -1,6 +1,9 @@
 /**
  * 無料予想の日付一覧・日付ページは的中が主役（MK 2026-11-25・共通 A-2）。
  * 分母（例「14/24R」）・✗・不的中・0 件の表記を出さない。全件と算定ルールは /archive/・/results-showcase/ にだけ置く。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。中央の一覧（free-prediction/jra/archive.astro）は 7/31 版のまま的中を出さない
+ * （開催日・会場・レース数のカードだけ）ので、的中の表記そのものが無いことを確かめる形にした。南関の一覧は従来どおり。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,8 +42,10 @@ test('無料予想の一覧・日付ページに分母・✗・不的中を出�
   }
 });
 
-test('一覧の的中表記は hitCountLabel（0 件は「的中 0」を出さない）', () => {
-  for (const f of FILES.slice(0, 2)) assert.match(read(f), /hitCountLabel\(/, f);
+test('一覧の的中表記: 南関は hitCountLabel（0 件は「的中 0」を出さない）・中央（7/31 版）は的中を出さない', () => {
+  assert.match(read(FILES[1]), /hitCountLabel\(/, FILES[1]);
+  const jra = stripComments(read(FILES[0]));
+  assert.equal(/的中|hitCount|isHit|hitRaces/.test(jra), false, `${FILES[0]}: 7/31 版の中央の一覧は的中を出さない`);
 });
 
 test('的中数の行に全レース数を並べない（「全24レース ／ 14レース的中」も分母）', () => {
@@ -51,7 +56,10 @@ test('的中数の行に全レース数を並べない（「全24レース ／ 1
   }
 });
 
-test('一覧は的中数を出す日にレース数（races）を並べない', () => {
-  assert.match(read(FILES[0]), /races: item\.hitCount > 0 \? undefined :/);
+test('一覧は的中数を出す日にレース数（races）を並べない（中央の 7/31 版はレース数だけで的中数を並べない）', () => {
+  // 中央（7/31 版）: カードはレース数だけ（的中数と並ばないので分母にならない）
+  const jra = stripComments(read(FILES[0]));
+  assert.match(jra, /<div class="card-races">\{item\.totalRaces\}R<\/div>/);
+  assert.equal(/的中/.test(jra), false);
   assert.match(read(FILES[1]), /races: p\.summary\.hasResults && p\.summary\.hitRaces > 0 \? undefined :/);
 });

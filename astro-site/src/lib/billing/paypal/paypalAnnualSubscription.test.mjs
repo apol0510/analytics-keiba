@@ -3,6 +3,9 @@
  * - 年払いは PayPal の年額定期課金（12 か月ごと自動更新）。買い切りは銀行振込だけ（カード・PayPal では申込も反映もしない）
  * - 価格・権利は不変（年払い ¥49,800／Light 会員特典 ¥44,820／買い切り ¥78,000）
  * - 初回支払い → 付与（支払い日 +12 か月 +2 日）・毎年の更新・決済失敗・解約・期限・Webhook の冪等・二重課金の防止
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。料金ページの 1 件だけを 7/31 版（年払い・買い切りとも銀行振込だけ）へ書き換えた。
+ *   PayPal 年額の申込・付与・更新・二重課金防止の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -145,27 +148,24 @@ test('【重要】買い切りの申込はサーバーの共通入口でも拒�
   assert.equal(w.creates, 0);
 });
 
-test('料金ページ: 買い切りのカードは銀行振込だけ（カード・PayPal の入口を置かない）・年払いに自動更新の条件を明記', () => {
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ は年払い・買い切りとも銀行振込だけ（カード・PayPal の年額の入口を持たない）。
+//   この 1 件を「買い切り・年払いに カード / PayPal の入口が無く、銀行振込の金額が価格どおり・自動更新や退会方法を販売欄に書かない」形に書き換えた。
+test('料金ページ（7/31 版）: 買い切り・年払いは銀行振込だけ（カード・PayPal の入口を置かない）・販売欄に自動更新や退会方法を書かない', () => {
   const s = readFileSync(new URL('../../../pages/pricing.astro', import.meta.url), 'utf8');
-  const lifetime = s.slice(s.indexOf('data-bank-plan="lifetime"'), s.indexOf('<!-- 無料プラン -->'));
-  assert.ok(lifetime.length > 100);
-  assert.equal(/data-subscription|data-card-product|data-monthly|plan-button-credit|PayPal|card-create-checkout/.test(lifetime), false, '買い切りにカード・PayPal の入口がある');
+  const cards = s.slice(s.indexOf('<div class="plans-container'), s.indexOf('<!-- FAQ -->'));
+  assert.ok(cards.length > 1000);
+  assert.equal(/data-subscription|data-card-product|data-monthly|plan-button-credit|PayPal|card-create-checkout|monthly-create-checkout/.test(cards), false, 'カード・PayPal の入口がある');
+  // 買い切りは銀行振込 ¥78,000（7/31 版どおりカードごと非表示）
+  const lifetime = cards.slice(cards.indexOf('<!-- プレミアム買い切りプラン'));
+  assert.match(lifetime, /<div class="plan-card plan-card-recommended" data-plan-tier="2" style="display: none;">/);
   assert.match(lifetime, /openBankModal\('Premium Lifetime', 78000, 'lifetime'\)/);
-  const annual = expandProviderCopy(s.slice(s.indexOf('data-bank-plan="annual"'), s.indexOf('data-bank-plan="lifetime"')));
-  assert.match(annual, /data-hide-for="light" data-subscription="premium-annual"/);
-  assert.match(annual, /data-only-for="light" data-subscription="premium-annual-light"/);
-  // 決済会社によって変わる部分（名前・止め方）は受付先の行（subscriptionProviderCopy）。PayPal の行は従来の掲載文と同一
-  const pc = subscriptionProviderCopy();
-  for (const w of ['自動更新です', '12 か月ごとに、通常の年額（¥49,800。Light 会員さまの乗り換え特典は ¥44,820）で自動的に更新・請求されます', '特別価格は最初のお支払いだけに適用されます', `決済代行：${pc.label}`]) {
-    assert.ok(annual.includes(w), `年払いの自動更新の条件に「${w}」が無い`);
+  // 年払いは銀行振込 ¥49,800（Light 会員は乗り換え特典 ¥44,820）
+  const annual = cards.slice(0, cards.indexOf('<!-- プレミアム月払いプラン'));
+  assert.match(annual, /data-hide-for="light" onclick="openBankModal\('Premium Annual', 49800, 'annual'\)"/);
+  assert.match(annual, /data-only-for="light" onclick="openBankModal\('Premium Annual - Campaign', 44820, 'annual'\)"/);
+  for (const w of ['自動更新', '自動的に更新', '支払い済みの 12 か月が終わるまで', '「退会する」でも止められます', '確認メール']) {
+    assert.equal(annual.includes(w), false, `年払いの販売欄に「${w}」がある`);
   }
-  // 2026-11-02 MK 確定: 販売ページで退会・解約の方法を案内しない（条件は FAQ・規約）
-  for (const w of ['支払い済みの 12 か月が終わるまで', '「退会する」でも止められます', '確認メール']) {
-    assert.equal(annual.includes(w), false, `年払いの販売欄に退会・解約の案内「${w}」がある`);
-  }
-  // 送るのは商品 ID だけ（共通入口・金額を送らない）。Live の年額 Plan が無い間はボタンを出さない
-  assert.match(s, /startMonthly\(btn\.getAttribute\('data-monthly'\) \|\| btn\.getAttribute\('data-subscription'\), btn\)/);
-  assert.match(s, /const showAnnualSub = \(SUBSCRIPTION_SALES_OPEN\[ACTIVE_SUBSCRIPTION_PROVIDER\] === true && annualLivePlans\)/);
 });
 
 // ── 申込前の二重課金防止・Light 資格 ─────────────────────────────

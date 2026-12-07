@@ -1083,6 +1083,7 @@ const planTierByToken = buildPlanTierByToken();
     /* ボタン */
     .plan-button {
         width: 100%;
+        box-sizing: border-box; /* MK 2026-12-07 回帰版: <a> のボタンがスマホでカードからはみ出さない（見た目は 7/31 版のまま） */
         padding: 0.75rem 1rem;
         border-radius: 0.5rem;
         font-weight: 600;

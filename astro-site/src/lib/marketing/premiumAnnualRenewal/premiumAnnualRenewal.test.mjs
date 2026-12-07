@@ -5,6 +5,8 @@
  * 期限境界（月払いと同じ 1〜7 日前・失効後は送らない）/ 有効期限・プランが不明なら送らない /
  * 更新・申込済み・プラン変更後の停止 / 二重送信防止・冪等性 / 本文の価格・手順が /pricing/ と一致 /
  * 月払い・Light と名前空間・env・cron が分かれ、月払いの挙動が変わっていないこと を固定する。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。/pricing/ 側の FAQ・手順の文言を 7/31 版に合わせた（価格の一致・特典を書かない検査は変えていない）。
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -117,12 +119,13 @@ test('月払いの挙動は変えない: 年払いは月払いの対象外のま
   assert.equal(resolveMode({}), MODE.OFF);
 });
 
-test('本文: 価格・手順は /pricing/ の Premium 年払い（銀行振込）と同じ・割引や特典・月額・カードを書かない', () => {
+test('本文: 価格・手順は /pricing/（7/31 版）の Premium 年払い（銀行振込）と同じ・割引や特典・月額・カードを書かない', () => {
   const pricing = readFileSync(`${ROOT}src/pages/pricing.astro`, 'utf8');
   assert.equal(PREMIUM_ANNUAL_YEN, 49800);
   assert.ok(pricing.includes(`openBankModal('Premium Annual', ${PREMIUM_ANNUAL_YEN}, 'annual')`), '/pricing/ の年払い（銀行振込）と金額がずれている');
-  assert.match(pricing, /銀行振込の年払いは、有効期限が近づきましたらメールでお知らせいたします。継続をご希望の場合は、再度お振込みいただくことで延長できます。/);
-  assert.match(pricing, /①お振込み → ②振込完了後、報告フォームをご送信 → ③入金確認後、ご利用開始です。/);
+  // MK 2026-12-07: 7/31 版へ回帰。/pricing/ の FAQ・手順は 7/31 版の文言（再振込で延長・振込が先）。
+  assert.match(pricing, /有効期限が近づきましたらメールでお知らせいたします。継続をご希望の場合は、再度お振込みいただくことでご利用を延長できます。/);
+  assert.match(pricing, /①銀行振込 → ②振込完了後、報告フォームをご送信 → ③入金確認後/);
   assert.equal(decideBankProductAvailability({ planName: 'Premium', planType: 'annual', fields: null }).ok, true, '年払いの銀行振込が受付終了なら本文が嘘になる');
   const m = renderPremiumAnnualRenewalEmail({ stage: STAGE.PRE, cycle: '2026-10-05', name: '山田' });
   const all = `${m.subject}\n${m.text}\n${m.html}`;

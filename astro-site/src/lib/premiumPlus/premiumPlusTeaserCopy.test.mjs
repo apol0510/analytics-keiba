@@ -13,6 +13,10 @@
  *
  * トーン制約（要件）: 営業的・派手な表現は入れない。既存の枠（pp-stage-slot）と
  * スタイルは維持し、差し替わるのは文字列だけ。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の枠は導線ラベルを汎用の「内容を見る →」で持つので、
+ * 「ラベルを SSR から受け取る」を「URL が来たときだけリンク・見出しと本文は SSR から」に、
+ * テンプレートの検査を「予告の見出し・本文・商品名・価格が載らない」に書き換えた。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -147,10 +151,13 @@ test('stage API は route と phase の両方を渡している', () => {
   assert.match(ENDPOINT, /teaserCopyForRoute\(shown\.route,\s*shown\.phase\)/);
 });
 
-test('コンポーネントは導線ラベルを SSR から受け取る（ベタ書きしない）', () => {
-  assert.match(TEASER_BODY, /data\.teaser\.linkLabel/);
-  // ラベルが無ければリンクごと出さない（空リンクを作らない）
-  assert.match(TEASER_BODY, /if \(data\.productHref && linkLabel\)/);
+test('7/31 版: 導線は SSR が商品ページ URL を返したときだけ・ラベルは汎用の「内容を見る →」', () => {
+  // 7/31 版の枠は導線ラベルを固定の汎用語で持つ（商品名・phase を示す語は含まない）。
+  assert.match(TEASER_BODY, /if \(data\.productHref\) \{/, '商品ページ URL が無いのにリンクを出している');
+  assert.match(TEASER_BODY, /link\.textContent = '内容を見る →';/);
+  // 見出し・本文はサーバーから（phase 別の文言はサーバーの単一源で決まる）
+  assert.match(TEASER_BODY, /data\.teaser\.title/);
+  assert.match(TEASER_BODY, /data\.teaser\.body/);
 });
 
 /**
@@ -159,10 +166,12 @@ test('コンポーネントは導線ラベルを SSR から受け取る（ベタ
  * PHASE 4 = 詳細を見る」という説明コメントがそのまま本番 HTML へ出た。
  * よって**コメントを落とさない生のテンプレート本体**で文言の混入を検査する。
  */
-test('テンプレート本体（コメント含む）に予告文言が一切現れない', () => {
+test('テンプレート本体（コメント含む）に予告の見出し・本文が一切現れない（7/31 版の汎用ラベルを除く）', () => {
   const raw = TEASER.slice(TEASER.indexOf('\n---', 3) + 4);
   for (const key of ['teaser', 'teaserPremium30d', 'teaserOpen', 'teaserPremium30dOpen']) {
     for (const [field, value] of Object.entries(PP_RELEASE_COPY[key])) {
+      // 7/31 版は導線ラベル「内容を見る →」だけを汎用語として持つ（商品の存在は読み取れない）
+      if (field === 'linkLabel' && value === '内容を見る →') continue;
       assert.ok(
         !raw.includes(value),
         `${key}.${field} の文言がテンプレートに載っている（未ログイン者に見える）: ${value}`
@@ -170,7 +179,7 @@ test('テンプレート本体（コメント含む）に予告文言が一切�
     }
   }
   // 部分一致でも拾う（コメント内での言及を含む）
-  assert.doesNotMatch(raw, /内容を見る|詳細を見る|ページへ移動|準備しています|ご用意しました/);
+  assert.doesNotMatch(raw, /詳細を見る|ページへ移動|準備しています|ご用意しました|Premium Plus|68,?000/);
 });
 
 test('コンポーネントは phase 別の分岐を自前で持たない（判定は単一源のみ）', () => {

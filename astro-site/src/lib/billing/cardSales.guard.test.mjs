@@ -2,6 +2,10 @@
  * カード決済（決済会社共通）の販売停止と月払い停止を固定する guard。
  * 2026-10-11 MK 確定: 直近は銀行振込のみ。Paddle（第一）・PayPal（第二）は Sandbox だけ（fincode は 2026-10-15 に削除）。
  * 本番受付は各社が取扱商品を承認したあと、MK の明示決定で cardSales.js を変える PR だけ。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。料金ページの 2 件（月額ボタン・クレジット決済の枠）を、7/31 版の
+ *   「カードの入口が無く、全プランが銀行振込のモーダルへ進む」画面を期待する形に書き換えた。
+ *   販売停止の定数・定期課金の層・権限・計測の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,28 +76,28 @@ test('fincode は使わない（2026-10-15 MK 決定）: コード・Function・
   }
 });
 
-test('料金ページの月額ボタン: 未ログインはログインへ直行・押した直後に反応を出す（2026-10-15「押せない」報告）', () => {
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ はカード決済の枠を持たず、全プランが銀行振込のモーダルへ進む。
+//   下の 2 件は「カードの月額ボタンの反応・枠の文言」から「カードの入口が無く、銀行振込のボタンが押した場で反応する」へ書き換えた。
+test('料金ページ（7/31 版）: カードの月額ボタンは無く、各プランのボタンは押した場で銀行振込のモーダルを開く', () => {
   const s = read('src/pages/pricing.astro');
-  const i = s.indexOf('function show(html, btn)'); const j = s.indexOf('})();', i);
-  const js = s.slice(i, j);
-  assert.match(js, /err === 'login_required'\) \{[^}]*location\.href = '\/login\/\?next=\/pricing\/'/, '未ログインがメッセージ止まり（画面の端に出て押せないように見える）');
-  assert.match(js, /btn\.textContent = '決済画面へ移動しています…'/, '押した直後の表示が無い（決済画面へ移るまで数秒無反応に見える）');
-  assert.match(js, /card\.appendChild\(msg\)/, 'メッセージが押したカードの近くに出ない');
-  assert.match(js, /addEventListener\('pageshow'/, '戻るで帰ったときにボタンが押せないまま残る');
+  const code = s.replace(/<!--[\s\S]*?-->/g, '');
+  assert.equal(/function show\(html, btn\)|monthly-create-checkout|startMonthly|data-subscription=|data-monthly=/.test(code), false, 'カード決済の入口が残っている');
+  const buttons = [...code.matchAll(/<button class="plan-button[^"]*"[^>]*onclick="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(buttons.length >= 4, `プランのボタンを読み取れない（${buttons.length} 件）`);
+  for (const b of buttons) assert.match(b, /^openBankModal\('[^']+', \d+, '(monthly|annual|lifetime)'\)$/, b);
+  // モーダルはインライン script の global 関数（onclick から呼べる）で、金額欄と送信値を同じ引数から作る
+  const inline = s.slice(s.indexOf('<script is:inline>'));
+  assert.match(inline, /function openBankModal\(planName, amount, planType = 'monthly'\)/);
+  assert.match(inline, /document\.getElementById\('transferAmount'\)\.value = amount;/);
+  assert.match(inline, /document\.getElementById\('bankModal'\)\.classList\.add\('active'\)/);
 });
 
-test('料金ページ: 月額・自動更新・PayPal の訴求語を出さない（2026-10-15 MK 指示）・月額が先頭（2026-11-02 MK 指示）', () => {
+test('料金ページ（7/31 版）: クレジット決済・月額カード・PayPal の訴求語を出さない・支払い方法は銀行振込だけと案内する', () => {
   const s = read('src/pages/pricing.astro');
-  const i = s.indexOf('<section class="monthly-section"'); const j = s.indexOf('</section>', i);
-  const visible = expandProviderCopy(s.slice(i, j).replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, ''));
-  for (const w of ['月額で始める', '毎月自動更新', 'PayPal で申し込む', '月額・', 'recommended-badge']) {
-    assert.ok(!visible.includes(w), `クレジット決済の枠に「${w}」が前面に出ている`);
+  const visible = s.replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  assert.equal(s.includes('<section class="monthly-section"'), false, 'カード決済の枠が残っている');
+  for (const w of ['クレジット決済', 'クレジットカードで申し込む', '月額で始める', '毎月自動更新', 'PayPal', 'Paddle', '決済代行']) {
+    assert.ok(!visible.includes(w), `料金ページに「${w}」が出ている`);
   }
-  assert.match(visible, /クレジット決済/);
-  assert.match(visible, /クレジットカードで申し込む/);
-  // 2026-11-02 MK 指示: カード下の「※自動継続のお支払い（決済代行：…）」は出さない（自動更新・決済代行は FAQ・年払いの条件・規約で説明）
-  assert.equal(visible.includes('自動継続のお支払い'), false);
-  assert.match(expandProviderCopy(s), new RegExp(`決済代行は ${subscriptionProviderCopy().label}`));
-  // 月額（クレジット）が先頭、年払い・買い切り（銀行振込）は後ろ
-  assert.ok(i < s.indexOf('年払い・買い切りで。'), '月額の枠が年払い・買い切りより後ろにある');
+  assert.match(visible, /現在、銀行振込のみ対応しております。/);
 });

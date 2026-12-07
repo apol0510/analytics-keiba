@@ -9,6 +9,9 @@
  *   - 受付 CLOSED でも購入操作ができてしまう
  *   - 商品ページの本文コピーが段階公開の実装ついでに書き換わる
  *   - 三連複会員ページ（静的 HTML）に Premium Plus の文言・価格・リンクが載る（存在秘匿の破れ）
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。ティザー（本日の 1 鞍）と本文の 1 文を 7/31 版の形で固定するように書き換えた。
+ * 段階公開・存在秘匿・受付 CLOSED・価格定数の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -127,18 +130,18 @@ for (const [name, src] of Object.entries(PRODUCT_PAGES)) {
     assert.doesNotMatch(src, /受付準備中です<|>受付準備中/);
   });
 
-  // 16:30 以降、ティザーが「本日（今日の日付）」のままだと購入ブロックの
-  // 「翌日分」と食い違い、どちらを買うのか分からなくなる。単一源 ppSale に寄せる。
-  test(`${name}: ティザーの見出し・日付・区分・ボタンは販売対象日（ppSale）から作る`, () => {
-    assert.match(src, /const ppTeaser = \(\(\) => \{/);
-    assert.match(src, /isToday: ppSale\.date === ppTodayStr/);
-    assert.match(src, /\{ppTeaserEyebrow\}/);
-    assert.match(src, /\{ppTeaserCta\}/);
-    assert.match(src, /\{ppTeaser\.y\}\/\{ppTeaser\.m\}\/\{ppTeaser\.d\}/);
-    assert.match(src, /\{ppTeaser\.circuitLabel\}/);
-    // 今日基準の値を直接描画に戻さない（16:30 以降にズレる）
-    assert.doesNotMatch(src, /\{ppToday\.y\}\/\{ppToday\.m\}\/\{ppToday\.d\}/);
-    assert.doesNotMatch(src, /\{ppToday\.isChuo \? '基本：中央' : '基本：南関'\}/);
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版のティザーは「本日の 1 鞍」（JST の今日・曜日から中央/南関）。
+  //   会場名は推測で書かず、レースはロック表示のまま。
+  test(`${name}: 7/31 版のティザーは JST の今日と曜日から作り、会場名・買い目を出さない`, () => {
+    assert.match(src, /const ppJstNow = new Date\(Date\.now\(\) \+ 9 \* 60 \* 60 \* 1000\);/);
+    assert.match(src, /const ppTodayIsChuo = ppJstNow\.getUTCDay\(\) === 0 \|\| ppJstNow\.getUTCDay\(\) === 6;/);
+    assert.match(src, /\{ppToday\.y\}\/\{ppToday\.m\}\/\{ppToday\.d\}（\{ppToday\.wd\}）/);
+    assert.match(src, /\{ppToday\.isChuo \? '中央開催' : '南関開催'\}/);
+    assert.match(src, /<span class="v">全開催<\/span><span class="sub">から AI が本日の 1 鞍を抽出<\/span>/);
+    // 買い目（レース）はロック表示のまま
+    assert.match(src, /<span class="blur">11R<\/span><span class="lock-ico">🔒<\/span>/);
+    // 購入は受付中のときだけ押せる
+    assert.match(src, /onclick="openBankModal\(\)" disabled=\{!ppRelease\.purchaseEnabled\}>🔓 本日の1鞍を抽出する/);
   });
 
   test(`${name}: 本文コピーと価格定数が変更されていない`, () => {
@@ -151,8 +154,8 @@ for (const [name, src] of Object.entries(PRODUCT_PAGES)) {
       '🏦 銀行振込で購入する',
       '🔓 本日の1鞍を抽出する',
       '買い切り・追加課金なし',
-      // ⚠️ 「基本：」を外して言い切ると、その日の実際の開催場を断定したことになる
-      '基本：平日は南関、土日は中央（JRA）。',
+      // 7/31 版の文言（開催が重なる日も全開催を横断して 1 鞍を選ぶ、まで含めて 1 文）
+      '<b>平日は南関、土日は中央（JRA）。</b>中央と南関の開催が重なる日も、AI が全開催を横断して<b>ただ 1 鞍</b>だけを選びます。',
       '掲載している画像は、実際に投票した投票内容照会のスクリーンショットです。',
     ]) {
       assert.ok(src.includes(phrase), `本文が失われている: ${phrase}`);

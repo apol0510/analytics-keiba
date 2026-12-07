@@ -3,6 +3,9 @@
  *
  * MK 指摘（2026-08-23）「クーポンを再発行したら顧客に通知は？」→ **無かった**。
  * 渡したのに気づかれないのは、渡していないのと同じ。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。ナビの通知ベル（🔔・件数・赤い点）は 7/31 版に無いので、
+ * 「ナビに置かない・ナビで通信しない・お知らせはマイページで出す」を確かめる形に書き換えた（判定ロジックの検査はそのまま）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,45 +103,36 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
-test('お知らせは専用のナビ（🔔）に件数で出す', () => {
-  // MK 要望（2026-08-23）: マイページ横の点ではなく、
-  // 通知アイコン + 件数（アプリの通知バッジのような形）にしたい。
+test('7/31 版: お知らせはマイページ（/dashboard/#notifications）に出し、ナビに通知ベルを置かない', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版のナビにはお知らせ（🔔・件数）が無く、お知らせはマイページの最上部で出す。
   const layout = read('../../layouts/BaseLayout.astro');
-  assert.match(layout, /id="nav-notice"/, 'お知らせ専用のナビが無い');
-  assert.match(layout, /id="mobile-nav-notice"/, 'モバイルにお知らせのナビが無い');
-  assert.match(layout, /🔔/, '通知アイコンが無い');
-  // ベルから行き先へ飛べる
-  assert.match(layout, /href="\/dashboard\/#notifications"/);
-  // ⚠️ 0 件のベルを常設しない（付いても目立たなくなる）
-  assert.match(layout, /li\.style\.display = 'block'/);
-  // マイページ側の点は廃止（指標を 2 つ出さない）
-  const dash = layout.slice(layout.indexOf('id="nav-dashboard"'), layout.indexOf('id="nav-dashboard"') + 300);
-  assert.ok(!dash.includes('data-notice-dot'), 'マイページ横にも点が残っている');
-});
-
-test('スマホはメニューを開かなくても気づける（ハンバーガーの外に出す）', () => {
-  // ⚠️ 2026-08-23 MK 指摘: メニューの中だけだと、開いて最下部まで見ないと気づけない。
-  const layout = read('../../layouts/BaseLayout.astro');
-  const i = layout.indexOf('id="mobile-notice-bell"');
-  assert.ok(i > 0, 'ハンバーガーの外にお知らせが無い');
-  // ハンバーガーより**前**（左隣）に置く
-  assert.ok(i < layout.indexOf('class="mobile-menu-toggle"'), 'ハンバーガーの中／後ろにある');
-  // 件数があるときだけ出す
-  assert.match(layout, /bell\.style\.display = 'inline-flex'/);
-  // 中身を示す語は書かない（未ログイン者も見る）
-  const bell = layout.slice(i - 200, i + 400);
-  for (const w of ['クーポン', 'Premium Plus', '割引', '優待']) {
-    assert.ok(!bell.includes(w), `スマホの鈴に「${w}」が出ている`);
+  for (const id of ['id="nav-notice"', 'id="mobile-nav-notice"', 'id="mobile-notice-bell"', 'data-notice-dot']) {
+    assert.ok(!layout.includes(id), `7/31 版に無いお知らせのナビ（${id}）がある`);
   }
+  assert.doesNotMatch(layout, /🔔/, 'ナビに通知アイコンがある');
+  // マイページへの入口はナビに残す（お知らせの行き先が辿れる）
+  assert.match(layout, /<li id="nav-dashboard"[^>]*><a href="\/dashboard\/"/);
+  assert.match(layout, /<li id="mobile-nav-dashboard"[^>]*><a href="\/dashboard\/"/);
+  // お知らせの行き先はマイページに残っている
+  const dash = read('../../pages/dashboard.astro');
+  assert.match(dash, /id="notifications"/, 'マイページのお知らせ欄が無い');
+  assert.match(dash, /const noticeAtLoad = await getCouponNotice\(\)/, 'マイページでお知らせを読んでいない');
 });
 
-test('バッジは数字が読める大きさにする（小さくて気づけない を防ぐ）', () => {
+test('7/31 版: スマホのヘッダはハンバーガーだけ（お知らせの鈴を外に出さない）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版はハンバーガーの外にお知らせを置かない。
   const layout = read('../../layouts/BaseLayout.astro');
-  const css = layout.slice(layout.indexOf('.nav-notice-dot {'), layout.indexOf('.nav-notice-dot[hidden]'));
-  const min = /min-width:\s*(\d+)px/.exec(css);
-  const size = /font-size:\s*(\d+)px/.exec(css);
-  assert.ok(min && Number(min[1]) >= 18, `バッジが小さい: ${css}`);
-  assert.ok(size && Number(size[1]) >= 12, `文字が小さい: ${css}`);
+  const i = layout.indexOf('<button class="mobile-menu-toggle"');
+  assert.ok(i > 0, 'ハンバーガーが無い');
+  const before = layout.slice(Math.max(0, i - 600), i);
+  assert.ok(!/bell|notice/i.test(before), 'ハンバーガーの前にお知らせがある');
+  assert.doesNotMatch(layout, /bell\.style\.display = 'inline-flex'/);
+});
+
+test('7/31 版: ナビにお知らせのバッジの CSS を持たない（使わない部品を残さない）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。バッジが無いので、その CSS も無い。
+  const layout = read('../../layouts/BaseLayout.astro');
+  assert.ok(!layout.includes('.nav-notice-dot'), '使わないバッジの CSS が残っている');
 });
 
 test('マイページのお知らせは最上部・読める配色にする', () => {
@@ -206,17 +200,15 @@ test('ベルの行き先にお知らせの中身がある（飛んだ先が空�
   assert.doesNotMatch(code, /textContent = '[^']*クーポン/, '画面で文言を組み立てている');
 });
 
-test('ナビの赤い点に商品名・中身を書かない（未ログイン者も見るため）', () => {
+test('ナビに商品名・中身を書かない（未ログイン者も見るため・7/31 版のナビ）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版のナビ（マイページ・ログイン）にもクーポン等の語を出さない性質は維持。
   const layout = read('../../layouts/BaseLayout.astro');
-  const i = layout.indexOf('data-notice-dot');
-  assert.ok(i > 0, 'ナビにお知らせのバッジが無い');
-  // バッジまわりのマークアップ・スクリプトに商品の語を出さない
+  const i = layout.indexOf('id="nav-dashboard"');
+  assert.ok(i > 0, 'ナビにマイページの入口が無い');
   const block = layout.slice(i - 400, layout.indexOf('認証機能は一時的に無効化'));
-  for (const w of ['クーポン', 'Premium Plus', '優待', '割引', '三連複']) {
+  for (const w of ['クーポン', 'Premium Plus', '優待', '割引']) {
     assert.ok(!block.includes(w), `未ログイン者に見えるナビへ「${w}」が出ている`);
   }
-  // 出すのは件数だけ
-  assert.match(layout, /新しいお知らせ \$\{n\.count\} 件/);
 });
 
 test('お知らせは追加の通信をしない（判定は既存の 1 回に相乗り）', () => {
@@ -309,16 +301,11 @@ test('お知らせが 1 件も無いときだけ 0 件（存在しないもの�
   assert.deepEqual(empty.all, []);
 });
 
-test('ナビは「既読を含む全件」で出す（未読の件数では出さない）', () => {
+test('7/31 版: ナビはお知らせを取りに行かない（件数の通信をしない）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。全ページ共通のナビでお知らせ API を呼ばない（Function を増やさない）。
   const layout = read('../../layouts/BaseLayout.astro');
-  const i = layout.indexOf('const n = await getCouponNotice()');
-  assert.ok(i > 0, 'ナビのお知らせ処理が無い');
-  const block = layout.slice(i, layout.indexOf('認証機能は一時的に無効化'));
-  // 出す / 出さないの分かれ目は total（既読を含む）
-  assert.match(block, /if \(!n \|\| !n\.total\) return/, '未読が無いとナビごと消える書き方になっている');
-  assert.doesNotMatch(block, /n\.unseen !== true/, '未読でナビの表示を決めている');
-  // 赤い点だけは未読の件数
-  assert.match(block, /if \(!n\.count\)[^\n]*dot\.hidden = true/, '既読でも赤い点が残る');
+  assert.ok(!layout.includes('getCouponNotice'), 'ナビでお知らせを取得している');
+  assert.ok(!layout.includes('upsellClient'), 'ナビで upsell の通信をしている');
 });
 
 test('お知らせを読んでもナビから消さない（消すのは赤い点だけ）', () => {

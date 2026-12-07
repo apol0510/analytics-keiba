@@ -6,6 +6,10 @@
 // 対象: トップ・カード・CTA・バナー・料金導線・無料ページ・Light / Premium 導線・ブログの CTA・共通レイアウト等に
 //       ハードコードされている「代表値・平均値・訴求値」。
 // 対象外: 日別・月別・年別・レース別など実データから都度計算する実績（src/lib/results/aiBetPoints.js が単一源）。
+//
+// MK 2026-12-07: 7/31 版へ回帰。7/31 版は的中率をアーカイブの実測値（siteHitRate.js）で出し、カウントアップは小数 1 桁、
+// 実績ページはアーカイブの JSON から都度数えて回収率を出さない。その形を確かめるように 4 件を書き換えた
+// （回収率を出さない・固定値を置かない・期限切れの文言を置かない性質は維持）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -70,7 +74,7 @@ test('旧固定の代表値（87% / 87.3% / 72% / 78% / 89% / 203% / 265% / 平�
   }
 });
 
-test('回収率の一時非表示中は 73% / 173% の成績を出さず、的中率 70% は残す（2026-11-06 MK 指示）', () => {
+test('回収率の一時非表示中は 73% / 173% の成績を出さず、的中率はアーカイブの実測値を出す（2026-11-06 MK 指示・7/31 版）', () => {
   assert.equal(RECOVERY_RATE_PUBLIC, false);
   assert.equal(publicRate(73), null);
   const STATIC = walk('public').filter((p) => p.endsWith('.html'));
@@ -78,16 +82,20 @@ test('回収率の一時非表示中は 73% / 173% の成績を出さず、的�
     const s = strip(read(p));
     assert.doesNotMatch(s, /回収率\s*(<[^>]+>)?\s*(73|173)\s*%|(73|173)%(<[^>]+>|\s)*(平均)?回収率|0\.73倍|data-target="73"|期待リターン/, `${p}: 回収率の成績`);
   }
-  const pair = '的中率70%（全レース実測）';
-  assert.ok(read('src/layouts/BaseLayout.astro').includes(pair), 'BaseLayout の既定 description');
+  // 7/31 版: 的中率は固定値ではなく、アーカイブから数えた実測値（lib/marketing/siteHitRate.js）を出す
+  const layout = read('src/layouts/BaseLayout.astro');
+  assert.match(layout, /import \{ UMATAN_ALL \} from '\.\.\/lib\/marketing\/siteHitRate\.js';/);
+  assert.ok(layout.includes('的中率${UMATAN_ALL.percent}%（全レース実測）'), 'BaseLayout の既定 description');
   const index = read('src/pages/index.astro');
-  assert.equal(index.split(pair).length - 1, 2, 'トップの meta description と Hero');
-  assert.match(index, /data-target="70" data-suffix="%"/);
-  for (const p of ['src/pages/light-predictions.astro', 'src/pages/light-predictions-jra.astro']) {
-    assert.match(read(p), /metric-value">70%<\/div>\s*<div class="metric-label">平均的中率/, `${p}: 平均的中率`);
+  assert.ok(index.includes('的中率${UMATAN_ALL.percent}%（全レース実測）'), 'トップの meta description');
+  assert.ok(index.includes('的中率{UMATAN_ALL.percent}%（全レース実測）'), 'トップの Hero');
+  assert.match(index, /data-target=\{UMATAN_ALL\.percent1\} data-suffix="%"/);
+  assert.match(read('src/pages/light-predictions.astro'), /metric-value">\{UMATAN_NANKAN\.percent\}%<\/div>\s*<div class="metric-label">平均的中率/, 'Light 南関: 平均的中率');
+  assert.match(read('src/pages/light-predictions-jra.astro'), /metric-value">\{UMATAN_JRA\.percent\}%<\/div>\s*<div class="metric-label">平均的中率/, 'Light 中央: 平均的中率');
+  // 固定の的中率を直書きしない（デモ・サービス説明も）
+  for (const p of ['src/pages/pro-demo.astro', 'src/pages/service-description.astro']) {
+    assert.doesNotMatch(strip(read(p)), /的中率[^<\n]{0,12}\d+(\.\d)?\s*%/, `${p}: 固定の的中率`);
   }
-  assert.match(read('src/pages/pro-demo.astro'), /的中率<\/div>\s*<div class="value">70%/);
-  assert.match(read('src/pages/service-description.astro'), /的中率：<\/strong>約70%/);
 });
 
 test('回収率を前提に書いた入門講座は非表示の間だけ転送し、スイッチで戻せる', () => {
@@ -122,10 +130,15 @@ test('旧方式のシミュレーションを公開面へ接続しない', () =>
 });
 
 test('静的ページに期限切れの固定文言を置かない（連勝・直近の勝敗・過去の締切）', () => {
+  // MK 2026-12-07: 7/31 版へ回帰。SEO 記事の上部バナー「今週の南関競馬AI予想を無料公開中」は 7/31 版の文言で、
+  //   無料予想を毎開催日公開している限り期限切れにならない（日付・締切・連勝数を含まない）ので許す。
+  const EVERGREEN = '今週の南関競馬AI予想を無料公開中';
   const STALE = /\d+連勝|直近(7日間|10戦|30レース)|今週の無料|今週の南関|\d{1,2}\/\d{1,2}まで|\d{1,2}月\d{1,2}日まで/;
   const STATIC = walk('public').filter((p) => p.endsWith('.html'));
   assert.ok(STATIC.length > 30);
-  for (const p of STATIC) assert.doesNotMatch(strip(read(p)), STALE, `${p}: 期限切れの固定文言`);
+  for (const p of STATIC) assert.doesNotMatch(strip(read(p)).split(EVERGREEN).join(''), STALE, `${p}: 期限切れの固定文言`);
+  // バナーが言う「無料公開」は実在する（南関の無料予想ページがある）
+  assert.ok(walk('src/pages').includes(join('src/pages', 'free-prediction', 'nankan.astro')), '南関の無料予想ページが無い');
 });
 
 test('南関アーカイブの基準説明はカード上に置かず、旧基準のバッジと最下部の 1 回だけ（2026-11-06 MK 確定）', () => {
@@ -147,18 +160,21 @@ test('正本が公式の回収率を未確定とし、revert や true への切�
   assert.doesNotMatch(read('src/lib/results/recoveryVisibility.js'), /再表示するときは true にする/);
 });
 
-test('固定値は小数表記にしない（カウントアップも整数で表示）', () => {
+test('固定値は小数表記にしない（7/31 版: 小数で出すのはアーカイブから数えた実測値だけ）', () => {
   // コース統計の表（例: 複勝率 62.9%）は対象外。訴求ラベル付きの値と data-target だけを見る
   for (const p of PUBLIC_UI) {
     const t = strip(read(p));
     assert.doesNotMatch(t, /(的中率|回収率|精度|リターン)[^<\d]{0,10}(<[^>]+>)?\s*(126|62)\.\d+\s*%/, `${p}: 小数表記`);
     assert.doesNotMatch(t, /data-target="(126|62)\.\d+"/, `${p}: data-target の小数`);
+    // 数字を直書きした小数の data-target を置かない（7/31 版の 87.3 等の固定値）
+    assert.doesNotMatch(t, /data-target="\d+\.\d+"/, `${p}: 固定の小数 data-target`);
   }
-  assert.match(read('src/layouts/BaseLayout.astro'), /Number\.isInteger\(end\)/);
-  assert.match(read('src/pages/index.astro'), /Number\.isInteger\(r\)/);
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版のカウントアップは小数 1 桁で描く。小数で出す値はアーカイブの実測（percent1）だけ
+  assert.match(read('src/pages/index.astro'), /c\.toFixed\(1\)\+a/);
+  assert.match(read('src/lib/marketing/archiveHitRate.js'), /percent1: \(Math\.round\(ratio \* 1000\) \/ 10\)\.toFixed\(1\)/);
 });
 
-test('動的な日別 / 月別 / 年別 / レース別の実績は固定値へ置換しない（単一源で都度計算）', () => {
+test('動的な日別 / 月別 / 年別 / レース別の実績は固定値へ置換しない（アーカイブから都度計算・7/31 版）', () => {
   const DYNAMIC = [
     'src/pages/results-showcase/jra.astro', 'src/pages/results-showcase/nankan.astro',
     'src/pages/archive/jra/index.astro', 'src/pages/archive/jra/[year]/index.astro', 'src/pages/archive/jra/[year]/[month]/index.astro',
@@ -169,14 +185,19 @@ test('動的な日別 / 月別 / 年別 / レース別の実績は固定値へ�
     const s = strip(read(p));
     assert.doesNotMatch(s, /(?<![\d.{])(126|62)\s*%/, `${p}: 動的実績に固定値が入っている`);
   }
-  for (const p of DYNAMIC.filter((x) => !x.includes('components/')).concat(['src/lib/archive-utils.js'])) {
-    assert.match(read(p), /aiBetPoints\.js|resultsShowcase/, `${p}: 実績の単一源を使っていない`);
+  // MK 2026-12-07: 7/31 版へ回帰。7/31 版の実績ページはアーカイブの JSON から都度数え、回収率は画面に出さない
+  for (const p of DYNAMIC.filter((x) => !x.includes('components/'))) {
+    const s = read(p);
+    assert.match(s, /archiveResults(Jra)?\.json/, `${p}: アーカイブのデータから数えていない`);
+    const template = strip(s.slice(s.indexOf('\n---', 3) + 4)).replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+    assert.doesNotMatch(template, /回収率/, `${p}: 回収率を画面に出している`);
   }
-  // トップの「昨日の的中結果」も単一源（固定値ではない）
+  assert.match(read('src/lib/archive-utils.js'), /aiBetPoints\.js/, 'archive-utils の回収率が単一源ではない');
+  // トップの「昨日の的中結果」も単一源（固定値ではない）・回収率は出さない
   const index = read('src/pages/index.astro');
-  assert.match(index, /summarizeAiDay\(latestResult\)/);
-  assert.match(index, /summarizeAiDay\(latestJraResult\)/);
-  assert.match(index, /publicRate\(yesterdayResults\.recoveryRate\) != null/);
+  assert.match(index, /\.\.\.topHitView\(latestResult\)/);
+  assert.match(index, /\.\.\.topHitView\(latestJraResult\)/);
+  assert.doesNotMatch(index, /recoveryRate\}/, 'トップに回収率を出している');
 });
 
 test('検証対象が空でない（走査漏れの防止）', () => {

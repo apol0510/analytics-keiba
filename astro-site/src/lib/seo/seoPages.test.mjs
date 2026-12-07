@@ -1,6 +1,9 @@
 /**
  * seoPages.test.mjs — 静的 SEO 記事（public/seo/<slug>/）のサイトマップ・旧 URL・canonical（2026-10-22）
  *   node --test src/lib/seo/*.test.mjs
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の記事は canonical を持たない（URL は 1 つで正規化不要）ので、
+ * 「canonical・og:url を置くなら自分自身の 1 つだけ（他の URL を指さない）」を確かめる形にした。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,12 +22,12 @@ test('SEO 記事: public/seo の記事が 37 本見つかる（一覧が空に�
   assert.ok(!slugs.includes('sitemap.xml'));
 });
 
-test('SEO 記事: canonical は自分自身の /seo/<slug>/ を 1 つだけ持つ', () => {
+test('SEO 記事: canonical は持たない（7/31 版）か、持つなら自分自身の /seo/<slug>/ を 1 つだけ', () => {
   for (const s of slugs) {
     const html = readFileSync(join(SEO_DIR, s, 'index.html'), 'utf8');
     const canon = html.match(/<link[^>]*rel="canonical"[^>]*>/gi) || [];
-    assert.equal(canon.length, 1, `${s}: canonical の数`);
-    assert.ok(canon[0].includes(`href="${seoPageUrl(s)}"`), `${s}: canonical が自己 URL でない`);
+    assert.ok(canon.length <= 1, `${s}: canonical が複数`);
+    for (const c of canon) assert.ok(c.includes(`href="${seoPageUrl(s)}"`), `${s}: canonical が自己 URL でない`);
     const ogUrl = html.match(/<meta[^>]*property="og:url"[^>]*>/gi) || [];
     for (const m of ogUrl) assert.ok(m.includes(`content="${seoPageUrl(s)}"`), `${s}: og:url が自己 URL でない`);
     assert.ok(!/noindex/i.test(html), `${s}: noindex の記事をサイトマップに載せない`);

@@ -6,6 +6,10 @@
  * - 月額を案内する更新リマインドは月払いが閉じている間は実送信しない
  * - 銀行振込の月払いは引き続き拒否され、案内は年払い・買い切りへ向く
  * - 既存の月額契約者の反映（Webhook）・退会は従来どおり動く（止めない）
+ *
+ * MK 2026-12-07: 7/31 版へ回帰（commit 236d7e72）。銀行振込の Premium 月払い ¥18,000・Light ¥4,980 は受け付ける。
+ *   /pricing/ の 1 件は 7/31 版の画面（カードの月額枠なし・全プラン銀行振込・Premium 月払いのカードは 7/31 版どおり非表示）へ、
+ *   銀行振込の 1 件は「受け付ける」へ書き換えた。Stripe 月額の停止（410）・リマインド・既存契約者の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,22 +38,22 @@ test('stripe-create-checkout: 何にも触れる前に 410 monthly_sales_ended�
   }
 });
 
-test('/pricing/: Stripe 月額の申込は無い。月額は PayPal の定期課金だけ（共通入口・SUBSCRIPTION_SALES_OPEN で表示）', () => {
+test('/pricing/（7/31 版）: Stripe 月額・カードの申込は無い。全プランが銀行振込（Premium 月払いのカードは 7/31 版どおり非表示）', () => {
   const page = read('../../pages/pricing.astro');
   const code = page.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.equal(/data-checkout=/.test(code), false);
   assert.equal(/stripe-create-checkout/.test(code), false);
-  // 月額のカードは showMonthly の中だけ（本番は SUBSCRIPTION_SALES_OPEN・Preview は Sandbox 検証用）
-  assert.match(code, /const showMonthly = SUBSCRIPTION_SALES_OPEN\[ACTIVE_SUBSCRIPTION_PROVIDER\] === true \|\| process\.env\.CONTEXT === 'deploy-preview';/);
-  const outside = code.replace(/\{showMonthly && \([\s\S]*?\n {8}\)\}/, '');
-  assert.equal(/<span class="price-period">\/月<\/span>/.test(outside), false, '月額の価格カードが showMonthly の外にある');
-  assert.equal(/monthly-create-checkout/.test(code), true);
-  assert.equal(/paypal-create-subscription|paddle-create-checkout|paypal-create-order/.test(code), false, '決済会社別の入口を呼ばない');
-  const cards = code.slice(code.indexOf('<div class="plans-container'), code.indexOf('<!-- 無料プラン -->') > 0 ? code.indexOf('<!-- 無料プラン -->') : undefined);
-  assert.match(code, /data-bank-plan="annual"[\s\S]*openBankModal\('Premium Annual', 49800, 'annual'\)/);
-  assert.match(code, /openBankModal\('Premium Annual - Campaign', 44820, 'annual'\)/);
-  assert.match(code, /data-bank-plan="lifetime"[\s\S]*openBankModal\('Premium Lifetime', 78000, 'lifetime'\)/);
+  assert.equal(/monthly-create-checkout|paypal-create-subscription|paddle-create-checkout|paypal-create-order/.test(code), false, 'カード決済の入口を呼ばない');
+  const cards = code.slice(code.indexOf('<div class="plans-container'), code.indexOf('<!-- FAQ -->'));
   assert.ok(cards.length > 0);
+  assert.match(cards, /openBankModal\('Premium Annual', 49800, 'annual'\)/);
+  assert.match(cards, /openBankModal\('Premium Annual - Campaign', 44820, 'annual'\)/);
+  assert.match(cards, /openBankModal\('Light', 4980, 'monthly'\)/);
+  assert.match(cards, /openBankModal\('Premium Lifetime', 78000, 'lifetime'\)/);
+  // Premium 月払い ¥18,000 のカードは 7/31 版どおり {false && (...)} の中（画面に出さない・申込はサーバーが受け付ける）
+  const hidden = cards.slice(cards.indexOf('{false && ('), cards.indexOf(')}', cards.indexOf('{false && (')));
+  assert.match(hidden, /openBankModal\('Premium Monthly', 18000, 'monthly'\)/);
+  assert.equal(cards.split("openBankModal('Premium Monthly'").length - 1, 1, 'Premium 月払いの申込ボタンが非表示の枠の外にもある');
 });
 
 test('月額を案内する他ページの CTA も無い（dashboard の購入モーダル・premium-upgrade・spring-campaign・Preview）', () => {
@@ -70,16 +74,9 @@ test('月額を案内する更新リマインドは、月額の申込経路が�
   assert.match(read('./monthlySalesChannel.js'), /if \(stripeMonthlyOpen === true\) \{/);
 });
 
-test('銀行振込の月払いは拒否し、案内は年払い・買い切りへ（カード決済へ誘導しない）', () => {
-  const r = decideBankProductAvailability({ planName: 'Premium', planType: 'monthly', fields: null });
-  assert.equal(r.ok, false);
-  assert.match(r.message, /年払い・買い切り/);
-  assert.equal(/クレジットカード|中央版|南関版/.test(r.message), false);
-  const l = decideBankProductAvailability({ planName: 'Light', planType: 'monthly', fields: {} });
-  assert.equal(l.ok, false);
-  assert.match(l.message, /年払い・買い切り/);
-  for (const [planName, planType] of [['Premium', 'annual'], ['Premium', 'lifetime']]) {
-    assert.equal(decideBankProductAvailability({ planName, planType, fields: null }).ok, true, `${planName} ${planType}`);
+test('銀行振込の Premium 月払い ¥18,000・Light ¥4,980 は 7/31 版どおり受け付ける（MK 2026-12-07・236d7e72）', () => {
+  for (const [planName, planType, fields] of [['Premium', 'monthly', null], ['Light', 'monthly', {}], ['Light', 'monthly', null], ['Premium', 'annual', null], ['Premium', 'lifetime', null]]) {
+    assert.deepEqual(decideBankProductAvailability({ planName, planType, fields }), { ok: true }, `${planName} ${planType}`);
   }
 });
 

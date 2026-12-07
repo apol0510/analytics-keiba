@@ -9,6 +9,9 @@
  *   1. CSS 単一源: 共有 .css とコンポーネントの <style> が空白正規化で一致（片方だけ編集で fail）
  *   2. レンダラ整合: renderReceiptCardHtml が本番と同じ主要クラス/文言を出す（南関=spat / 中央=jra 両方）
  *   3. HTML エスケープ: 文字列フィールドの < > がエスケープされる
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。本番カード（7/31 版）の「結果」「払戻」行とレース名の装飾を
+ * 7/31 版の形で固定するように 3 件を書き換えた（CSS 単一源・エスケープの検査は変えていない）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -101,11 +104,12 @@ test('的中組合せ表示: 南関(SPAT4) の 結果 も矢印区切り', () =>
 });
 
 // 本番コンポーネントは node から実行できないため、矢印表記の適用箇所を source で固定する。
-test('ドリフト検知: 本番コンポーネントも矢印表記の変数を使う', () => {
+test('ドリフト検知: 本番コンポーネントも矢印表記の変数を使う（7/31 版のカード）', () => {
   const component = read('../components/premium-plus/PremiumPlusReceiptCardV2.astro');
   assert.ok(component.includes("wArr.join('→')"), 'コンポーネントに wDisp（矢印表記）が無い');
   assert.ok(component.includes("wArr.map(pad2).join('→')"), 'コンポーネントに wDispPad（ゼロ埋め矢印）が無い');
-  assert.ok(component.includes("<b>{wDisp || '—'}</b>"), '結果 行が矢印表記を使っていない');
+  // 7/31 版: 結果 行は的中時に矢印表記、不的中は「—」
+  assert.ok(component.includes("<span>結果</span><b>{isHit ? wDisp : '—'}</b>"), '結果 行が矢印表記を使っていない');
   assert.ok(component.includes('<span>{wDispPad}</span>'), '払戻単価 行がゼロ埋め矢印を使っていない');
 });
 
@@ -487,18 +491,25 @@ test('的中: 結果と払戻を出す（従来どおり）', () => {
   assert.match(html, /<span>払戻<\/span><b class="pay">¥125,600<\/b>/);
 });
 
-test('ドリフト検知: 本番コンポーネントも 払戻は的中時だけ・結果は常に表示', () => {
+test('ドリフト検知: 本番コンポーネント（7/31 版）は 払戻の金額を的中時だけ出す・結果は常に表示', () => {
   const component = read('../components/premium-plus/PremiumPlusReceiptCardV2.astro');
-  assert.ok(component.includes(`{isHit && <div class="pp-mi"><span>払戻</span>`), '本番の払戻が的中時限定になっていない');
-  assert.doesNotMatch(component, /<span>払戻<\/span><b class=\{isHit/);
+  // 7/31 版: 払戻の行は常にあり、金額は的中時だけ（不的中は「—」）。0 円の払戻を書かない
+  assert.ok(component.includes("<span>払戻</span><b class={isHit ? 'pay' : ''}>{isHit ? yen(payout) : '—'}</b>"), '払戻の金額が的中時限定になっていない');
+  assert.ok(component.includes('<div class="pp-mi"><span>結果</span>'), '結果の行が無い');
+  // 照会画面の払戻単価は的中時だけ
+  assert.ok(component.includes('{isHit && winner && ('), '払戻単価が的中時限定になっていない');
 });
 
 // ヒラギノ角ゴ Pro は W3/W6 の 2 段階のみで font-weight 600 は通常の太字と同じになる（2026-10-07 MK「思ったより太い」）。
 // 輪郭 0.4px で「少しだけ」太らせる。font-weight は上げない。
-test('SPAT4 レース名（船橋12R）は輪郭 0.4px で少しだけ太く（全コピーで一致・font-weight は上げない）', () => {
-  for (const f of ['../styles/premiumPlusReceiptCard.css', '../components/premium-plus/PremiumPlusReceiptCardV2.astro', '../pages/premium-plus-v2.astro']) {
-    const line = read(f).split('\n').find((l) => l.includes('.vref.spat .bet .race'));
-    assert.ok(line && /-webkit-text-stroke:\s*\.4px currentColor/.test(line), `${f} のレース名に輪郭 0.4px が無い`);
+test('SPAT4 レース名（船橋12R）の装飾は全コピーで一致（7/31 版: 輪郭なし・font-weight は上げない）', () => {
+  const lines = ['../styles/premiumPlusReceiptCard.css', '../components/premium-plus/PremiumPlusReceiptCardV2.astro', '../pages/premium-plus-v2.astro']
+    .map((f) => [f, read(f).split('\n').find((l) => l.includes('.vref.spat .bet .race'))]);
+  for (const [f, line] of lines) {
+    assert.ok(line, `${f} にレース名の指定が無い`);
     assert.ok(!/font-weight/.test(line), `${f} のレース名に font-weight がある（太くなりすぎる）`);
+    assert.match(line, /\.vref\.spat \.bet \.race \{ font-size: 20px; color: #1560d0; text-decoration: underline; \}/, `${f} が 7/31 版の指定と違う`);
   }
+  const norm = (l) => l.trim();
+  assert.equal(new Set(lines.map(([, l]) => norm(l))).size, 1, 'コピーごとに指定が食い違っている');
 });

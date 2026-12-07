@@ -4,6 +4,10 @@
  * - 的中だけを出す（外れ・分母を出さない・共通 A-2）
  * - 入口は SSR ＋ setPublicCdnCache（Function を増やさない）・重賞は prerender
  * - 事実（日付・距離・競馬場）がリポジトリのデータと一致する
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。入口ページ（/free/nankan/<venue>/）と重賞ページ（/jushou/<slug>/）は 7/31 版に無いので、
+ * 7/31 版の無料予想（/free-prediction/nankan/・/free-prediction/）への 301 と、301 先へ内部リンクを張らないことを確かめる形にした。
+ * 的中だけを出す規則・データの事実（日付・距離・前年の的中）の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -88,11 +92,12 @@ test('本番データ: 会場別の見どころは /free/nankan/ と同じ組み
   assert.equal(buildNankanVenueViewpoints('../x', dates[0], ROOT), null);
 });
 
-test('入口ページ: SSR ＋ CDN キャッシュ・Cookie / 会員判定なし', () => {
+test('入口ページ: 7/31 版に無いので /free-prediction/nankan/ へ 301（クエリを引き継ぐ・Cookie / 会員判定なし）', () => {
   for (const h of VENUE_HUBS) {
     const s = read(`src/pages/free/nankan/${h.id}.astro`);
     assert.match(s, /export const prerender = false;/);
-    assert.match(s, /setPublicCdnCache\(Astro\)/);
+    assert.match(s, /return Astro\.redirect\('\/free-prediction\/nankan\/' \+ Astro\.url\.search, 301\);/);
+    for (const w of ['Astro.cookies', 'gatePaidPage', 'verifyPlanAccess']) assert.equal(s.includes(w), false, `${h.id}: ${w}`);
   }
   const body = read('src/components/seo/VenueHubPage.astro');
   for (const w of ['Astro.cookies', 'gatePaidPage', 'verifyPlanAccess', 'AccessControl', "credentials: 'include'", 'searchParams']) {
@@ -155,19 +160,21 @@ test('重賞: 的中でなければ出さない・開催後は入口に出さな
   assert.equal(upcomingBigRaces('ooi', '2026-12-29').length, 1);
   assert.equal(upcomingBigRaces('ooi', '2026-12-30').length, 0);
   assert.equal(upcomingBigRaces('kawasaki', '2026-12-05').length, 0);
-  assert.match(read('src/pages/jushou/[slug].astro'), /export const prerender = true;/);
+  // 7/31 版に重賞ページは無い: /free-prediction/ へ 301（クエリを引き継ぐ）
+  const jushou = read('src/pages/jushou/[slug].astro');
+  assert.match(jushou, /export const prerender = false;/);
+  assert.match(jushou, /return Astro\.redirect\('\/free-prediction\/' \+ Astro\.url\.search, 301\);/);
 });
 
-test('内部リンク: トップ・/free/・/free/nankan/・フッター・コース記事から入口へ', () => {
-  const layout = read('src/layouts/BaseLayout.astro');
-  for (const h of VENUE_HUBS) assert.ok(layout.includes(`href="${h.path}"`), `フッター: ${h.id}`);
-  const top = read('src/pages/index.astro');
-  for (const h of VENUE_HUBS) assert.ok(top.includes(`href="${h.path}"`), `トップ: ${h.id}`);
-  assert.match(read('src/pages/free/index.astro'), /VENUE_HUBS\.map/);
-  assert.match(read('src/pages/free/nankan.astro'), /VENUE_HUBS\.map/);
-  for (const f of readdirSync(join(ROOT, 'src/pages/blog/course'))) {
-    const v = f.split('-')[0];
-    assert.ok(read(`src/pages/blog/course/${f}`).includes(`href="/free/nankan/${v}/"`), `${f}: 入口へのリンクが無い`);
+test('内部リンク: 7/31 版では入口・重賞ページ（301）へ内部リンクを張らない（トップ・フッター・コース記事）', () => {
+  const files = ['src/layouts/BaseLayout.astro', 'src/pages/index.astro',
+    ...readdirSync(join(ROOT, 'src/pages/blog/course')).map((f) => `src/pages/blog/course/${f}`)];
+  assert.ok(files.length > 20);
+  for (const f of files) {
+    const s = read(f);
+    for (const h of VENUE_HUBS) assert.equal(s.includes(`href="${h.path}"`), false, `${f}: ${h.path}`);
+    assert.equal(s.includes('href="/jushou/'), false, `${f}: /jushou/`);
   }
-  assert.ok(read('src/pages/blog/course/ooi-2000m.astro').includes('href="/jushou/tokyo-daishoten/"'));
+  // 南関の無料予想（301 先）へはトップから辿れる
+  assert.ok(read('src/pages/index.astro').includes('href="/free-prediction/nankan/"'));
 });

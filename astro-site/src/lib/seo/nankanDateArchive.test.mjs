@@ -4,6 +4,9 @@
  *
  * 固定する仕様: 公開範囲（新しい公開を作らない）/ raw−1（指数を出さない）/ 4 領域（予想ロジックに触れない）/
  * canonical / sitemap / 内部リンク / SSR・indexability（静的生成・noindex なし）/ 過去データの恒久 URL 化
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。既存ページ（無料予想・中央の過去予想一覧）から一覧へのリンクは 7/31 版の
+ * /free-prediction/archive/（ページ自身の 301 で一覧へ）を期待する形にした。一覧・日付ページ自身の内部リンクは従来どおり。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -163,12 +166,13 @@ test('内部リンク: 一覧→全日付、日付→前後・一覧、既存ペ
   assert.match(page, /href=\{NANKAN_ARCHIVE_HUB_PATH\}/);
   assert.match(page, /rel="prev"/);
   assert.match(page, /rel="next"/);
+  // 7/31 版: 既存ページは /free-prediction/archive/ へリンクし、そのページが 301 で一覧へ送る
   for (const f of [
     'src/pages/free-prediction/nankan.astro',
     'src/pages/free-prediction/jra/archive.astro',
-    'src/pages/archive/nankan/index.astro',
-    'src/pages/results-showcase/nankan.astro',
-  ]) assert.ok(read(f).includes('/free-prediction/nankan/archive/'), `${f} から一覧へのリンクが無い`);
+  ]) assert.ok(read(f).includes('href="/free-prediction/archive/"'), `${f} から一覧へのリンクが無い`);
+  assert.match(read('src/pages/free-prediction/archive.astro'), /return Astro\.redirect\('\/free-prediction\/nankan\/archive\/', 301\)/);
+  assert.equal(NANKAN_ARCHIVE_HUB_PATH, '/free-prediction/nankan/archive/');
   assert.deepEqual(neighborDates(['2026-05-04', '2026-05-02', '2026-05-01'], '2026-05-02'), { newer: '2026-05-04', older: '2026-05-01' });
   assert.equal(formatJpDate('2026-09-05'), '2026年9月5日');
 });

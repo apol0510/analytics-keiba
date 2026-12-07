@@ -1,10 +1,13 @@
+// MK 2026-12-07: 7/31 版へ回帰。/pricing/ の 3 件（Light 会員への出し分け・乗り換え特典価格・FAQ の年間換算）を 7/31 版の画面へ書き換えた。
+//   乗り換え特典価格は、申込 Function と同じ単一源（payments/productName.js）とプラン名正規化を通ることを確かめる形で残す。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { buildPlanTierByToken, PLAN_TIER_BY_CANONICAL } from './planTiers.js';
-import { CANONICAL_PLANS, normalizePlanToken } from '../auth/planNormalization.js';
+import { CANONICAL_PLANS, normalizePlanToken, normalizePlan } from '../auth/planNormalization.js';
+import { derivePlanFromProductName } from '../payments/productName.js';
 
 const PRICING_ASTRO = fileURLToPath(
   new URL('../../pages/pricing.astro', import.meta.url),
@@ -54,21 +57,19 @@ test('guard: pricing.astro のインライン正規化が normalizePlanToken と
   assert.equal(normalizePlanToken('Premium_Plus'), 'premium-plus');
 });
 
-// Light 会員に無料/Light カードを出さない CSS ルールが消えていないこと（デザイン修正での事故防止）
-// 2026-09-29 MK 確定: Light 会員には無料カードだけを隠し、Light カードは出す（Light の更新・再開を実行できるように）
-test('guard: pricing.astro は Light 会員に無料カードだけ隠し、Light カード（更新・再開）は出す', () => {
+// 7/31 版: Light 会員には無料・Light のカードを出さず、上位（Premium 年払いの乗り換え特典）だけを出す。
+// それ以外（未ログイン・無料・Premium）には Light ¥4,980/30日 のカードを出す（MK 2026-12-07 で新規受付を再開）
+test('guard: pricing.astro は Light 会員に無料・Light カードを隠し、それ以外には Light カードを出す（7/31 版）', () => {
   const src = readFileSync(PRICING_ASTRO, 'utf8');
   assert.ok(
     src.includes(':global(:root[data-plan-tier="1"]) .plan-card[data-plan-tier="0"]'),
     '無料カードの非表示ルールが無い',
   );
-  assert.equal(
+  assert.ok(
     src.includes(':global(:root[data-plan-tier="1"]) .plan-card[data-plan-tier="1"]'),
-    false,
-    'Light 会員に Light カードを隠している（Light の更新ができなくなる）',
+    'Light 会員に Light カードを出している（7/31 版は上位だけを出す）',
   );
-  // 2026-10-02: Light の更新・再開は主導線ではなく「銀行振込」欄の補助行（有料 Light 会員だけ）。主導線は同額の Premium
-  assert.ok(/<div class="other-plan" data-only-for="light">[\s\S]{0,400}openBankModal\('Light', 4980, 'monthly'\)/.test(src), 'Light の更新導線（有料 Light 会員向け）が無い');
+  assert.ok(/<div class="plan-card" data-plan-tier="1">[\s\S]{0,2500}openBankModal\('Light', 4980, 'monthly'\)/.test(src), 'Light のカード（全員向け）が無い');
   assert.ok(/class="plan-card" data-plan-tier="0"/.test(src), '無料カードに tier 属性が無い');
 });
 
@@ -114,21 +115,19 @@ test('guard: 乗り換え特典価格が Functions のプラン名正規化を�
     '乗り換えボタンの引数が変わった',
   );
   assert.ok(src.includes('¥44,820'), 'カード/FAQ に乗り換え価格が無い');
-  // 2026-10-02: 「Light を続けるより年払いが ¥14,940 お得」の FAQ は撤去（Light 継続を前提にしない）。乗り換え価格の説明は残す
-  assert.ok(src.includes('乗り換え特典価格（<strong>¥44,820/年</strong>）'), '乗り換え特典価格の案内が無い');
+  // 7/31 版の FAQ: 乗り換え特典価格と月額換算・Light 継続との差額
+  assert.ok(src.includes('<strong>¥44,820/年</strong>（月額換算 ¥3,735）'), '乗り換え特典価格の案内が無い');
+  assert.ok(src.includes('<strong>¥14,940 お得</strong>'), 'Light 継続との差額の案内が無い');
 
-  // bank-transfer-application.js の正規化を再現して planName='Premium' / planType='Annual' を確認
-  const productName = 'Premium Annual - Campaign (¥44,820/年)';
-  const fullPlanName = productName.replace(/\s*\(.*\)$/, '').trim();
-  const planType = fullPlanName.includes('Annual') ? 'Annual' : 'Monthly';
-  const planName = fullPlanName
-    .replace(/\s*\(Standard Upgrade\)/, '')
-    .replace(/\s*-\s*Campaign/, '')
-    .replace(/\s*\(ライト\)/, '')
-    .replace(/\s+(Lifetime|Annual|Monthly|買い切り|年払い|30日)$/, '')
-    .trim();
+  // 画面が送る商品名（openBankModal → 振込フォームの productName）を、申込 Function と同じ単一源で読み替える
+  assert.match(src, /productName: `\$\{currentPlan\} \(¥\$\{currentAmount\.toLocaleString\(\)\}\$\{periodText\}\)`/);
+  const productName = `Premium Annual - Campaign (¥${switchPrice.toLocaleString('ja-JP')}/年)`;
+  const { planName, planType } = derivePlanFromProductName(productName);
   assert.equal(planName, 'Premium', 'Airtable の Single select が不正値になる');
   assert.equal(planType, 'Annual', '有効期限が1ヶ月後で上書きされる');
+  assert.equal(normalizePlan(planName), 'premium', 'プラン名正規化を通らない');
+  assert.match(readFileSync(fileURLToPath(new URL('../../../netlify/functions/bank-transfer-application.js', import.meta.url)), 'utf8'),
+    /const derived = derivePlanFromProductName\(productName\);/, '申込 Function が同じ単一源を使っていない');
 });
 
 // FAQ の手順は銀行振込モーダルの .bank-steps と同じ順序（振込 → 報告フォーム）でなければならない
@@ -168,8 +167,8 @@ test('guard: FAQ の Light 年間換算がカード表示価格と整合する',
 
   assert.ok(src.includes("openBankModal('Light', 4980, 'monthly')"), 'Light の価格が変わった');
   assert.ok(src.includes("openBankModal('Premium Annual', 49800, 'annual')"), 'プレミアム年払いの価格が変わった');
-  // 2026-10-11: 新規の月払いは全面停止。Light 会員向け FAQ は Premium 年払い（乗り換え特典）への変更手順を案内する
-  assert.equal(src.includes('Light と Premium（月額）の違いは？'), false, '月額 Premium との比較 FAQ が残っている');
-  assert.ok(src.includes('乗り換え特典価格で申し込む」から銀行振込'), 'Light → Premium 年払いの変更手順 FAQ が無い');
-  assert.equal(src.includes('¥59,760'), false, 'Light 継続を前提にした比較が残っている');
+  // 7/31 版の Light 会員向け FAQ: Light を 1 年続けた額（¥4,980 × 12）と乗り換え特典価格の比較・切り替え手順
+  assert.ok(src.includes('<strong>¥59,760</strong>'), 'Light の年間換算がカード価格と合わない');
+  assert.ok(src.includes('上の「🏦 乗り換え特典価格で申し込む」で口座情報をご確認のうえ <strong>¥44,820</strong> をお振込み'), 'Light → Premium 年払いの変更手順 FAQ が無い');
+  assert.ok(src.includes('🏦 乗り換え特典価格で申し込む'), 'FAQ が指すボタンの文言が無い');
 });

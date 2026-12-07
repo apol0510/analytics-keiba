@@ -1,5 +1,10 @@
 /**
  * 有料予想の取得方式（2026-10-03 MK 確定・docs/PREDICTION_ACQUISITION.md）の固定。
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の有料 4 ページ（Premium 中央・南関・三連複 南関・中央）は全レース一覧で、
+ *   認可（gatePaidPage）をデータ読込より前に通し、本文は AccessControl の中（拒否時はサーバーで描かない）にだけ置く。
+ *   無料予想は 7/31 版の会場ページ（取得一覧の部品を使わない・/free-prediction/sample/・view/・all/ は 301）。
+ *   画面の形を求める 6 件をこの形に書き換えた。取得・冪等・権利・本人以外を受けない等の検査は今のまま。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,32 +80,49 @@ test('本文部品を使うのは取得済み確認後の閲覧ページだけ',
   const { readdirSync } = await import('node:fs');
   const out = readdirSync(`${ROOT}src/pages`, { recursive: true })
     .filter((f) => /\.(astro|js|ts)$/.test(f) && read(`src/pages/${f}`).includes('AcquiredPredictionBody'));
-  // 本番の閲覧（取得済み確認後）と、Preview 詳細（buildPreviewContent＝公開範囲だけ）と、
-  // 見本（2026-11-11 MK 指示: 終了したレースの Premium 画面を 1 件公開・premiumSample.js が当日のレースを選ばないことを検査）
-  assert.deepEqual(out.sort(), ['free-prediction/sample.astro', 'free-prediction/view.astro', 'predictions/view.astro']);
-  const sp = read('src/pages/free-prediction/sample.astro');
-  assert.match(sp, /pickSampleRace\(\{[\s\S]*todayJst: jstToday\(\)/, '見本は premiumSample の選び方（今日より前・メインレース）だけ');
-  assert.equal(/parsePredictionKey|searchParams\.get\('key'\)|searchParams\.get\('date'\)|searchParams\.get\('race/.test(sp), false, '見本でレースを URL から選ばせない（任意のレース・当日の有料本文が見えてしまう）');
-  const pv = read('src/pages/free-prediction/view.astro');
-  assert.match(pv, /content=\{c\}/);
-  assert.ok(pv.indexOf('buildPreviewContent(') > -1 && !pv.includes('buildPredictionContent'), 'Preview 詳細が有料本文を組み立てている');
+  // 7/31 版: 本文部品を使うのは本番の閲覧（取得済み確認後）だけ。
+  // 7/31 版に無い見本（sample）と Preview 詳細（view）は 7/31 版の無料予想へ 301（本文を描かない）
+  assert.deepEqual(out.sort(), ['predictions/view.astro']);
+  for (const p of ['src/pages/free-prediction/sample.astro', 'src/pages/free-prediction/view.astro']) {
+    const s = read(p);
+    assert.match(s, /return Astro\.redirect\('\/free-prediction\/' \+ Astro\.url\.search, 301\);/, `${p}: 301 になっていない`);
+    for (const w of ['buildPredictionContent', 'buildPreviewContent', 'pickSampleRace', 'readAcquired']) assert.equal(s.includes(w), false, `${p}: ${w}`);
+  }
   const v = read('src/pages/predictions/view.astro');
   assert.ok(v.indexOf('gatePaidPage(') < v.indexOf('loadAcquiredView('), '認可の前に本文を読んでいる');
   assert.match(v, /v\.status === 'ok' \? v\.content : null/);
 });
 
-test('有料 4 ページの本文表示（全レース一括）を撤去し、取得一覧だけを出す', () => {
-  for (const [p, product] of [['src/pages/premium-prediction/jra.astro', 'premium'], ['src/pages/premium-prediction/nankan.astro', 'premium'],
-    ['src/pages/premium-sanrenpuku.astro', 'srp'], ['src/pages/premium-sanrenpuku-jra.astro', 'srp']]) {
+test('7/31 版の有料 4 ページ（全レース一覧）: 認可をデータ読込より前に通し、本文は AccessControl の中だけ（拒否時は描かない）', () => {
+  for (const [p, plan] of [['src/pages/premium-prediction/jra.astro', 'premium-jra'], ['src/pages/premium-prediction/nankan.astro', 'premium-nankan'],
+    ['src/pages/premium-sanrenpuku.astro', 'Premium Sanrenpuku'], ['src/pages/premium-sanrenpuku-jra.astro', 'Premium Sanrenpuku']]) {
     const s = read(p);
+    assert.match(s, /export const prerender = false;/, `${p}: SSR でない（認可がリクエストごとに走らない）`);
+    const g = s.indexOf('gatePaidPage({');
+    assert.ok(g > -1, `${p}: サーバーの認可が無い`);
+    assert.ok(s.slice(g, g + 300).includes(`requiredPlan: '${plan}'`), `${p}: 要求する権利が変わっている`);
+    // 予想データを読むのは認可の後（import 行は除く）
+    for (const call of ['import.meta.glob(', 'readFileSync(', 'readdirSync(', 'pickLatestNankanVenuesAndAdapt(']) {
+      const i = s.indexOf(call);
+      assert.ok(i === -1 || i > g, `${p}: 認可の前に ${call} で予想データを読んでいる`);
+    }
     // テンプレート（マークアップ）だけを見る。旧 CSS / スクリプトのセレクタは本文ではない
     const body = s.slice(s.indexOf('---', 3) + 3).replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
-    assert.match(body, product === 'premium' ? /<PremiumRaceBoard mode="premium"/ : new RegExp(`<AcquisitionRaceList product="${product}"`), p);
+    const a = body.indexOf('<AccessControl ');
+    const b = body.indexOf('</AccessControl>');
+    assert.ok(a > -1 && b > a, `${p}: AccessControl で囲んでいない`);
+    assert.match(body.slice(a, a + 400), /serverDenied=\{!gate\.ok\}/, `${p}: 拒否をサーバーで渡していない`);
+    let seen = 0;
     for (const w of ['race-accordion-content', 'bet-horses', 'premium-select-reveal', 'premium-select-highlight', 'RaceHorseSection raceHorses', 'JraRaceHorseSection']) {
-      assert.equal(body.includes(w), false, `${p}: 旧本文表示（${w}）が残っている`);
+      for (let i = body.indexOf(w); i > -1; i = body.indexOf(w, i + 1)) {
+        seen += 1;
+        assert.ok(i > a && i < b, `${p}: 本文（${w}）が AccessControl の外にある`);
+      }
     }
-    assert.ok(s.indexOf('gatePaidPage(') < s.indexOf('loadMemberAcquisitions('), `${p}: 認可の前に取得記録を読んでいる`);
+    assert.ok(seen > 0, `${p}: 本文の目印が見つからない（検査が素通りしている）`);
   }
+  // AccessControl は拒否時に本文（slot）を描かない
+  assert.match(read('src/components/AccessControl.astro'), /\{!serverDenied && <slot \/>\}/);
 });
 
 // ── 取得後のみ本文 ──
@@ -361,11 +383,16 @@ test('mobile-first・全画面ガラス統一（2026-10-03 MK 追加確定）', 
   assert.match(list, /class=\{`ag-glass acq-race/);
   assert.match(list, /class="ag-cta acq-btn acq-btn-compact"/);
   assert.match(list, /class="ag-done"/);
-  // スマホ: 本日の活用状況を一覧の最上部、今月の活用状況は一覧の下（PC は右カラム）
-  for (const p of ['src/components/acquisition/PremiumRaceBoard.astro', 'src/pages/premium-sanrenpuku.astro', 'src/pages/premium-sanrenpuku-jra.astro']) {
+  // スマホ: 本日の活用状況を一覧の最上部、今月の活用状況は一覧の下（PC は右カラム）。取得一覧の部品（/predictions/）
+  for (const p of ['src/components/acquisition/PremiumRaceBoard.astro']) {
     const s = read(p);
     assert.ok(s.indexOf('variant="today"') < s.indexOf('<AcquisitionRaceList'), `${p}: 本日の活用状況が一覧より上にない`);
     assert.ok(s.indexOf('variant="side"') > s.indexOf('<AcquisitionRaceList'), `${p}: 今月の活用状況が一覧より下にない`);
+  }
+  // 7/31 版の三連複ページは全レース一覧（取得一覧の部品・活用状況を混ぜない）
+  for (const p of ['src/pages/premium-sanrenpuku.astro', 'src/pages/premium-sanrenpuku-jra.astro']) {
+    const s = read(p);
+    for (const w of ['<AcquisitionRaceList', '<AcquisitionValuePanel', '<PremiumRaceBoard']) assert.equal(s.includes(w), false, `${p}: ${w}`);
   }
 });
 
@@ -463,8 +490,12 @@ test('会場タブ（すべて / 中央競馬 / 南関東競馬）と「すべ�
   // Premium（本利用）と Preview（体験）で同じタブ。リンク先だけが違う
   assert.match(tabs, /premium: \{ all: '\/predictions\/', jra: '\/premium-prediction\/jra\/', nankan: '\/premium-prediction\/nankan\/' \}/);
   assert.match(tabs, /preview: \{ all: '\/free-prediction\/all\/', jra: '\/free-prediction\/jra\/', nankan: '\/free-prediction\/nankan\/' \}/);
-  assert.match(read('src/pages/premium-prediction/jra.astro'), /<PremiumRaceBoard mode="premium" venue="jra"/);
-  assert.match(read('src/pages/premium-prediction/nankan.astro'), /<PremiumRaceBoard mode="premium" venue="nankan"/);
+  // 7/31 版の会場別 Premium は全レース一覧（会場タブの部品を使わない）。「すべて」（/predictions/）は今の部品
+  for (const c of ['jra', 'nankan']) {
+    const s = read(`src/pages/premium-prediction/${c}.astro`);
+    assert.equal(s.includes('<PremiumRaceBoard'), false, `${c}: 7/31 版に無い部品`);
+    assert.match(s, /<AccessControl requiredPlan="premium"/, `${c}: 7/31 版の一覧が AccessControl の中に無い`);
+  }
   const all = read('src/pages/predictions/index.astro');
   assert.match(all, /<PremiumRaceBoard mode="premium" venue="all"/);
   assert.match(read('src/components/acquisition/PremiumRaceBoard.astro'), /<AcquisitionVenueTabs active=\{venue\} mode=\{mode\} \/>/);
@@ -511,7 +542,7 @@ test('Preview の詳細内容は公開範囲だけ（買い目・指数・pt・�
   assert.equal(/c\.umatan|l\.line|h\.aiIndex/.test(pv), false);
 });
 
-test('Preview と Premium の画面は同じ部品（違いは mode・CTA・権限だけ）', () => {
+test('取得一覧の部品は Preview / Premium で同じ（違いは mode・CTA・権限だけ）・7/31 版の無料予想は公開ページ', () => {
   const board = read('src/components/acquisition/PremiumRaceBoard.astro');
   const list = read('src/components/acquisition/AcquisitionRaceList.astro');
   assert.match(board, /mode: 'premium' \| 'preview'/);
@@ -519,10 +550,15 @@ test('Preview と Premium の画面は同じ部品（違いは mode・CTA・権�
   // CTA は同じ位置（同じ acq-race-cta の中）・同じボタン部品（ag-cta acq-btn）
   const cta = list.slice(list.indexOf('<div class="acq-race-cta">'), list.indexOf('</article>'));
   assert.match(cta, /isPreview \? \([\s\S]*class="ag-cta acq-btn acq-btn-preview acq-btn-compact" href="\/pricing\/"[\s\S]*\) : r\.acquired \? \([\s\S]*class="ag-cta acq-btn acq-btn-compact"/);
-  // Preview は公開ページ（会員判定・Cookie を使わない）。Premium は認可あり
-  for (const p of ['src/pages/free-prediction/jra.astro', 'src/pages/free-prediction/nankan.astro', 'src/pages/free-prediction/all.astro', 'src/pages/free-prediction/view.astro']) {
+  // 7/31 版の無料予想は静的な公開ページ（会員判定・Cookie を使わない）。7/31 版に無い all/view は 301。Premium は認可あり
+  for (const p of ['src/pages/free-prediction/jra.astro', 'src/pages/free-prediction/nankan.astro']) {
     const s = read(p);
-    assert.match(s, /setPublicCdnCache\(Astro[,)]/, p);
+    assert.match(s, /export const prerender = true;/, p);
+    for (const w of ['gatePaidPage', 'ak_session', 'Astro.cookies', 'loadMemberAcquisitions']) assert.equal(s.includes(w), false, `${p}: ${w}`);
+  }
+  for (const p of ['src/pages/free-prediction/all.astro', 'src/pages/free-prediction/view.astro']) {
+    const s = read(p);
+    assert.match(s, /return Astro\.redirect\('\/free-prediction\/' \+ Astro\.url\.search, 301\);/, p);
     for (const w of ['gatePaidPage', 'ak_session', 'Astro.cookies', 'loadMemberAcquisitions']) assert.equal(s.includes(w), false, `${p}: ${w}`);
   }
   assert.match(read('src/pages/predictions/index.astro'), /gatePaidPage\(/);
@@ -556,12 +592,18 @@ test('Premium 導線 CTA は同じスタイル（明るい紫）・通常の取�
   assert.match(rule('.ag-cta.ag-cta-premium:active'), /translateY\(1px\)/, 'active で沈む');
   assert.match(rule('.ag-cta.ag-cta-premium:focus-visible'), /outline: 3px solid/, 'キーボードのフォーカスが見える');
   assert.match(css, /@media \(max-width: 759px\) \{ \.ag-cta\.ag-cta-premium \{ min-height: 52px/);
-  // 2026-10-06 MK: /free-prediction/（Preview）は /premium-prediction/ と同じ青にそろえる。/pricing/ への導線も青の ag-cta
-  const files = ['src/components/acquisition/AcquisitionRaceList.astro', 'src/components/acquisition/PremiumRaceBoard.astro', 'src/components/acquisition/AcquiredPredictionBody.astro', 'src/pages/free-prediction/view.astro', 'src/pages/free-prediction/jra.astro', 'src/pages/free-prediction/nankan.astro', 'src/pages/free-prediction/all.astro'];
+  // 2026-10-06 MK: 取得一覧の部品（Preview）は /premium-prediction/ と同じ青にそろえる。/pricing/ への導線も青の ag-cta
+  const files = ['src/components/acquisition/AcquisitionRaceList.astro', 'src/components/acquisition/PremiumRaceBoard.astro', 'src/components/acquisition/AcquiredPredictionBody.astro'];
   for (const f of files) {
     const tags = [...read(f).matchAll(/<a [^>]*href="\/pricing\/"[^>]*>/g)].map((m) => m[0]);
     assert.ok(tags.length > 0, f);
     for (const t of tags) { assert.match(t, /class="ag-cta[ "]/, `${f}: ${t}`); assert.doesNotMatch(t, /ag-cta-premium/, `${f}: Preview は紫にしない: ${t}`); }
+  }
+  // 7/31 版の無料予想の /pricing/ 導線は 7/31 版のボタン（unlock-btn-paid）のまま
+  for (const f of ['src/pages/free-prediction/jra.astro', 'src/pages/free-prediction/nankan.astro']) {
+    const tags = [...read(f).matchAll(/<a [^>]*href="\/pricing\/"[^>]*>/g)].map((m) => m[0]);
+    assert.equal(tags.length, 2, `${f}: 7/31 版の /pricing/ 導線は 2 つ（買い目の誘導・買い目の解放）`);
+    for (const t of tags) assert.match(t, /class="unlock-btn unlock-btn-paid[ "]/, `${f}: ${t}`);
   }
   // 通常の取得 CTA は Premium 色にしない
   assert.match(read('src/components/acquisition/AcquisitionRaceList.astro'), /<button type="submit" class="ag-cta acq-btn acq-btn-compact">/);

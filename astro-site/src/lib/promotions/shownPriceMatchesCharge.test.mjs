@@ -16,6 +16,10 @@
  * 1. 商品名の読み替えを**共有の単一源**にする（`payments/productName.js`）
  * 2. 画面が出す金額は**サーバーが返した値だけ**（`/api/campaign.json?product=`）
  * 3. サイト中の購入ボタンを全部集め、1 つ残らず突き合わせる（このテスト）
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版のページは campaign-price.js（画面の金額の差し替え）も CampaignBanner も読まない。
+ *   失敗していた 2 件を「いまの時刻でサーバーが記録・請求する額 = 各ボタンの画面の額（キャンペーン割引は乗らない）・
+ *   商品名はサーバーの正規化を通る・送信値は画面の額と同じ引数から作る」を確かめる形に書き換えた（差し替え部品が無いので、期間を開けたら落ちる）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,6 +27,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { derivePlanFromProductName, hasOwnSpecialPrice } from '../payments/productName.js';
+import { normalizePlan } from '../auth/planNormalization.js';
+import { resolveCampaignAllowed } from './campaignControl.js';
 import { resolveCampaignPricing, isCampaignActive, CAMPAIGN_WINDOW } from './campaignOffers.js';
 import * as catalog from './campaignOffers.js';
 
@@ -89,12 +95,43 @@ test('割引が乗る商品では、画面の金額をサーバーの額へ差�
   assert.match(script, /applied !== true.*return/s, '取得失敗時に元の金額へ戻していない');
 });
 
-test('その差し替えが**全ページ**に効く（16 ページを個別に直さない）', () => {
+test('7/31 版は画面の金額を差し替えないので、いまの申込では全ボタン・全契約で請求額 = 画面の額（キャンペーン割引は乗らない）', () => {
+  // 7/31 版の共通レイアウトは差し替え部品を読まない
   const layout = read('../../layouts/BaseLayout.astro');
-  // 2026-10-22: 1 年キャッシュ対策で ?v=<hash> 付き（publicJsSrc）で読み込む
-  assert.match(layout, /publicJsSrc\('campaign-price'\)/, '共通レイアウトで読み込んでいない');
-  const script = read('../../../public/js/campaign-price.js');
-  assert.match(script, /window\.openBankModal/, '既存のモーダルを包んでいない');
+  assert.doesNotMatch(layout, /campaign-price/);
+  // サーバー（bank-transfer-application）と同じ判定を、いまの時刻で通す
+  const now = Date.now();
+  assert.equal(isCampaignActive(now), false, 'キャンペーン期間が開いている（7/31 版の画面は割引後の額を出せない＝見せた額と請求額が食い違う）');
+  const allowed = resolveCampaignAllowed({ withinWindow: isCampaignActive(now), control: { available: true, paused: false }, excluded: false });
+  assert.equal(allowed.allowed, false);
+  for (const b of BUTTONS) {
+    const d = derivePlanFromProductName(b.productName);
+    for (const [label, ent] of AUDIENCES) {
+      for (const registered of [true, false]) {
+        const c = hasOwnSpecialPrice(d.fullPlanName) ? { applied: false }
+          : resolveCampaignPricing({ planName: d.planName, planType: d.planType, entitlements: ent, nowMs: now, allowed, registered });
+        const charged = c.applied === true ? c.finalPrice : b.shown;
+        assert.equal(charged, b.shown, `${b.file} / ${label}: 画面 ¥${b.shown} と請求 ¥${charged} が違う`);
+      }
+    }
+  }
+});
+
+test('7/31 版の購入ボタンの商品名はサーバーの正規化を通り、送信値は画面の額と同じ引数から作る', () => {
+  for (const b of BUTTONS) {
+    const d = derivePlanFromProductName(`${b.productName} (¥${b.shown.toLocaleString('ja-JP')})`);
+    assert.ok(normalizePlan(d.planName), `${b.file}: ${b.productName} がプラン名正規化を通らない`);
+    assert.ok(['Monthly', 'Annual', 'Lifetime'].includes(d.planType), `${b.file}: ${b.productName} の期間が読めない`);
+  }
+  // 料金ページ: モーダルの金額欄・送信する振込額・商品名の金額は、ボタンの amount 1 つから作る
+  const pricing = read('../../pages/pricing.astro');
+  assert.match(pricing, /document\.getElementById\('modalAmount'\)\.textContent = `¥\$\{amount\.toLocaleString\(\)\}`;/);
+  assert.match(pricing, /document\.getElementById\('transferAmount'\)\.value = amount;/);
+  assert.match(pricing, /currentAmount = amount;/);
+  assert.match(pricing, /productName: `\$\{currentPlan\} \(¥\$\{currentAmount\.toLocaleString\(\)\}\$\{periodText\}\)`/);
+  // 申込 Function は画面の振込額を記録額にする（Premium Plus だけはサーバーの価格）
+  const fn = read('../../../netlify/functions/bank-transfer-application.js');
+  assert.match(fn, /const clientAmount = Number\.parseInt\(transferAmount, 10\);\s*let requestedAmount = clientAmount;/);
 });
 
 test('商品名の読み替えは 1 か所だけ（画面とサーバーで食い違わせない）', () => {
@@ -227,17 +264,14 @@ test('ご案内はサーバーの文言だけを出す（ページで作らな�
   assert.match(c, /catch\(\(\) => \{\}\)/, '取得に失敗しても出してしまう');
 });
 
-test('必要なページに置かれている（増やすときは 1 行）', () => {
+test('7/31 版の料金プラン・無料登録はご案内バナーを置かない（ページに割引の文言も書かない）', () => {
   for (const [label, rel] of [
     ['料金プラン', '../../pages/pricing.astro'],
     ['無料登録', '../../pages/free-signup.astro'],
   ]) {
     const page = read(rel);
-    assert.match(page, /<CampaignBanner \/>/, `${label}: ご案内が置かれていない`);
-    assert.match(page, /import CampaignBanner/, `${label}: import が無い`);
-    // ページ側に文言・金額を書いていない
-    const own = page.slice(0, page.indexOf('<CampaignBanner />'));
-    assert.doesNotMatch(own, /円OFF/, `${label}: ページに割引の文言を書いている`);
+    assert.doesNotMatch(page, /<CampaignBanner \/>|import CampaignBanner/, `${label}: 7/31 版に無いご案内が置かれている`);
+    assert.doesNotMatch(page, /円OFF/, `${label}: ページに割引の文言を書いている`);
   }
 });
 

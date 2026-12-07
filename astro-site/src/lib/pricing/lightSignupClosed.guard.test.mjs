@@ -6,7 +6,12 @@
  * - 既存の有料 Light 会員の更新・再開は残す / 永久無料・無償付与 Light の権利は変えない
  * - Premium 会員に同じプランの購入 CTA を出さず、次段（三連複）へ
  * - 旧 Light キャンペーン URL は新料金導線へ
+ *
+ * MK 2026-12-07: 7/31 版へ回帰（commit 236d7e72・Light ¥4,980/30日 の新規を銀行振込で受け付ける）。
+ *   /pricing/ の Light・Light 会員・Premium 会員向けの 3 件と、Light ページの未加入案内の 1 件を 7/31 版の画面へ書き換えた。
+ *   権利（resolveEntitlements）・キャンペーンで Light を案内しない・旧 URL の 301 の検査は変えていない。
  */
+import { decideBankProductAvailability } from '../payments/discontinuedBankProducts.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -25,23 +30,28 @@ test('サイト全体で Light の購入ボタン（openBankModal Light）は /p
   assert.deepEqual(out.map((l) => l.split(':')[0]), ['src/pages/pricing.astro'], out.join('\n'));
 });
 
-test('/pricing/ の Light 更新は有料 Light 会員（tier 1）だけの補助導線（プラン一覧には出さない）', () => {
+test('/pricing/（7/31 版）の Light ¥4,980/30日 はプラン一覧の通常のカード（新規も申し込める・Light 会員には上位だけを出す）', () => {
   const i = pricing.indexOf("openBankModal('Light', 4980, 'monthly')");
-  const rowStart = pricing.lastIndexOf('<div class="other-plan"', i);
-  assert.match(pricing.slice(rowStart, rowStart + 60), /data-only-for="light"/, 'Light 更新が全員に見える');
-  assert.ok(rowStart > pricing.indexOf('<details class="other-payments"'), 'Light 更新が控えめな銀行振込欄の外にある');
-  assert.match(pricing, /\[data-only-for\]\s*\{\s*display:\s*none !important;/);
-  assert.match(pricing, /:root\[data-plan-tier="1"\]\) \.other-plan\[data-only-for="light"\]/);
+  assert.ok(i > 0, 'Light の申込ボタンが無い');
+  const cardStart = pricing.lastIndexOf('<div class="plan-card', i);
+  assert.equal(pricing.slice(cardStart, pricing.indexOf('>', cardStart) + 1), '<div class="plan-card" data-plan-tier="1">', 'Light のカードがプラン一覧の通常のカードでない');
+  const card = pricing.slice(cardStart, i);
+  assert.match(card, /<span class="price-amount">¥4,980<\/span>\s*<span class="price-period">\/30日<\/span>/);
+  assert.equal(/data-only-for|style="display: none;"/.test(card), false, 'Light のカードが一部の人にしか見えない');
+  // Light 会員（tier 1）には現在プランと無料のカードを出さず、上位（Premium 年払い）だけを出す
+  assert.match(pricing, /:global\(:root\[data-plan-tier="1"\]\) \.plan-card\[data-plan-tier="1"\]/);
+  // サーバーも新規の Light を受け付ける（236d7e72）
+  assert.equal(decideBankProductAvailability({ planName: 'Light', planType: 'monthly', fields: null }).ok, true);
 });
 
-test('有料 Light 会員には Premium 年払い（乗り換え特典 ¥44,820）への変更を主に案内する（Light 継続を勧めない・月払いは出さない）', () => {
+test('有料 Light 会員には Premium 年払い（乗り換え特典 ¥44,820）への変更を案内する（7/31 版の案内と価格）', () => {
   const note = pricing.slice(pricing.indexOf('<p class="pricing-upgrade-note">'), pricing.indexOf('</p>', pricing.indexOf('<p class="pricing-upgrade-note">')));
-  assert.match(note, /¥44,820\/年/);
-  assert.match(note, /中央＋南関の全レース/);
-  assert.equal(/¥4,980\/月/.test(note), false, '月払いを案内している');
-  assert.equal(/Light の更新・再開/.test(note), false, '主メッセージで Light 更新を案内している');
-  assert.match(pricing, /data-only-for="light">\s*<span>⬆️ Light会員さま乗り換え特典<\/span>/);
-  assert.equal(/Lightを続ける|Light を続ける/.test(pricing), false);
+  assert.match(note, /乗り換え特典 ¥4,980 OFF/);
+  assert.equal(/¥4,980\/月|月払い/.test(note), false, '月払いを案内している');
+  assert.match(pricing, /data-only-for="light">\s*<span>🔁 乗り換え特典<\/span>/);
+  // Light 会員にだけ出る価格は ¥49,800 − ¥4,980 = ¥44,820/年
+  assert.match(pricing, /<div class="plan-price" data-only-for="light">\s*<div class="price-strike">¥49,800<\/div>\s*<span class="price-amount">¥44,820<\/span>\s*<span class="price-period">\/年<\/span>/);
+  assert.match(pricing, /data-only-for="light" onclick="openBankModal\('Premium Annual - Campaign', 44820, 'annual'\)"/);
 });
 
 test('新規・無料向けの有料 CTA は銀行振込の年払い・買い切りだけ（新規の月払いは全面停止・2026-10-11 MK 確定）', () => {
@@ -52,13 +62,14 @@ test('新規・無料向けの有料 CTA は銀行振込の年払い・買い切
   assert.match(pricing, /openBankModal\('Premium Lifetime', 78000, 'lifetime'\)/);
 });
 
-test('Premium（両会場）をご契約中の方には同じプランの購入 CTA を出さず、三連複へ（期限切れは除く）', () => {
-  assert.match(pricing, /data-premium-active/);
-  assert.match(pricing, /up\.pricingTier >= 2\s+&& !\(Number\.isFinite\(vuMs\) && vuMs < Date\.now\(\)\)/);
-  assert.match(pricing, /:root\[data-premium-active="1"\]\) \.plan-card\[data-stripe-plan\]/);
-  assert.match(pricing, /:root\[data-premium-active="1"\]\) \.plan-card\[data-plan-tier="0"\]/, '無料登録カードも出さない');
-  const note = pricing.slice(pricing.indexOf('<div class="premium-member-note">'), pricing.indexOf('<div class="premium-member-note">') + 600);
-  assert.match(note, /href="\/sanrenpuku-demo\/"/);
+test('Premium をご契約中の方（7/31 版）: 料金ページは全プランを表示し、同じ商品の二重購入はサーバーの申込判定で止める', () => {
+  // 7/31 版の出し分けは Light 会員（tier 1）だけ。Premium 系は上位プランが無いので全プランを表示する
+  assert.equal(/data-premium-active/.test(pricing), false);
+  assert.match(pricing, /プレミアム系\(tier 2 以上\)は上位プランが存在しないため、意図的に全プランを表示する/);
+  // 有効な同じ商品への申込は銀行振込の申込 Function が判定する（画面では止めない）
+  const fn = read('netlify/functions/bank-transfer-application.js');
+  assert.match(fn, /import \{ resolveDuplicatePurchase \} from '\.\.\/\.\.\/src\/lib\/payments\/duplicatePurchase\.js';/);
+  assert.match(fn, /resolveDuplicatePurchase\(\{ planName, planType, entitlements: ownedEnt \}\)/);
 });
 
 test('旧 Light キャンペーン URL は削除し、新料金導線（/pricing/）へ 301', () => {
@@ -75,8 +86,10 @@ test('キャンペーン割引でも Light を案内しない（無料・期限�
   }
 });
 
-test('Light 向けページの未加入案内は「有料プラン」として出す（申し込めない Light へ誘導しない）', () => {
-  assert.match(read('src/components/AccessControl.astro'), /requiredPlan === 'standard'\) \? '有料プラン（Premium 中央版・南関版・Premium）'/);
+test('Light 向けページの未加入案内は 7/31 版どおり「Lightプラン」以上として出す（Light は申し込める・MK 2026-12-07）', () => {
+  const ac = read('src/components/AccessControl.astro');
+  assert.match(ac, /'standard': 'Lightプラン',/);
+  assert.match(ac, /このコンテンツには「\$\{requiredPlanName\}」以上のプランが必要です。/);
 });
 
 test('既存の権利は変えない: 永久無料 Light・期限付き無償 Light・有料 Light は閲覧できる', () => {

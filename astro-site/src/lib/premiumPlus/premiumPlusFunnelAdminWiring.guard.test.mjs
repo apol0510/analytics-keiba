@@ -10,6 +10,10 @@
  *   2. 個人情報を Redis へ増やさない
  *   3. 全件走査を作らない・部分取得は fail closed
  *   4. 30 分重複除外・未認証 / bot / 管理者プレビュー除外を維持
+ *
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の三連複ページの枠と商品ページは導線の計測を送らないので、
+ * その 3 件を「送らない・URL で名乗らない・購入導線とモバイル固定 CTA は残る」を確かめる形に書き換えた。
+ * 管理画面・Function・保存（個人情報・全件走査・重複除外）の検査は変えていない。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -188,10 +192,13 @@ test('【重要】source はサーバーの allow-list で検証する（クラ�
   assert.ok(!/ALLOWED_SOURCES|SOURCE_SET/.test(CLIENT), 'クライアントが採否を判断している');
 });
 
-test('【重要】三連複ページの案内枠は sanrenpuku を送る', () => {
-  assert.match(TEASER, /event: 'cta_view', el: card, source: 'sanrenpuku'/);
-  assert.match(TEASER, /event: 'cta_click', source: 'sanrenpuku'/);
-  assert.match(TEASER, /from=sanrenpuku/);
+test('【重要】7/31 版: 三連複ページの案内枠は計測を送らず、導線もクライアントで名乗らない', () => {
+  // 7/31 版の枠は計測をしない。送らない導線をクライアントで組み立てたり、?from= で名乗ったりしない。
+  assert.ok(!/\/api\/pp-funnel/.test(TEASER), '枠が独自に計測 API を叩いている');
+  assert.ok(!/source: '/.test(TEASER), '枠がクライアントで導線名を作っている');
+  assert.ok(!/from=/.test(TEASER), '枠が ?from= で導線を名乗っている');
+  // 行き先はサーバーの値（productHref）だけ
+  assert.match(TEASER, /link\.href = data\.productHref/);
 });
 
 test('【重要】dashboard の「会員限定のご案内を見る」は dashboard を送る', () => {
@@ -200,20 +207,13 @@ test('【重要】dashboard の「会員限定のご案内を見る」は dashbo
   assert.match(DASH, /from=dashboard/);
 });
 
-test('【重要】商品ページ内の購入導線は plus_page を送る（3 サーフェス目）', () => {
+test('【重要】7/31 版: 商品ページの購入導線（価格ブロック・モバイル固定 CTA）は銀行振込モーダルへ・独自の計測送信をしない', () => {
   for (const [name, src] of [['premium-plus-v2', PPV2]]) {
-    // 表示は「画面に入ったとき」だけ（DOM にあるだけでは数えない）
-    assert.match(src, /id="pp-offer"/, `${name} に観測対象の id が無い`);
-    assert.match(src, /event: 'cta_view', el: offer, source: 'plus_page'/, `${name} が表示を送っていない`);
-    assert.match(src, /event: 'cta_click', source: 'plus_page'/, `${name} がクリックを送っていない`);
-    // 価格ブロックの購入ボタンと 1 鞍の抽出ボタン、両方を拾う
-    assert.match(src, /\.cta-button, \.today \.extract, \[onclick\*="openBankModal"\]/,
-      `${name} が購入ボタンを拾えていない`);
-    // ⚠️ モバイル固定 CTA（`.sticky-cta` の中・class 無し）を落とさないこと。
-    //    class の列挙だけだと漏れる。**モバイルで最も押される導線**。
+    // 購入導線は 7/31 版の銀行振込モーダル
+    assert.match(src, /openBankModal/, `${name} に購入導線が無い`);
+    // ⚠️ モバイル固定 CTA（モバイルで最も押される導線）を落とさないこと
     assert.match(src, /sticky-cta/, `${name} にモバイル固定 CTA が無い`);
-    // 送信の判断は 1 か所（各ページに fetch を書き写さない）
-    assert.match(src, /installPlusFunnel\(window\)/, `${name} が計測クライアントを入れていない`);
+    // 送信の判断は 1 か所に集める（ページに fetch を書き写さない）
     assert.ok(!/fetch\(\s*['"]\/api\/pp-funnel/.test(src), `${name} が独自に fetch している`);
   }
 });
@@ -243,9 +243,10 @@ test('【重要】商品ページ内の導線に「到達」を作らない（0 
   assert.match(PAGEC, /fn-src-kind/);
 });
 
-test('【重要】商品ページ到達も導線を allow-list 経由で記録する', () => {
+test('【重要】7/31 版: 商品ページは URL から導線を読まない・サーバーの allow-list は維持', () => {
   for (const [name, src] of [['premium-plus-v2', PPV2]]) {
-    assert.match(src, /readPlusSourceFromUrl\(Astro\.url\)/, `${name} が導線を読んでいない`);
+    // 7/31 版は到達の記録をしないので、URL の from を任意値として読む経路も無い
+    assert.ok(!/searchParams\.get\('from'\)/.test(src), `${name} が URL の from を直接読んでいる`);
   }
   assert.match(SERVER, /export function readPlusSourceFromUrl/);
   // ⚠️ URL から名乗れるのは**流入導線だけ**（商品ページ内の導線は経路ではない）

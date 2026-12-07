@@ -7,6 +7,11 @@
  * - 2026-10-07 MK 確定: Stripe 月額会員の退会は**即時**（期間末解約・予約停止・解約取消は廃止）。
  *   退会はマイページ「アカウント管理」の「退会する」→ 確認画面 → 確定（stripe-withdraw）。ポータルでは解約させない。
  */
+/*
+ * MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ は銀行振込だけで、FAQ に月額カードの退会手順を持たない。
+ *   /pricing/ の 1 件は「FAQ より前で解約条件を強調しない」性質はそのままに、FAQ の期待値を 7/31 版の
+ *   支払い方法（銀行振込のみ）・期限切れ後の延長（再度の振込）へ書き換えた。規約・退会処理の検査は変えていない。
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,20 +28,16 @@ test('Stripe Checkout に AK 側の追加文言（custom_text）を付けない'
   assert.equal(CANCEL_PROMO.test(code), false);
 });
 
-test('/pricing/ は FAQ 以外で解約条件を販売コピーにしない', () => {
+test('/pricing/（7/31 版）は FAQ 以外で解約条件を販売コピーにしない・FAQ は銀行振込の支払いと延長を案内する', () => {
   const page = stripComments(read('src/pages/pricing.astro'));
   const beforeFaq = page.slice(0, page.indexOf('class="faq-section"'));
   assert.ok(beforeFaq.length > 1000, 'FAQ の位置を読み取れない');
   assert.equal(CANCEL_PROMO.test(beforeFaq), false, 'カード・見出しに解約条件の強調がある');
-  // FAQ には通常の説明として正確に書かれている
+  // 7/31 版の FAQ: 支払いは銀行振込だけ（継続課金が無い）・期限が来たら再度の振込で延長
   const faq = page.slice(page.indexOf('class="faq-section"'));
-  assert.match(faq, /最低利用期間はなく、日割りでの返金は行っておりません/);
-  assert.match(faq, /利用期限まで日数が残っていても、即時に有料コンテンツを閲覧できなくなります。残り期間分の返金はありません。/);
-  // 退会の入口はマイページだけ・退会後もログインできる・銀行振込には退会が無い（2026-10-15 MK 確定）
-  assert.match(faq, /マイページの「登録変更」の「退会する」から行えます/);
-  assert.match(faq, /退会後もログインして無料予想をご利用いただけます/);
-  assert.match(faq, /銀行振込のプラン（年払い・買い切り）は自動更新・継続課金がないため、退会のお手続きはありません/);
-  assert.match(faq, /残りの期間のご利用を希望される場合は、退会せずにそのままご利用ください/);
+  assert.match(faq, /現在、銀行振込のみ対応しております。/);
+  assert.match(faq, /継続をご希望の場合は、再度お振込みいただくことでご利用を延長できます。/);
+  assert.equal(CANCEL_PROMO.test(faq), false, 'FAQ に解約条件の訴求がある（7/31 版の表示 FAQ には無い）');
   assert.equal(/お支払い済みの期間の終わり/.test(page), false, '期間末解約の文言が残っている');
 });
 
