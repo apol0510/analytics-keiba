@@ -153,3 +153,14 @@ test('配信全組の成績: 2026-11-05 までは本線・11-06 からは本線�
   assert.ok(n.rate > 0 && n.rate < 100);
   assert.equal(deliveredRecovery([]), null);
 });
+
+test('実績の月ページ: 画面用にまとめた日（buildMergedMonthData）でも、元の archive と同じ回収率になる（日付を落とすと南関が 0 件になる）', async () => {
+  const { buildMergedMonthData } = await import('../archiveMonthlyView.js');
+  for (const [y, m] of [['2026', '11'], ['2026', '06']]) {
+    const md = buildMergedMonthData(nankan, null, y, m);
+    const merged = umatanRecovery(Object.keys(md).map((k) => md[k]));
+    const raw = umatanRecovery(nankan.filter((e) => e.date.startsWith(`${y}-${m}`)));
+    assert.ok(raw && merged, `${y}-${m}: 回収率が出ていない`);
+    assert.equal(merged.rate, raw.rate, `${y}-${m}`);
+  }
+});

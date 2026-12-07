@@ -82,6 +82,7 @@ function normalizeDayFromSingular(entry, category) {
   return {
     category,
     source: 'live', // archiveResults.json(=公開本線のみ判定済み) 由来
+    date: entry.date, // 回収率（方式 C）の対象の判定に使う（南関は 2026-04-15 以降）
     venue: entry.venue,
     venues,
     venueDisplay: buildVenueDisplay(entry.venue, venues, category),
