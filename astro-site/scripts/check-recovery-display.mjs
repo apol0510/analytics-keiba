@@ -3,7 +3,7 @@
  * check-recovery-display.mjs — ビルド後の HTML で、回収率の表示形式（docs/ak-restore-202607.md §5・§8.1・MK 2026-12-07）を確かめる
  *
  *   node scripts/check-recovery-display.mjs [dist のパス]                  … dist の静的 HTML（prerender のページ・seo/・lp/）
- *   node scripts/check-recovery-display.mjs --html <ファイル> [--expect site|lesson|seo|pp]  … 取得済みの HTML 1 枚（確認用サイトの SSR ページ）
+ *   node scripts/check-recovery-display.mjs --html <ファイル> [--expect site|lesson|seo|pp|period] [--rel archive/jra/2026/11/]  … 取得済みの HTML 1 枚（確認用サイトの SSR ページ）
  *
  * 1. 見出しは「回収率」（「回収率（シミュレーション）」「回収率※」「（参考試算）」が無い）
  * 2. 見出し・数値の横・掲載欄の下に説明文が無い（「%（シミュレーション）」「%※」「参考試算」・掲載欄の下の段落が無い）
@@ -41,6 +41,7 @@ export function expectedValues(inputs = loadInputs(path.join(ROOT, 'src/data')))
     seo: periodRecovery(entries, { from: '2026-01-01', to: '2026-03-31' }),
     delivered: { nankan: deliveredRecovery(inputs.nankanEntries), jra: deliveredRecovery(inputs.jraEntries) },
     tokens: staticRecoveryTokens(inputs),
+    inputs,
     pp: computeStats(JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/premiumPlusResults.json'), 'utf8'))).rate,
   };
 }
@@ -49,7 +50,7 @@ const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<
   .replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ');
 
 /** 1 枚の HTML の問題の一覧（空なら合格） */
-export function checkHtml(html, kind, ex) {
+export function checkHtml(html, kind, ex, rel = '') {
   const problems = [];
   const visible = html.replace(/<!--[\s\S]*?-->/g, '');
   const footers = visible.match(/<section[^>]*\bdata-recovery-footer\b/g) || [];
@@ -81,6 +82,14 @@ export function checkHtml(html, kind, ex) {
     if (/251%|976,060/.test(t)) problems.push('4: 記録の点数による値');
     if (/回収率\s*\d+%/.test(t) && !t.includes(`${ex.seo.percent}%`)) problems.push(`4: 記事の回収率 ${ex.seo.percent}% が無い`);
   }
+  if (kind === 'period') {
+    // 実績の年・月のページ: その期間の回収率（archive から数えた値）が出ていること
+    const m = PERIOD_PAGE.exec(rel);
+    const list = m && (m[1] === 'jra' ? ex.inputs.jraEntries : ex.inputs.nankanEntries);
+    const r = list && umatanRecovery(list.filter((e) => String(e?.date || '').startsWith(m[3] ? `${m[2]}-${m[3]}` : m[2])));
+    if (!r) problems.push('3: 回収率の無い期間のページに算定条件がある');
+    else if (![`${r.percent1}%`, `${r.percent}%`].some((v) => body.includes(v))) problems.push(`4: この期間の回収率（${r.percent1}%）が無い`);
+  }
   if (kind === 'site') {
     // サイトの通算（RECOVERY_ALL / 南関 / 中央）のどれかと同じ値が出ていること（記事・コース解説・トップのカード）
     const shown = [ex.site.nankan, ex.site.jra, ex.site.all, ...ex.days].filter(Boolean).flatMap((r) => [`${r.percent}%`, `${r.percent1}%`]);
@@ -89,9 +98,12 @@ export function checkHtml(html, kind, ex) {
   return problems;
 }
 
-const kindOf = (rel, html = '') => (rel.startsWith('beginner/') ? 'lesson'
+/** 実績の年・月のページ（archive/<市場>/<年>/[<月>/]） */
+export const PERIOD_PAGE = /^archive\/(nankan|jra)\/(\d{4})\/(?:(\d{2})\/)?(index\.html)?$/;
+export const kindOf = (rel, html = '') => (rel.startsWith('beginner/') ? 'lesson'
   : (rel.startsWith('seo/') || rel.startsWith('lp/')) ? 'seo'
-    : !/data-recovery-footer-item="[^"]*"[^>]*>(?!Premium Plus)/.test(html) ? 'pp' : 'site');
+    : PERIOD_PAGE.test(rel) ? 'period'
+      : !/data-recovery-footer-item="[^"]*"[^>]*>(?!Premium Plus)/.test(html) ? 'pp' : 'site');
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -110,15 +122,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (problems.length) { failed += 1; console.log(`NG ${name}: ${problems.join(' / ')}`); }
   };
   if (args[0] === '--html') {
-    const kind = args[args.indexOf('--expect') + 1] || 'site';
-    report(args[1], checkHtml(fs.readFileSync(args[1], 'utf8'), kind, ex));
+    const kind = args.includes('--expect') ? args[args.indexOf('--expect') + 1] : 'site';
+    const rel = args.includes('--rel') ? args[args.indexOf('--rel') + 1] : '';
+    report(args[1], checkHtml(fs.readFileSync(args[1], 'utf8'), kind, ex, rel));
   } else {
     const dist = path.resolve(args[0] || path.join(ROOT, 'dist'));
     for (const f of walk(dist)) {
       const html = fs.readFileSync(f, 'utf8');
       if (!html.includes('data-recovery-footer')) continue;
       const rel = path.relative(dist, f);
-      report(rel, checkHtml(html, kindOf(rel, html), ex));
+      report(rel, checkHtml(html, kindOf(rel, html), ex, rel));
     }
   }
   console.log(`check-recovery-display: ${checked} pages・NG ${failed}`);

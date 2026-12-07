@@ -179,7 +179,7 @@ const pageDescription = monthData.length > 0
       )}
   </div>
   </main>
-<RecoveryFooter />
+{monthStats.returnRate != null && <RecoveryFooter />}
 </BaseLayout>
 
 <style lang="scss">
