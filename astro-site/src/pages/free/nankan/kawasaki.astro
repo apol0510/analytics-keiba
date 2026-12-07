@@ -1,13 +1,6 @@
 ---
-/**
- * /free/nankan/kawasaki/ — 競馬場別「今日の予想」入口（2026-12-05 MK「訪問者を増やして」）。本体は components/seo/VenueHubPage.astro。
- * 中身は repo のデータ（deploy で入れ替わる）と JST の日付だけで決まる公開ページ → SSR ＋ CDN（lib/cdnCache.mjs・/free/nankan/ と同じ）。
- * ⚠️ Cookie・会員判定を使わない（check-cdn-cache-safety.mjs が検査）。
- */
-import VenueHubPage from '../../../components/seo/VenueHubPage.astro';
-import { setPublicCdnCache } from '../../../lib/cdnCache.mjs';
-
+// 2026-12-07 MK 決定（画面を 2026-07-31 版へ戻す）: 7/31 版に無い販売・集客ページは、対応する 7/31 版のページへ 301。
+// クエリ（utm など）は引き継ぐ。
 export const prerender = false;
-setPublicCdnCache(Astro);
+return Astro.redirect('/free-prediction/nankan/' + Astro.url.search, 301);
 ---
-<VenueHubPage venueId="kawasaki" />

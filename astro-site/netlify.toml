@@ -61,6 +61,182 @@
 # ⚠️ 個別行のみ。ワイルドカードのフォールバックは書かないこと
 #    （過去に `/* /index.html 200` が全 SSR ページをトップに化けさせた事故がある）。
 # Light の新規募集停止（2026-10-02）。旧キャンペーンページ（Light 銀行振込 ¥3,980）は削除し料金ページへ。
+# 2026-12-07 MK 決定（画面を 2026-07-31 版へ戻す）: 7/31 版に無いページは対応する 7/31 版のページへ 301。
+# ページ側（Astro.redirect）にも同じ 301 があるが、ここで先に返して SSR Function を起動しない。クエリ（utm 等）は Netlify が引き継ぐ。
+[[redirects]]
+  from = "/ai-lab"
+  to = "/technology/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/ai-lab/"
+  to = "/technology/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/archive/simulation-method"
+  to = "/archive/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/archive/simulation-method/"
+  to = "/archive/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/course/compare"
+  to = "/course/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/course/compare/"
+  to = "/course/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free-prediction/all"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free-prediction/all/"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free-prediction/sample"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free-prediction/sample/"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free-prediction/view"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free-prediction/view/"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/jra"
+  to = "/free-prediction/jra/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/jra/"
+  to = "/free-prediction/jra/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/funabashi"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/funabashi/"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/kawasaki"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/kawasaki/"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/ooi"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/ooi/"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/urawa"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/free/nankan/urawa/"
+  to = "/free-prediction/nankan/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/jushou/*"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/today"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/today/"
+  to = "/free-prediction/"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/light-campaign"
   to = "/pricing/"
@@ -73,32 +249,32 @@
 
 [[redirects]]
   from = "/race-viewpoints"
-  to = "/free/"
+  to = "/free-prediction/"
   status = 301
 
 [[redirects]]
   from = "/race-viewpoints/"
-  to = "/free/"
+  to = "/free-prediction/"
   status = 301
 
 [[redirects]]
   from = "/race-viewpoints/jra"
-  to = "/free/jra/"
+  to = "/free-prediction/jra/"
   status = 301
 
 [[redirects]]
   from = "/race-viewpoints/jra/"
-  to = "/free/jra/"
+  to = "/free-prediction/jra/"
   status = 301
 
 [[redirects]]
   from = "/race-viewpoints/nankan"
-  to = "/free/nankan/"
+  to = "/free-prediction/nankan/"
   status = 301
 
 [[redirects]]
   from = "/race-viewpoints/nankan/"
-  to = "/free/nankan/"
+  to = "/free-prediction/nankan/"
   status = 301
 
 [[redirects]]

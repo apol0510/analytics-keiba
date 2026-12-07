@@ -7,6 +7,9 @@ import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry, CURRE
 const CURRENT_BASIS_START_LABEL = (([y, m, d]) => `${y}年${Number(m)}月${Number(d)}日`)(CURRENT_BASIS_START.split('-'));
 
 export const prerender = false;
+import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
+// 公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）
+setPublicCdnCache(Astro);
 
 const { year } = Astro.params as { year: string };
 

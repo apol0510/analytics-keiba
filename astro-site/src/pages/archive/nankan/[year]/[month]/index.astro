@@ -5,6 +5,9 @@ import { join } from 'path';
 import { buildMergedMonthData, dayKeyToInt, isCurrentBasisEntry, LEGACY_BASIS_END_LABEL } from '../../../../../lib/archiveMonthlyView.js';
 
 export const prerender = false;
+import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
+// 公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）
+setPublicCdnCache(Astro);
 
 const { year, month } = Astro.params as { year: string; month: string };
 

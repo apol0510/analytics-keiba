@@ -5,6 +5,9 @@ import { join } from 'path';
 import { buildLatestShowcase } from '../../lib/resultsShowcase.js';
 
 export const prerender = false;
+import { setPublicCdnCache } from '../../lib/cdnCache.mjs';
+// 公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）
+setPublicCdnCache(Astro);
 
 const CATEGORY = 'nankan';
 const CATEGORY_LABEL = '南関競馬';
