@@ -16,7 +16,7 @@ import { RECOVERY_SUBNOTE, umatanRecovery } from './recoveryMode.js';
 import { deliveredRecovery, raceDelivered, OSAE_SHOWN_FROM } from './deliveredRecovery.js';
 import { buildRecoveryFooterItems } from './recoveryDisclosure.js';
 import { flattenArchive, periodRecovery } from './periodRecovery.js';
-import { staticRecoveryTokens, applyStaticRecovery, simDays, longestStreak } from './staticRecovery.js';
+import { staticRecoveryTokens, applyStaticRecovery, simDays } from './staticRecovery.js';
 import { summarizeSimulationV2 } from './simulatedRecoveryV2.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -117,7 +117,7 @@ test('5: 表示する値はデータから数えた値（動的なページは�
   assert.equal(tokens['seo.profit'], seo.profit.toLocaleString('ja-JP'));
   for (const p of STATIC) {
     const out = applyStaticRecovery(read(p), tokens);
-    assert.doesNotMatch(out, /%%AK:|251%|976,060|65連勝/, `${p}: 目印・記録の点数による値`);
+    assert.doesNotMatch(out, /%%AK:|251%|976,060/, `${p}: 目印・記録の点数による値`);
     for (const m of out.matchAll(/回収率\s*(\d{2,3})%/g)) {
       if (['100', '150', '80'].includes(m[1])) continue; // 目標・一般論の値（「回収率150%を目指す」「回収率80%以下」）
       assert.ok([tokens['seo.percent'], tokens['seo.mmin.percent']].includes(m[1]), `${p}: 回収率 ${m[1]}% が計算値でない`);
@@ -127,7 +127,7 @@ test('5: 表示する値はデータから数えた値（動的なページは�
   assert.throws(() => applyStaticRecovery('%%AK:unknown%%', tokens), /知らない目印/);
 });
 
-test('方式 C の値: 決定時の期間の切り方（南関 04-15〜・中央全期間）と、日ごとの点数・連勝の数え方', () => {
+test('方式 C の値: 決定時の期間の切り方（南関 04-15〜・中央全期間）と、日ごとの点数・レースごとの収支', () => {
   const s = summarizeSimulationV2(nankan.filter((e) => e.date >= '2026-04-15'));
   assert.equal(umatanRecovery(nankan).rate, s.weightedRate);
   const days = simDays([
@@ -137,7 +137,6 @@ test('方式 C の値: 決定時の期間の切り方（南関 04-15〜・中央
   // 6,000 円 ≧ 2R × 18 点 × 100 円 × 125%（4,500）→ 18 点（26 点は 6,500 で届かない）
   assert.equal(days[0].points, 18);
   assert.deepEqual(days[0].races, [{ no: '1', profit: 4200 }, { no: '2', profit: -1800 }]);
-  assert.equal(longestStreak(days), 1);
 });
 
 test('配信全組の成績: 2026-11-05 までは本線・11-06 からは本線＋抑え・同じ組は 1 回・払戻表で精算・記録の無いレースは数えない', () => {

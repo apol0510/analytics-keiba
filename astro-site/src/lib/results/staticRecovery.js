@@ -40,13 +40,6 @@ export function simDays(entries) {
     };
   });
 }
-/** 連続でプラスだった日数の最長 */
-export const longestStreak = (days) => {
-  let best = 0; let cur = 0;
-  for (const d of days) { cur = d.profit > 0 ? cur + 1 : 0; best = Math.max(best, cur); }
-  return best;
-};
-const winLoss = (days) => `${days.filter((d) => d.profit > 0).length}勝${days.filter((d) => d.profit <= 0).length}敗`;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const lastDay = (ym) => {
@@ -80,12 +73,9 @@ export function staticRecoveryTokens({ monthlySnapshots = [], nankanEntries = []
     'seo.profit': seo.profit.toLocaleString('ja-JP'),
     'seo.races': seo.races.toLocaleString('ja-JP'),
   };
-  // 日ごと（記事の収支ログ・的中実績の表・「N連勝」「最終 N 開催日」）
+  // 日ごと（記事の収支ログ・的中実績の表の購入点数とレースごとの収支）。「65連勝」「最終 N 開催日で N勝0敗」は的中の有無で数えた値なので対象外
   const inPeriod = entries.filter((e) => e.date >= SEO_PERIOD.from && e.date <= SEO_PERIOD.to).map(forSimulation);
   const days = simDays(inPeriod);
-  t['seo.streak'] = String(longestStreak(days));
-  t['seo.last7'] = winLoss(days.slice(-7));
-  t['seo.last10'] = winLoss(days.slice(-10));
   for (const d of days) {
     const k = `seo.d${d.date.slice(5, 7)}${d.date.slice(8, 10)}`;
     t[`${k}.points`] = String(d.points);
