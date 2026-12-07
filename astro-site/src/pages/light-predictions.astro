@@ -1,6 +1,20 @@
 ---
 import { UMATAN_NANKAN } from '../lib/marketing/siteHitRate.js';
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../components/SessionKeepAlive.astro';
+// 有料ページの認可（2026-12-07・7/31 版の画面へ戻す）: ak_session と Airtable の正本でサーバーが判定する。
+// 通らなければ 7/31 版と同じ案内（料金プランを見る / ログイン）をサーバーで描く（ログイン画面へ送らない・
+// 有料本文は AccessControl が描画しない＝ HTML に含めない）。一時障害だけは 503（再ログインを促さない）。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: 'standard',
+  env: process.env,
+});
+if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
+const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AccordionClickClose from '../components/AccordionClickClose.astro';
 import RaceAccordionClickClose from '../components/RaceAccordionClickClose.astro';
@@ -216,7 +230,8 @@ export const dailyResultsData = {
         表示名は「ライト会員」で、AccessControl 側の getPlanDisplayName でも
         'light' / 'standard' は両方とも「Lightプラン」として表示される。
         新しい権限値を作らず、内部の standard キーをそのまま使う。 */}
-    <AccessControl requiredPlan="standard">
+    <AccessControl requiredPlan="standard" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''} serverDenied={!gate.ok} serverDenyReason={gate.reason}>
+      {gate.ok && <SessionKeepAlive />}
         <div class="page-container">
         <!-- ヘッダーセクション -->
         <div class="header-section">
@@ -831,43 +846,6 @@ export const dailyResultsData = {
   });
 </script>
 
-<script>
-// テスト認証機能（開発環境用）
-window.setTestAuth = function(plan) {
-    if (!['premium', 'standard', 'free'].includes(plan.toLowerCase())) {
-        console.error('❌ 無効なプラン:', plan);
-        console.log('📋 有効なプラン: premium, standard, free');
-        return;
-    }
-
-    const testUser = {
-        email: `test-${plan}@example.com`,
-        name: `テスト${plan.charAt(0).toUpperCase() + plan.slice(1)}ユーザー`,
-        plan: plan.toLowerCase(),
-        isTest: true,
-        points: plan === 'premium' ? 1000 : plan === 'standard' ? 500 : 100,
-        registrationDate: new Date().toISOString(),
-        lastLogin: new Date().toISOString()
-    };
-
-    // LocalStorageに保存
-    localStorage.setItem('nankan_user', JSON.stringify(testUser));
-    localStorage.setItem('nankan_test_auth', 'true');
-
-    console.log(`✅ テスト認証設定完了: ${plan}プラン`, testUser);
-    console.log('🔄 ページを更新して認証を適用してください');
-
-    // 1秒後に自動リロード
-    setTimeout(() => {
-        location.reload();
-    }, 1000);
-};
-
-// コンソールにヘルプメッセージ表示
-console.log('%c🔑 テスト認証機能が利用可能です', 'color: #60a5fa; font-weight: bold;');
-console.log('%c使用方法: setTestAuth("standard") または setTestAuth("premium")', 'color: #94a3b8;');
-
-</script>
 
 <style is:global>
     /* 🔧 2026-05-13: <style> → <style is:global> に変更

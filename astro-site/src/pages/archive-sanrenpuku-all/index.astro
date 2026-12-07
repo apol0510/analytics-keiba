@@ -5,7 +5,18 @@
 // - 南関タブ: 旧 per-month legacy JSON（＝手書き詳細ページと1:1）＋ combined をマージして集計。
 //   月カードは既存詳細ページ /archive-sanrenpuku/{y}/{m}/ が存在する月のみ（import.meta.glob で検証）。
 // 会員ゲート＋CTA＋銀行振込モーダル＋Sticky CTA は JRA archive と同型。購入は Premium Sanrenpuku（中央＋南関 両方）。
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
+// 会員専用の三連複実績（7/31 版はブラウザで判定して /premium-prediction/nankan/ へ移動していた）。
+// 判定はサーバー（ak_session と Airtable の正本）で行い、通らなければ同じ行き先へ 302。一時障害だけは 503。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: SANRENPUKU_ARCHIVE_PLANS,
+  env: process.env,
+});
+if (!gate.ok) return isTransientDenyReason(gate.reason) ? gate.response : Astro.redirect('/premium-prediction/nankan/', 302);
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import jraData from '../../data/archiveSanrenpukuResultsJra.json';
 import nankanCombined from '../../data/archiveSanrenpukuResults.json';
@@ -99,30 +110,7 @@ const jsonLd = {
 ---
 
 <BaseLayout title={pageTitle} description={pageDesc} canonical="/archive-sanrenpuku-all/">
-    <!-- 🔒 会員専用認証チェック（クライアントサイド / casing 非依存 / dev はバイパス） -->
-    <script is:inline>
-      (function () {
-        function isDev() {
-          return location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-            || location.port === '4321' || location.port === '3000';
-        }
-        var userPlan = null;
-        try {
-          var d = localStorage.getItem('user-plan');
-          if (d) userPlan = JSON.parse(d).plan;
-        } catch (e) {}
-        if (!userPlan) userPlan = localStorage.getItem('userPlan');
-        var planLower = userPlan ? String(userPlan).toLowerCase() : '';
-        var ALLOWED = ['premium','premium predictions','premiumpredictions',
-          'premium sanrenpuku','premiumsanrenpuku','premium combo','premiumcombo',
-          'premium plus','premiumplus','premium full'];
-        var isAllowed = !!userPlan && ALLOWED.indexOf(planLower) !== -1;
-        if (!isDev() && !isAllowed) {
-          alert('この実績ページは会員専用です。\n\nPremium会員にアップグレードすると、三連複の的中実績をご覧いただけます。');
-          window.location.href = '/premium-prediction/nankan/';
-        }
-      })();
-    </script>
+    <SessionKeepAlive />
 
     <div class="archive-container">
         <div class="archive-hero">
@@ -153,7 +141,7 @@ const jsonLd = {
                     <div class="recommended-badge">おすすめ</div>
                     <div class="plan-header"><span class="plan-name">🏦 Sanrenpuku Lifetime（中央＋南関）</span></div>
                     <div class="plan-price">¥78,000<span class="plan-period">（買い切り）</span></div>
-                    <div class="plan-description">今だけ特別価格：¥108,000 → ¥78,000 ／ 中央・南関の三連複が両方使えます</div>
+                    <div class="plan-description">特別価格：¥108,000 → ¥78,000 ／ 中央・南関の三連複が両方使えます</div>
                 </button>
             </div>
         </div>

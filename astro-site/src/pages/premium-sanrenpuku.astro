@@ -15,7 +15,26 @@
  * 申込導線を再度作る場合は、正しい商品名・価格・PlanType を確定し、bank-transfer-application の
  * Airtable 登録分岐に載る productName を使うこと。
  */
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../components/SessionKeepAlive.astro';
+// 有料ページの認可（2026-12-07・7/31 版の画面へ戻す）: ak_session と Airtable の正本でサーバーが判定する。
+// 通らなければ 7/31 版と同じ案内（料金プランを見る / ログイン）をサーバーで描く（ログイン画面へ送らない・
+// 有料本文は AccessControl が描画しない＝ HTML に含めない）。一時障害だけは 503（再ログインを促さない）。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: 'Premium Sanrenpuku',
+  env: process.env,
+});
+if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
+// 7/31 版と同じ導線: 三連複の権利が無い Premium 会員は三連複の紹介（/sanrenpuku-demo/）へ
+if (!gate.ok && gate.reason === 'entitlement_denied') {
+  const premiumGate = await gatePaidPage({ request: Astro.request, requiredPlan: 'premium', env: process.env });
+  if (premiumGate.ok) return Astro.redirect('/sanrenpuku-demo/', 302);
+}
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
+const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AccessControl from '../components/AccessControl.astro';
 import BettingSelectionQA from '../components/BettingSelectionQA.astro';
@@ -69,7 +88,8 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
     title={`プレミアム三連複予想 | ${track} ${formattedDate}`}
     description={`AI技術による${track}競馬の超厳選三連複予想。累積スコアに基づく少点数買い目で最適な組み合わせのみを提供。`}
 >
-    <AccessControl requiredPlan="Premium Sanrenpuku">
+    <AccessControl requiredPlan="Premium Sanrenpuku" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''} serverDenied={!gate.ok} serverDenyReason={gate.reason}>
+      {gate.ok && <SessionKeepAlive />}
 
         <!-- 三連複予想コンテンツ（Premium Sanrenpuku / Premium Full会員向け） -->
         <div id="sanrenpuku-content" class="page-container" style="display: none;">
@@ -271,96 +291,18 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
         <AccordionClickClose />
         <RaceAccordionClickClose />
 
-        <!-- プラン判定スクリプト -->
+        <!-- 表示: サーバー（gatePaidPage）が三連複の権利を確認したときだけ本文が HTML に入る。
+             入っていれば表示する（localStorage のプラン名では判定しない） -->
         <script is:inline>
             (function() {
-                console.log('🔍 Premium Sanrenpuku - プラン判定開始');
-
-                // プラン情報取得
-                function getCurrentUserPlan() {
-                    // 1. デモモード
-                    const demoKeys = Object.keys(localStorage).filter(key => key.startsWith('demo_subscription_'));
-                    if (demoKeys.length > 0) {
-                        try {
-                            const demoData = JSON.parse(localStorage.getItem(demoKeys[0]));
-                            return demoData.planType;
-                        } catch (error) {
-                            console.error('Demo data parsing error:', error);
-                        }
-                    }
-
-                    // 2. 旧形式のtest_subscription_
-                    const testKeys = Object.keys(localStorage).filter(key => key.startsWith('test_subscription_'));
-                    if (testKeys.length > 0) {
-                        try {
-                            const testData = JSON.parse(localStorage.getItem(testKeys[0]));
-                            return testData.planType;
-                        } catch (error) {
-                            console.error('Test subscription parsing error:', error);
-                        }
-                    }
-
-                    // 3. user-plan
-                    const userPlanData = localStorage.getItem('user-plan');
-                    if (userPlanData) {
-                        try {
-                            const userData = JSON.parse(userPlanData);
-                            return userData.plan || 'free';
-                        } catch (error) {
-                            console.error('User plan parsing error:', error);
-                        }
-                    }
-
-                    // 4. nankan_user
-                    const nankanUser = localStorage.getItem('nankan_user');
-                    if (nankanUser) {
-                        try {
-                            const userData = JSON.parse(nankanUser);
-                            return userData.plan || 'free';
-                        } catch (error) {
-                            console.error('Nankan user parsing error:', error);
-                        }
-                    }
-
-                    return null;
+                function show() {
+                    var el = document.getElementById('sanrenpuku-content');
+                    if (el) el.style.display = 'block';
                 }
-
-                // プラン判定と表示切り替え
-                function checkPlanAndDisplay() {
-                    const userPlan = getCurrentUserPlan();
-                    console.log('📋 現在のプラン:', userPlan);
-
-                    const contentSection = document.getElementById('sanrenpuku-content');
-
-                    if (!contentSection) {
-                        console.error('❌ セクション要素が見つかりません');
-                        return;
-                    }
-
-                    // Premium Sanrenpuku または Premium Combo または Premium Full 会員の場合 → 予想表示
-                    if (userPlan === 'Premium Sanrenpuku' || userPlan === 'Premium Combo' || userPlan === 'Premium Full') {
-                        console.log('✅ Premium Sanrenpuku/Combo/Full会員 → 三連複予想表示');
-                        contentSection.style.display = 'block';
-                    }
-                    // Premium Predictions または Premium 会員の場合 → sanrenpuku-demoへリダイレクト
-                    else if (userPlan === 'Premium Predictions' || userPlan === 'Premium' || userPlan === 'premium') {
-                        console.log('🎯 Premium会員 → sanrenpuku-demoへリダイレクト');
-                        window.location.href = '/sanrenpuku-demo/';
-                    }
-                    // その他（プラン不明）→ 何も表示しない（判定は AccessControl に委ねる）
-                    // ※ この分岐の経緯は frontmatter のコメント参照。is:inline のコメントは HTML に出力されるため、
-                    //    商品名・金額を含む説明をここに書かないこと。
-                    else {
-                        console.log('❌ プラン不明 → 予想は表示しない');
-                        contentSection.style.display = 'none';
-                    }
-                }
-
-                // DOM読み込み完了後に実行
                 if (document.readyState === 'loading') {
-                    document.addEventListener('DOMContentLoaded', checkPlanAndDisplay);
+                    document.addEventListener('DOMContentLoaded', show);
                 } else {
-                    checkPlanAndDisplay();
+                    show();
                 }
             })();
         </script>

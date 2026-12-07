@@ -1,6 +1,20 @@
 ---
 import { UMATAN_ALL } from '../../lib/marketing/siteHitRate.js';
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
+// 有料ページの認可（2026-12-07・7/31 版の画面へ戻す）: ak_session と Airtable の正本でサーバーが判定する。
+// 通らなければ 7/31 版と同じ案内（料金プランを見る / ログイン）をサーバーで描く（ログイン画面へ送らない・
+// 有料本文は AccessControl が描画しない＝ HTML に含めない）。一時障害だけは 503（再ログインを促さない）。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: 'premium-nankan',
+  env: process.env,
+});
+if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
+const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AccessControl from '../../components/AccessControl.astro';
 import { processRaceData, processUnifiedRaceData, normalizeHorseData, getRoleDisplayConfig, validateDataIntegrity, getHorseConfidenceFromMark, calculateMarkBasedConfidence, convertToStarRating, getRecommendationStars, generateStandardizedBets, calculateScoreBasedStats, getPredictionDataWithStrategies, calculateProgressBarConfidence, isOsaeCandidate, isIneligibleHorse, sortOsaeCandidates, getDisplayComputerIndex, getHorseAiIndex } from '../../lib/shared-prediction-logic.js';
@@ -240,7 +254,8 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
 ---
 
 <BaseLayout title={`プレミアム予想 | ${raceInfo.title}`} description={`AI技術による${raceInfo.track}競馬${raceInfo.raceName}の詳細分析。機械学習モデルによる高精度予想の有料版を提供中。`}>
-    <AccessControl requiredPlan="premium">
+    <AccessControl requiredPlan="premium" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''} serverDenied={!gate.ok} serverDenyReason={gate.reason}>
+      {gate.ok && <SessionKeepAlive />}
         <div class="page-container">
         <!-- ヘッダーセクション -->
         <div class="header-section">
@@ -397,49 +412,14 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
             // 🔒 三連複AI推奨買い目セクション（.sanrenpuku-section）のアクセス制御
             // 対象プラン: Premium Sanrenpuku / Premium Combo / Premium + lifetimeSanrenpuku === true
             // 馬単のみのプラン (Premium / Premium Predictions など) には絞り込み買い目を出さない。
-            (function gateSanrenpukuRecommendations() {
-                function readPlanState() {
-                    // 1. test_subscription_*（本番互換）
-                    try {
-                        const testKey = Object.keys(localStorage).find(k => k.startsWith('test_subscription_'));
-                        if (testKey) {
-                            const t = JSON.parse(localStorage.getItem(testKey));
-                            return { plan: t.planType, lifetimeSanrenpuku: !!t.lifetimeSanrenpuku };
-                        }
-                    } catch (e) { /* noop */ }
-
-                    // 2. user-plan（新形式・JSON）
-                    try {
-                        const raw = localStorage.getItem('user-plan');
-                        if (raw) {
-                            const u = JSON.parse(raw);
-                            return { plan: u.plan, lifetimeSanrenpuku: !!u.lifetimeSanrenpuku };
-                        }
-                    } catch (e) { /* noop */ }
-
-                    // 3. userPlan（旧キャメルケース）
-                    const legacy = localStorage.getItem('userPlan');
-                    return { plan: legacy || null, lifetimeSanrenpuku: false };
-                }
-
-                function isSanrenpukuEligible(plan, lifetimeSanrenpuku) {
-                    if (!plan) return false;
-                    if (plan === 'Premium Sanrenpuku') return true;
-                    if (plan === 'Premium Combo') return true;
-                    if ((plan === 'Premium' || plan === 'premium') && lifetimeSanrenpuku === true) return true;
-                    return false;
-                }
-
+            // 三連複の買い目はサーバーが権利（canViewSanrenpuku）を確認したときだけ HTML に出す。
+            // 出ているものはそのまま表示する（クライアントの localStorage で判定しない）
+            (function showSanrenpukuRecommendations() {
                 function applyGate() {
-                    const { plan, lifetimeSanrenpuku } = readPlanState();
-                    const eligible = isSanrenpukuEligible(plan, lifetimeSanrenpuku);
-                    console.log('🔒 三連複買い目アクセス制御:', { plan, lifetimeSanrenpuku, eligible });
-                    if (!eligible) return; // CSS で既に非表示
                     document.querySelectorAll('.sanrenpuku-section').forEach((el) => {
                         el.classList.add('srp-access-granted');
                     });
                 }
-
                 if (document.readyState === 'loading') {
                     document.addEventListener('DOMContentLoaded', applyGate);
                 } else {
@@ -1030,7 +1010,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                             )}
 
                             <!-- 三連複AI推奨買い目（絞り込み / 通常 軸別 切替）AI_SANRENPUKU_AXIS_V1 -->
-                            {(sanrenpukuView.narrow || sanrenpukuView.normalHonmeiAxis || sanrenpukuView.normalTaikouAxis) && (
+                            {canViewSanrenpukuBets && (sanrenpukuView.narrow || sanrenpukuView.normalHonmeiAxis || sanrenpukuView.normalTaikouAxis) && (
                                 <div class="recommendation-section sanrenpuku-section" data-race-id={`v${venueIndex}-${raceNum}`}>
                                     <div class="bet-strategy unified-bet-card">
                                         <div class="unified-bet-header">
@@ -1157,7 +1137,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
 
                 <h2 class="modal-title">🔄 三連複予想の買い切り購入</h2>
                 <p class="modal-subtitle">
-                    🔥 今だけ特別価格：¥108,000 → <strong>¥78,000</strong>（永久アクセス）
+                    🔥 特別価格：¥108,000 → <strong>¥78,000</strong>（永久アクセス）
                 </p>
 
                 <!-- 安心メッセージ -->
@@ -1190,7 +1170,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                         <button class="btn-plan combo" onclick="openBankModal('Premium Sanrenpuku Lifetime', 78000, 'lifetime')">
                             🏦 銀行振込で申し込む
                         </button>
-                        <p class="plan-note">🔥 今だけ特別価格：¥108,000 → ¥78,000</p>
+                        <p class="plan-note">🔥 特別価格：¥108,000 → ¥78,000</p>
                     </div>
 
                 </div>
@@ -1321,17 +1301,6 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
             // AccessControlコンポーネントと同じロジックでプラン取得
             let userPlan = null;
 
-            // 1. test_subscription_*（本番で実際に使用中）
-            const testSubscriptionKeys = Object.keys(localStorage).filter(key => key.startsWith('test_subscription_'));
-            if (testSubscriptionKeys.length > 0) {
-                try {
-                    const testData = JSON.parse(localStorage.getItem(testSubscriptionKeys[0]));
-                    userPlan = testData.planType;
-                    console.log('📦 プラン検出（test_subscription）:', userPlan);
-                } catch (error) {
-                    console.error('Test subscription parsing error:', error);
-                }
-            }
 
             // 2. user-plan（新形式・JSON）
             if (!userPlan) {
@@ -3555,40 +3524,6 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         bindRecentRacesAccordionRecalc();
     }
 
-    // テスト認証機能（開発環境用）
-    window.setTestAuth = function(plan) {
-        if (!['premium', 'standard', 'free'].includes(plan.toLowerCase())) {
-            console.error('❌ 無効なプラン:', plan);
-            console.log('📋 有効なプラン: premium, standard, free');
-            return;
-        }
-
-        const testUser = {
-            email: `test-${plan}@example.com`,
-            name: `テスト${plan.charAt(0).toUpperCase() + plan.slice(1)}ユーザー`,
-            plan: plan.toLowerCase(),
-            isTest: true,
-            points: plan === 'premium' ? 1000 : plan === 'standard' ? 500 : 100,
-            registrationDate: new Date().toISOString(),
-            lastLogin: new Date().toISOString()
-        };
-
-        // LocalStorageに保存
-        localStorage.setItem('nankan_user', JSON.stringify(testUser));
-        localStorage.setItem('nankan_test_auth', 'true');
-
-        console.log(`✅ テスト認証設定完了: ${plan}プラン`, testUser);
-        console.log('🔄 ページを更新して認証を適用してください');
-
-        // 1秒後に自動リロード
-        setTimeout(() => {
-            location.reload();
-        }, 1000);
-    };
-
-    // コンソールにヘルプメッセージ表示
-    console.log('%c🔑 テスト認証機能が利用可能です', 'color: #60a5fa; font-weight: bold;');
-    console.log('%c使用方法: setTestAuth("premium") または setTestAuth("standard")', 'color: #94a3b8;');
 
     // 三連複AI推奨買い目: 絞り込み / 通常 タブ切替
     document.addEventListener('click', function(e) {

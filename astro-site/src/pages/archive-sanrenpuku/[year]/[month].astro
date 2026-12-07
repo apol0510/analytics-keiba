@@ -3,7 +3,18 @@
 // 旧 per-month legacy JSON（archiveSanrenpukuResults_*.json）＋ combined（archiveSanrenpukuResults.json）を
 // マージした {YYYY}{MM} から getStaticPaths でルート生成（統合ページ archive-sanrenpuku-all の mergeNankan と同一データ）。
 // 統合ページ /archive-sanrenpuku-all/ の南関タブ月カードからここへ遷移。会員ゲート＋Sticky CTA＋SEO＋戻るリンク。
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../../../components/SessionKeepAlive.astro';
+// 会員専用の三連複実績（7/31 版はブラウザで判定して /premium-prediction/nankan/ へ移動していた）。
+// 判定はサーバー（ak_session と Airtable の正本）で行い、通らなければ同じ行き先へ 302。一時障害だけは 503。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: SANRENPUKU_ARCHIVE_PLANS,
+  env: process.env,
+});
+if (!gate.ok) return isTransientDenyReason(gate.reason) ? gate.response : Astro.redirect('/premium-prediction/nankan/', 302);
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import nankanCombined from '../../../data/archiveSanrenpukuResults.json';
 // 旧 per-month legacy JSON（combined は 2025/11〜2026/02 を含まないため静的 import で補完）。
@@ -18,23 +29,6 @@ import leg202605 from '../../../data/archiveSanrenpukuResults_2026-05.json';
 
 const MONTH_LABEL = ['', '1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 
-export function getStaticPaths() {
-  // ルート列挙は helper を呼ばず imported JSON を直接走査（Astro の getStaticPaths 抽出制約回避）。
-  const sources = [leg202511, leg202512, leg202601, leg202602, leg202603, leg202604, leg202605, nankanCombined];
-  const seen = new Set();
-  const paths = [];
-  for (const src of sources) {
-    for (const year of Object.keys(src || {})) {
-      for (const month of Object.keys(src[year] || {})) {
-        const key = year + '/' + month;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        paths.push({ params: { year, month }, props: { year, month } });
-      }
-    }
-  }
-  return paths;
-}
 
 // 南関: 旧 per-month legacy JSON ＋ combined を後勝ちでマージ（統合ページ mergeNankan と同方針）。
 const LEGACY = [leg202511, leg202512, leg202601, leg202602, leg202603, leg202604, leg202605];
@@ -63,8 +57,19 @@ function investedOfDay(dd) {
   return 0;
 }
 
-const { year, month } = Astro.props;
+// SSR: URL の年月を検証し、データが無い月は 404（静的生成の getStaticPaths の代わり）
+const rawYear = String(Astro.params.year ?? '');
+const rawMonth = String(Astro.params.month ?? '');
+const validParams = /^\d{4}$/.test(rawYear) && /^(0[1-9]|1[0-2])$/.test(rawMonth);
+const hasMonth = (src, y, m) => !!src
+  && Object.prototype.hasOwnProperty.call(src, y)
+  && Object.prototype.hasOwnProperty.call(src[y] ?? {}, m);
+const year = rawYear;
+const month = rawMonth;
 const NANKAN = mergeNankan();
+if (!validParams || !hasMonth(NANKAN, year, month)) {
+  return new Response('Not Found', { status: 404 });
+}
 const daysObj = NANKAN[year][month] || {};
 const monthNum = parseInt(month);
 const monthLabel = `${year}年${MONTH_LABEL[monthNum]}`;
@@ -105,30 +110,7 @@ const jsonLd = {
 ---
 
 <BaseLayout title={pageTitle} description={pageDesc} canonical={canonicalPath}>
-    <!-- 🔒 会員専用認証チェック（クライアントサイド / casing 非依存 / dev はバイパス） -->
-    <script is:inline>
-      (function () {
-        function isDev() {
-          return location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-            || location.port === '4321' || location.port === '3000';
-        }
-        var userPlan = null;
-        try {
-          var d = localStorage.getItem('user-plan');
-          if (d) userPlan = JSON.parse(d).plan;
-        } catch (e) {}
-        if (!userPlan) userPlan = localStorage.getItem('userPlan');
-        var planLower = userPlan ? String(userPlan).toLowerCase() : '';
-        var ALLOWED = ['premium','premium predictions','premiumpredictions',
-          'premium sanrenpuku','premiumsanrenpuku','premium combo','premiumcombo',
-          'premium plus','premiumplus','premium full'];
-        var isAllowed = !!userPlan && ALLOWED.indexOf(planLower) !== -1;
-        if (!isDev() && !isAllowed) {
-          alert('この実績ページは会員専用です。\n\nPremium会員にアップグレードすると、南関競馬 三連複の的中実績をご覧いただけます。');
-          window.location.href = '/premium-prediction/nankan/';
-        }
-      })();
-    </script>
+    <SessionKeepAlive />
 
     <div class="archive-container">
         <div class="detail-topbar">

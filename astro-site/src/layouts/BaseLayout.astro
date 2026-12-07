@@ -1,5 +1,10 @@
 ---
+import { RECOVERY_RATE_PUBLIC } from '../lib/results/recoveryVisibility.js';
+import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 import '../styles/global.css';
+import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
+import StaleFreeSessionCheck from '../components/StaleFreeSessionCheck.astro';
+import PointsVisitBeacon from '../components/points/PointsVisitBeacon.astro';
 import { UMATAN_ALL } from '../lib/marketing/siteHitRate.js';
 
 export const prerender = true;
@@ -65,7 +70,28 @@ const fullTitle = pageTitle
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
-        gtag('config', 'G-BTDCZE1B13');
+        // 2026-10-22: マジックリンク（/auth/verify/?token=…）等のログイン用トークンを GA4 の
+        // page_location / page_referrer に送らない。外すのは `token` だけで、utm_* など他の
+        // パラメータは**そのまま残す**（流入元の計測が壊れる）。token が無いページは従来と同じ送り方。
+        var akGaConfig = {};
+        try {
+            var akStripToken = function (href) {
+                var u = new URL(href);
+                if (!u.searchParams.has('token')) return null;
+                u.searchParams.delete('token');
+                return u.href;
+            };
+            var akLoc = akStripToken(location.href);
+            if (akLoc) akGaConfig.page_location = akLoc;
+            var akRef = document.referrer ? akStripToken(document.referrer) : null;
+            if (akRef) akGaConfig.page_referrer = akRef;
+        } catch (e) { akGaConfig = {}; }
+        // 2026-10-22: ローカル（astro dev・E2E）からは本番の GA4 へ送らない。ローカルの E2E で
+        // テストの purchase（hostname=localhost）が本番 GA4 に入っていた。本番・Deploy Preview は従来どおり送る
+        try {
+            if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window['ga-disable-G-BTDCZE1B13'] = true;
+        } catch (e) {}
+        gtag('config', 'G-BTDCZE1B13', akGaConfig);
     </script>
     
     <!-- Open Graph / Facebook -->
@@ -585,17 +611,6 @@ const fullTitle = pageTitle
             background: linear-gradient(135deg, #4f94ff 0%, #9d6cff 100%);
         }
         
-        /* モバイルログアウトボタンのスタイル */
-        .mobile-nav-menu #mobile-nav-logout a {
-            background: rgba(239, 68, 68, 0.1) !important;
-            color: #ef4444 !important;
-        }
-        
-        .mobile-nav-menu #mobile-nav-logout a:hover {
-            background: rgba(239, 68, 68, 0.2) !important;
-            color: #ef4444 !important;
-        }
-
         .mobile-nav-separator {
             height: 1px;
             background: linear-gradient(90deg, transparent, var(--border-color), transparent);
@@ -844,9 +859,14 @@ const fullTitle = pageTitle
     <!-- 開発環境用テスト認証スクリプト -->
     {import.meta.env.DEV && <script src="/test-auth.js" is:inline></script>}
     <!-- 送信完了画面・申請履歴の共通ユーティリティ -->
-    <script src="/js/submission-result.js" is:inline></script>
+    <script src={publicJsSrc('submission-result')} is:inline></script>
+    <!-- 有料化ファネルの計測（GA4）。openBankModal と成功画面の共通処理をここ 1 か所で包む（見た目は変えない）。
+         仕様: astro-site/docs/GA4_CONVERSION_FUNNEL.md -->
+    <script src={publicJsSrc('funnel-analytics')} is:inline></script>
 </head>
 <body>
+    <StaleFreeSessionCheck />
+    <PointsVisitBeacon />
     <!-- Header -->
     <header class="header">
         <div class="container">
@@ -964,8 +984,8 @@ const fullTitle = pageTitle
                         <li><a href="/blog/">ブログ</a></li>
                         <li><a href="/about/">私たちについて</a></li>
                         <li><a href="/beginner/">南関競馬入門</a></li>
-                        <li><a href="/beginner/lesson-01/">Lesson 1: 基本を学ぶ</a></li>
-                        <li><a href="/beginner/lesson-02/">Lesson 2: 馬券の種類</a></li>
+                        {RECOVERY_RATE_PUBLIC && <li><a href="/beginner/lesson-01/">Lesson 1: 基本を学ぶ</a></li>}
+                        {RECOVERY_RATE_PUBLIC && <li><a href="/beginner/lesson-02/">Lesson 2: 馬券の種類</a></li>}
                         <li><a href="/beginner/lesson-03/">Lesson 3: 予想の基本</a></li>
                     </ul>
                 </div>
@@ -1018,6 +1038,7 @@ const fullTitle = pageTitle
     </footer>
 
     <script>
+        import { readNavAuthState } from '../lib/navigation/navAuthState.js';
         // 認証機能は一時的に無効化（MIMEエラー回避）
         // import { getUserWithPlan } from '../lib/auth-utils.js';
         
@@ -1045,32 +1066,10 @@ const fullTitle = pageTitle
 
             // 統合認証システム：ナビゲーションの表示状態を更新
             const updateAuthNavigation = () => {
-                // 新しい決済システム（user-plan）と古いシステム（isLoggedIn）の両方をチェック
-                const userPlanData = localStorage.getItem('user-plan');
-                const isLoggedInOld = localStorage.getItem('isLoggedIn') === 'true';
-                const userPlanOld = localStorage.getItem('userPlan');
-                
-                let isLoggedIn = false;
-                let planType = null;
-                
-                // 新しいシステム（決済後のuser-plan）をチェック
-                if (userPlanData) {
-                    try {
-                        const userData = JSON.parse(userPlanData);
-                        if (userData && (userData.plan === 'standard' || userData.plan === 'premium')) {
-                            isLoggedIn = true;
-                            planType = userData.plan;
-                        }
-                    } catch (e) {
-                        console.warn('user-plan解析エラー:', e);
-                    }
-                }
-                
-                // 古いシステム（マジックリンクログイン）をチェック
-                if (!isLoggedIn && (isLoggedInOld || userPlanOld)) {
-                    isLoggedIn = true;
-                    planType = userPlanOld || 'free';
-                }
+                // 判定は単一源 navAuthState.js（プラン名の綴り違いで有料会員が未ログイン扱いになるのを防ぐ）
+                const _auth = readNavAuthState();
+                const isLoggedIn = _auth.loggedIn;
+                const planType = (_auth.plan || '').toLowerCase();
                 
                 // ナビゲーション要素を取得
                 const navSignup = document.getElementById('nav-signup');
@@ -1082,106 +1081,8 @@ const fullTitle = pageTitle
                 const mobileNavDashboard = document.getElementById('mobile-nav-dashboard');
                 const mobileNavSeparator = document.getElementById('mobile-nav-separator');
                 
-                // ログアウトボタンを追加
-                if (!document.getElementById('nav-logout') && isLoggedIn) {
-                    const navMenu = document.getElementById('nav-menu');
-                    if (navMenu) {
-                        const logoutLi = document.createElement('li');
-                        logoutLi.id = 'nav-logout';
-                        logoutLi.className = 'nav-auth-item';
-                        
-                        const logoutLink = document.createElement('a');
-                        logoutLink.href = '#';
-                        logoutLink.onclick = (e) => { e.preventDefault(); logout(); return false; };
-                        logoutLink.className = 'logout-link';
-                        
-                        // スタイルを直接適用（確実に表示されるように）
-                        logoutLink.style.cssText = `
-                            background: rgba(239, 68, 68, 0.1) !important;
-                            color: #ef4444 !important;
-                            border: 1px solid rgba(239, 68, 68, 0.3) !important;
-                            padding: 8px 10px !important;
-                            border-radius: 6px !important;
-                            display: flex !important;
-                            align-items: center !important;
-                            gap: 5px !important;
-                            white-space: nowrap !important;
-                            font-weight: 500 !important;
-                            font-size: 0.9rem !important;
-                            text-decoration: none !important;
-                            transition: all 0.3s ease !important;
-                            position: relative !important;
-                        `;
-                        
-                        // ホバーイベントを追加
-                        logoutLink.addEventListener('mouseenter', function() {
-                            this.style.background = 'rgba(239, 68, 68, 0.2)';
-                            this.style.borderColor = 'rgba(239, 68, 68, 0.5)';
-                            this.style.transform = 'translateY(-2px)';
-                            this.style.boxShadow = '0 4px 8px rgba(239, 68, 68, 0.2)';
-                        });
-                        
-                        logoutLink.addEventListener('mouseleave', function() {
-                            this.style.background = 'rgba(239, 68, 68, 0.1)';
-                            this.style.borderColor = 'rgba(239, 68, 68, 0.3)';
-                            this.style.transform = 'translateY(0)';
-                            this.style.boxShadow = 'none';
-                        });
-                        
-                        logoutLink.innerHTML = `<span class="nav-icon">🚪</span> <span class="nav-text">ログアウト</span>`;
-                        
-                        logoutLi.appendChild(logoutLink);
-                        navMenu.appendChild(logoutLi);
-                    }
-                    
-                    // モバイルメニューにもログアウトボタンを追加
-                    const mobileNavMenu = document.querySelector('#mobile-nav-menu ul');
-                    if (mobileNavMenu && !document.getElementById('mobile-nav-logout')) {
-                        const mobileLogoutLi = document.createElement('li');
-                        mobileLogoutLi.id = 'mobile-nav-logout';
-                        mobileLogoutLi.className = 'nav-auth-item';
-                        
-                        const mobileLogoutLink = document.createElement('a');
-                        mobileLogoutLink.href = '#';
-                        mobileLogoutLink.onclick = (e) => {
-                            e.preventDefault();
-                            document.getElementById('mobile-nav-menu').classList.remove('active');
-                            logout();
-                            return false;
-                        };
-                        
-                        // モバイルログアウトボタンのスタイルを直接適用
-                        mobileLogoutLink.style.cssText = `
-                            display: flex !important;
-                            align-items: center !important;
-                            gap: 12px !important;
-                            padding: 15px 20px !important;
-                            color: #ef4444 !important;
-                            text-decoration: none !important;
-                            font-weight: 500 !important;
-                            transition: all 0.3s ease !important;
-                            position: relative !important;
-                            overflow: hidden !important;
-                            background: rgba(239, 68, 68, 0.1) !important;
-                        `;
-                        
-                        // モバイルホバーイベント
-                        mobileLogoutLink.addEventListener('mouseenter', function() {
-                            this.style.backgroundColor = 'rgba(239, 68, 68, 0.2)';
-                            this.style.paddingLeft = '30px';
-                        });
-                        
-                        mobileLogoutLink.addEventListener('mouseleave', function() {
-                            this.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
-                            this.style.paddingLeft = '20px';
-                        });
-                        
-                        mobileLogoutLink.innerHTML = `<span class="mobile-nav-icon" style="font-size: 1.2rem; filter: drop-shadow(0 2px 4px rgba(239, 68, 68, 0.2)); transition: transform 0.3s ease;">🚪</span> ログアウト`;
-                        
-                        mobileLogoutLi.appendChild(mobileLogoutLink);
-                        mobileNavMenu.appendChild(mobileLogoutLi);
-                    }
-                }
+                // ナビのログアウトは置かない（サーバーのセッションを消さない不完全な実装だったため、
+                // ログアウトはマイページの 1 実装だけ・navAuthState.test.mjs）
                 
                 if (isLoggedIn) {
                     // ログイン済み：マイページとログアウトを表示、ログイン/登録を非表示
@@ -1213,12 +1114,6 @@ const fullTitle = pageTitle
                     if (mobileNavDashboard) mobileNavDashboard.style.display = 'none';
                     if (mobileNavSeparator) mobileNavSeparator.style.display = 'block';
                     
-                    // ログアウトボタンを削除
-                    const logoutBtn = document.getElementById('nav-logout');
-                    if (logoutBtn) logoutBtn.remove();
-                    
-                    const mobileLogoutBtn = document.getElementById('mobile-nav-logout');
-                    if (mobileLogoutBtn) mobileLogoutBtn.remove();
                 }
             };
             
@@ -1422,23 +1317,7 @@ const fullTitle = pageTitle
             }
         }
 
-        // グローバルログアウト関数
-        window.logout = function() {
-            // 全てのログイン情報をクリア
-            localStorage.removeItem('user-plan');
-            localStorage.removeItem('isLoggedIn');
-            localStorage.removeItem('userPlan');
-            localStorage.removeItem('userData');
-            localStorage.removeItem('userEmail');
-            
-            // ナビゲーション更新イベントを発火
-            window.dispatchEvent(new CustomEvent('userLoggedOut'));
-            
-            // ホームページにリダイレクト
-            setTimeout(() => {
-                window.location.href = '/';
-            }, 500);
-        };
+        // グローバルログアウト関数は置かない（ログアウトはマイページの 1 実装だけ）
         
         // スムーススクロール
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
@@ -1558,5 +1437,6 @@ const fullTitle = pageTitle
             });
         });
     </script>
+  <BankApplicationEmailLock />
 </body>
 </html>

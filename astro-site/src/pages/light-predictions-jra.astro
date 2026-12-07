@@ -1,6 +1,20 @@
 ---
 import { UMATAN_JRA } from '../lib/marketing/siteHitRate.js';
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../components/SessionKeepAlive.astro';
+// 有料ページの認可（2026-12-07・7/31 版の画面へ戻す）: ak_session と Airtable の正本でサーバーが判定する。
+// 通らなければ 7/31 版と同じ案内（料金プランを見る / ログイン）をサーバーで描く（ログイン画面へ送らない・
+// 有料本文は AccessControl が描画しない＝ HTML に含めない）。一時障害だけは 503（再ログインを促さない）。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: 'standard',
+  env: process.env,
+});
+if (!gate.ok && isTransientDenyReason(gate.reason)) return gate.response;
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
+// 三連複の買い目は三連複の権利がある会員にだけ描く（馬単だけの会員の HTML に入れない）
+const canViewSanrenpukuBets = gate.ok && gate.entitlements?.canViewSanrenpuku === true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AccordionClickClose from '../components/AccordionClickClose.astro';
 import RaceAccordionClickClose from '../components/RaceAccordionClickClose.astro';
@@ -167,7 +181,8 @@ const latestResult = getLatestDayDataJra();
 ---
 
 <BaseLayout title="ライト会員予想 - 中央競馬（JRA）" description={`AI技術による${venueListLabel}メインレースの馬単買い目付き予想。機械学習モデルによる高精度予想のライト版を提供中。`}>
-    <AccessControl requiredPlan="standard">
+    <AccessControl requiredPlan="standard" serverVerified={gate.ok === true} serverTier={gate.entitlements?.effectiveTier || ''} serverDenied={!gate.ok} serverDenyReason={gate.reason}>
+      {gate.ok && <SessionKeepAlive />}
         <div class="page-container">
         <!-- ヘッダーセクション -->
         <div class="header-section">

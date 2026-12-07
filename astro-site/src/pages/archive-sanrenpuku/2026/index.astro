@@ -1,5 +1,15 @@
 ---
-export const prerender = true;
+export const prerender = false;
+import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../../lib/auth/paidPageGate.js';
+import SessionKeepAlive from '../../../components/SessionKeepAlive.astro';
+// 会員専用の三連複実績（2026-09-02 からサーバーで判定）。通らなければ 7/31 版の会員専用ページと同じ行き先へ 302。一時障害だけは 503。
+const gate = await gatePaidPage({
+  request: Astro.request,
+  requiredPlan: SANRENPUKU_ARCHIVE_PLANS,
+  env: process.env,
+});
+if (!gate.ok) return isTransientDenyReason(gate.reason) ? gate.response : Astro.redirect('/premium-prediction/nankan/', 302);
+for (const [k, v] of Object.entries(PAID_PAGE_HEADERS)) Astro.response.headers.set(k, v);
 import archiveData2026_01 from '../../../data/archiveSanrenpukuResults_2026-01.json';
 import archiveData2026_02 from '../../../data/archiveSanrenpukuResults_2026-02.json';
 import archiveData2026_03 from '../../../data/archiveSanrenpukuResults_2026-03.json';
@@ -332,6 +342,7 @@ const yearHitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 1
   </style>
 </head>
 <body>
+    <SessionKeepAlive />
   <div class="container">
     <div class="header">
       <h1 class="title">🏆 2026年 三連複的中実績アーカイブ</h1>
