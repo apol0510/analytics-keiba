@@ -1,14 +1,10 @@
 /**
- * discontinuedBankProducts.js — 銀行振込で販売を終了した商品の申込を止める（純粋）
+ * discontinuedBankProducts.js — 銀行振込で受け付けない商品の判定（純粋）
  *
- * 2026-10-02 MK 確定:
- *   - Premium の**月払い**（30 日 ¥18,000）の銀行振込は新規受付停止 → 月額は Stripe（カード）だけ
- *   - **Light は新規募集停止**。既存の**有料 Light 会員**の更新・再開だけ銀行振込で受け付ける
- *     （永久無料 Light・無償付与の Light は「有料 Light 会員」ではない＝購入導線とは分離。既存の閲覧権は変えない）
- *
- * 当初は「入金後の報告なので拒否せず管理者へ警告」だったが、2026-10-02 の CTA 横断監査の確定仕様で
- * **URL 直打ち・旧ページからの申込もサーバー側で成立させない（fail closed）**に変更した。
- * 万一入金済みの方には、問い合わせ（返金・Stripe への切替）へ案内する。
+ * 2026-12-07 MK 決定（7/31 版の商品構成・価格へ戻す）:
+ *   - Light ¥4,980/30日 の新規申込と Premium 月払い ¥18,000/30日 を、7/31 版と同じく銀行振込で受け付ける
+ *     （2026-10-02 の「Light 新規停止・Premium 月払いの振込停止」は置き換え）。
+ *   - 今は止める商品がない。止める商品が出たら、ここに判定を足す（申込 Function はメール送信・書き込みより前に 409 で止める）。
  */
 import { normalizePlan } from '../auth/planNormalization.js';
 
@@ -26,36 +22,10 @@ export function isPaidLightMember(fields) {
 
 /**
  * 申込を受け付けてよいか。
- * @param {{ planName: string, planType: string, fields: object|null, lookupFailed?: boolean }} input
- *   fields: 申込者の Customers（無ければ null）/ lookupFailed: 照会に失敗した（Light は判定できない＝止める）
+ * @param {{ planName: string, planType: string, fields?: object|null, lookupFailed?: boolean }} _input
  * @returns {{ ok: true } | { ok: false, code: string, message: string }}
  */
-export function decideBankProductAvailability({ planName, planType, fields, lookupFailed = false } = {}) {
-  const plan = normalizePlan(String(planName || ''));
-  const type = String(planType || '').trim().toLowerCase();
-  if (plan === 'premium' && type === 'monthly') {
-    return {
-      ok: false,
-      code: DISCONTINUED_CODE.PREMIUM_MONTHLY,
-      message: '月払いのお申し込みは受付を終了しました。Premium は料金ページの年払い・買い切り（銀行振込）からお申し込みください。既にお振込み済みの場合はお問い合わせください。',
-    };
-  }
-  if (plan === 'light') {
-    if (lookupFailed) {
-      return {
-        ok: false,
-        code: DISCONTINUED_CODE.LIGHT_UNVERIFIED,
-        message: 'ただいまご契約状況を確認できませんでした。時間をおいて再度お試しいただくか、お問い合わせください。',
-      };
-    }
-    if (!isPaidLightMember(fields)) {
-      return {
-        ok: false,
-        code: DISCONTINUED_CODE.LIGHT_NEW,
-        message: 'Light プランは新規のお申し込みを終了しました。料金ページの Premium（年払い・買い切り）をご覧ください。既にお振込み済みの場合はお問い合わせください。',
-      };
-    }
-  }
+export function decideBankProductAvailability(_input = {}) {
   return { ok: true };
 }
 

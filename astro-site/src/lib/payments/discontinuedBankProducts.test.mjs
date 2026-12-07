@@ -1,14 +1,14 @@
-// 2026-10-02 MK 確定: Light 新規募集停止・Premium 月払いの銀行振込停止（サーバー側 fail closed）
+// MK 2026-12-07: 7/31 版の商品構成へ戻す（Light 新規・Premium 月払いの銀行振込を受け付ける。2026-10-02 の停止は置き換え）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { decideBankProductAvailability, isPaidLightMember, DISCONTINUED_CODE } from './discontinuedBankProducts.js';
+import { decideBankProductAvailability, isPaidLightMember } from './discontinuedBankProducts.js';
 
-test('Premium 月払いの銀行振込は受け付けない（月額は Stripe）', () => {
-  const d = decideBankProductAvailability({ planName: 'Premium', planType: 'Monthly', fields: null });
-  assert.equal(d.ok, false);
-  assert.equal(d.code, DISCONTINUED_CODE.PREMIUM_MONTHLY);
+const fnSrc = () => readFileSync(fileURLToPath(new URL('../../../netlify/functions/bank-transfer-application.js', import.meta.url)), 'utf8');
+
+test('Premium 月払い ¥18,000 の銀行振込を受け付ける（MK 2026-12-07・7/31 版の商品構成）', () => {
+  assert.equal(decideBankProductAvailability({ planName: 'Premium', planType: 'Monthly', fields: null }).ok, true);
 });
 
 test('Premium 年払い・買い切り・三連複は従来どおり受け付ける', () => {
@@ -17,31 +17,24 @@ test('Premium 年払い・買い切り・三連複は従来どおり受け付け
   }
 });
 
-test('Light: 新規（未登録・無料・期限切れ無料・無償付与）は受け付けない', () => {
+test('Light ¥4,980 は新規（未登録・無料・無償付与）も既存の有料 Light 会員も受け付ける（MK 2026-12-07）', () => {
   for (const fields of [
     null,
     { 'プラン': 'Free' },
-    { 'プラン': 'Light' }, // 支払い実績なし（無償付与 / 永久無料の Light）
-    { 'プラン': 'Free', LightGrantUntil: '2099-01-01', PaidAt: '' },
+    { 'プラン': 'Light' },
+    { 'プラン': 'Light', PaidAt: '2026-09-01T00:00:00Z', '有効期限': '2026-10-01' },
   ]) {
-    const d = decideBankProductAvailability({ planName: 'Light', planType: 'Monthly', fields });
-    assert.equal(d.ok, false, JSON.stringify(fields));
-    assert.equal(d.code, DISCONTINUED_CODE.LIGHT_NEW);
+    assert.equal(decideBankProductAvailability({ planName: 'Light', planType: 'Monthly', fields }).ok, true, JSON.stringify(fields));
   }
-});
-
-test('Light: 既存の有料 Light 会員の更新・再開は受け付ける（期限切れ後の再開も）', () => {
-  assert.equal(decideBankProductAvailability({ planName: 'Light', planType: 'Monthly', fields: { 'プラン': 'Light', PaidAt: '2026-09-01T00:00:00Z', '有効期限': '2026-10-01' } }).ok, true);
   assert.equal(isPaidLightMember({ 'プラン': 'Standard', PaidAt: 'x' }), true);
 });
 
-test('Light: 会員の確認ができないときは受け付けない（fail closed）', () => {
-  const d = decideBankProductAvailability({ planName: 'Light', planType: 'Monthly', fields: null, lookupFailed: true });
-  assert.equal(d.code, DISCONTINUED_CODE.LIGHT_UNVERIFIED);
+test('申込 Function は Light の申込にログインを求めない（7/31 版と同じ）', () => {
+  assert.doesNotMatch(fnSrc(), /LOGIN_REQUIRED\.lightMessage/);
 });
 
 test('申込 Function は判定をメール送信・Airtable 書き込みより前に行い、止めたら 409 で返す', () => {
-  const src = readFileSync(fileURLToPath(new URL('../../../netlify/functions/bank-transfer-application.js', import.meta.url)), 'utf8');
+  const src = fnSrc();
   const gate = src.indexOf('decideBankProductAvailability({');
   assert.ok(gate > 0);
   for (const effect of ["fetch('https://api.sendgrid.com/v3/mail/send'", "method: 'PATCH'", "method: 'POST',\n", 'createReservation(', 'recordOrderOnApplication(']) {
