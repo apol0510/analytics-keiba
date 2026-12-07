@@ -21,6 +21,7 @@ const races = (r) => `${Number(r.races).toLocaleString('ja-JP')}レース`;
  * 最下部の算定条件の文。載せる回収率が無ければ null。
  * premiumPlus: { from, to, races } … Premium Plus の期待リターン（premiumPlusResults.js の computeStats().rate）
  */
+/** nankan / jra: 回収率の要約（from・to・races）。nankan は配列（複数の期間）でもよい */
 export function buildRecoveryFooterItems({
   nankan = null, jra = null, deliveredNankan = null, deliveredJra = null, article = null, premiumPlus = null,
 } = {}) {
@@ -29,12 +30,19 @@ export function buildRecoveryFooterItems({
     const tiers = SIMULATION_V2.tiers.join('・');
     items.push(`払戻の確定後に、その日の払戻に応じて 1 レースの購入点数を ${tiers} 点から選び、`
       + `払戻合計 ÷（レース数 × 点数 × ${SIMULATION_V2.unitYen}円）で計算しています${article ? '' : '（的中は本線＋抑え）'}。`);
+    // 南関は期間を複数に分けて渡せる（実績の年・月のカード: 旧基準の月と 2026-04-15 以降を別の範囲で書く）
+    const many = (label, r) => {
+      const list = (Array.isArray(r) ? r : [r]).filter(Boolean);
+      if (!list.length) return null;
+      const total = list.reduce((n, x) => n + Number(x.races), 0);
+      return `${label} ${list.map(span).join('・')}（${races({ races: total })}）`;
+    };
     const periods = article
       ? `南関 ${span(article)}（${races(article)}）`
-      : [nankan && `南関 ${span(nankan)}（${races(nankan)}）`, jra && `中央 ${span(jra)}（${races(jra)}）`].filter(Boolean).join('・');
+      : [many('南関', nankan), many('中央', jra)].filter(Boolean).join('・');
     items.push(`集計期間: ${periods}。`);
     // 配信全組の期間が集計期間と同じなら、期間を繰り返さない
-    const same = (d, r) => !article && r && d.from === r.from && d.to === r.to && d.races === r.races;
+    const same = (d, r) => !article && r && !Array.isArray(r) && d.from === r.from && d.to === r.to && d.races === r.races;
     const one = (label, d, r) => d && `${label} ${d.percent1}%${same(d, r) ? '' : `（${span(d)}・${races(d)}）`}`;
     const d = [one('南関', deliveredNankan, nankan), one('中央', deliveredJra, jra)].filter(Boolean).join('・');
     items.push(d

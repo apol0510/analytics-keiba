@@ -1,10 +1,10 @@
 ---
 import RecoveryFooter from '../../../../components/RecoveryFooter.astro';
-import { umatanRecovery } from '../../../../lib/results/recoveryMode.js';
+import { umatanRecovery, archiveCardRecovery } from '../../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry } from '../../../../lib/archiveMonthlyView.js';
+import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry, splitMonthByBasis } from '../../../../lib/archiveMonthlyView.js';
 
 export const prerender = false;
 import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
@@ -61,6 +61,8 @@ let totalHitRaces = 0;
 let totalRaces = 0;
 // 年間回収率用：現在基準の日だけを集める（年間配当と同じ基準に揃える）
 const currentBasisDays: any[] = [];
+// 月のカードに出した旧基準の日（最下部の算定条件の集計期間に使う）
+const legacyShownDays: any[] = [];
 
 const monthSummaries = months.map(month => {
   const snapshotPath = join(dataDir, `archiveResults_${year}-${month}.json`);
@@ -74,6 +76,10 @@ const monthSummaries = months.map(month => {
   const hasCurrent = current.totalRaces > 0;
   const shown = hasCurrent ? current : legacy;   // 現在基準が無い月は旧基準値を参考表示
   const hitRate = shown.totalRaces > 0 ? Math.round((shown.hitRaces / shown.totalRaces) * 100) : 0;
+  // 月の回収率: カードのほかの数値と同じ日を方式 C で数える（旧基準の月も払戻が確定していれば数える）
+  const split = splitMonthByBasis(monthData, year, month);
+  const recovery = archiveCardRecovery(hasCurrent ? split.current : split.legacy);
+  if (!hasCurrent) legacyShownDays.push(...split.legacy);
 
   // 年間集計には現在基準ぶんだけ算入
   if (hasCurrent) {
@@ -90,6 +96,7 @@ const monthSummaries = months.map(month => {
 
   return {
     month,
+    recovery,
     isLegacyReference: !hasCurrent,                 // 旧基準のみの月（参考）
     hasLegacyDays: hasCurrent && legacy.days > 0,   // 現在基準の月だが参考日を含む
     payout: shown.payout,
@@ -104,6 +111,9 @@ const yearHitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 1
 // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
 const yearRecoveryRate = umatanRecovery(currentBasisDays)?.percent ?? null;
 const hasData = months.length > 0;
+// 最下部の算定条件の集計期間（旧基準の月・2026-04-15 以降の順）。回収率を 1 つも出さないページには算定条件を置かない
+const footerPeriods = [archiveCardRecovery(legacyShownDays), archiveCardRecovery(currentBasisDays)].filter(Boolean);
+const anyRecovery = yearRecoveryRate != null || monthSummaries.some((m) => m.recovery);
 const hasCurrentBasisData = totalRaces > 0;
 
 const pageTitle = `${year}年 的中実績アーカイブ | KEIBA Analytics｜競馬アナリティクス`;
@@ -171,6 +181,12 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
                   <div class="month-stat-value">{summary.hitRate}%</div>
                   <div class="month-stat-label">的中率</div>
                 </div>
+                {summary.recovery && (
+                <div class="month-stat">
+                  <div class="month-stat-value">{summary.recovery.percent}%</div>
+                  <div class="month-stat-label">回収率</div>
+                </div>
+                )}
                 <div class="month-stat">
                   <div class="month-stat-value">{summary.daysCount}日</div>
                   <div class="month-stat-label">開催日数</div>
@@ -199,7 +215,7 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       <a href="/pricing/">プレミアム予想</a>
     </div>
   </div>
-{yearRecoveryRate != null && <RecoveryFooter />}
+{anyRecovery && <RecoveryFooter nankanPeriods={footerPeriods} />}
 </BaseLayout>
 
 <style>
@@ -369,6 +385,7 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       width: 100%;
       border: 1px solid rgba(245, 158, 11, 0.3);
       backdrop-filter: blur(8px);
+      box-sizing: border-box;
     }
 
     .view-details-button:hover {
@@ -395,7 +412,6 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
 
     @media (max-width: 768px) {
       /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
-      .view-details-button { box-sizing: border-box; }
       .title {
         font-size: 1.8rem;
       }

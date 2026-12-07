@@ -67,7 +67,7 @@ const datesOf = (entries) => entries.map((e) => e?.date).filter((d) => typeof d 
  * @returns {{ mode, rate:number, percent:number, percent1:string, points:number, investment:number, payout:number,
  *            profit:number, races:number, days:number, from:string|null, to:string|null } | null}
  */
-export function umatanRecovery(entries, mode = RECOVERY_MODE) {
+export function umatanRecovery(entries, mode = RECOVERY_MODE, { allPeriods = false } = {}) {
   const list = (Array.isArray(entries) ? entries : []).filter(Boolean);
   if (!recoveryShown(mode) || list.length === 0) return null;
   let r = null;
@@ -78,7 +78,8 @@ export function umatanRecovery(entries, mode = RECOVERY_MODE) {
     const dates = datesOf(full);
     r = { rate: s.recoveryRate, points: s.points, investment: s.investment, payout: s.payout, races: s.totalRaces, days: full.length, from: dates[0] || null, to: dates[dates.length - 1] || null };
   } else {
-    const eligible = simEligible(list);
+    // allPeriods: 実績の年・月のカード（MK 2026-12-07「回収率カード入れて」）。2026-04-15 より前の南関も、払戻が確定していれば同じ方式で数える
+    const eligible = allPeriods ? list.filter(payoutConfirmed) : simEligible(list);
     if (eligible.length === 0) return null;
     const s = simulatedSummary(eligible.map(forSimulation));
     if (!s) return null;
@@ -95,6 +96,9 @@ export function umatanRecovery(entries, mode = RECOVERY_MODE) {
     profit: r.payout - r.investment,
   };
 }
+
+/** 実績の年・月のカードの回収率（カードのほかの数値と同じ日の範囲・2026-04-15 より前の南関も数える）。数えられなければ null */
+export const archiveCardRecovery = (entries, mode = RECOVERY_MODE) => umatanRecovery(entries, mode, { allPeriods: true });
 
 /** 1 日分（archive の 1 エントリ） */
 export const umatanDayRecovery = (entry, mode = RECOVERY_MODE) => (entry ? umatanRecovery([entry], mode) : null);

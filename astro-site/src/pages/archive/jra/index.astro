@@ -315,6 +315,7 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
     display: inline-block;
     width: 100%;
     border: 1px solid rgba(245, 158, 11, 0.3);
+    box-sizing: border-box;
   }
   .view-details-button:hover {
     background: rgba(245, 158, 11, 0.25);
@@ -351,7 +352,6 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
 
   @media (max-width: 768px) {
     /* 2026-12-07 例外 9（スマホ表示の崩れ）: スマホだけ、カード・ボタンを画面幅に収める（PC の見た目は 7/31 版のまま） */
-    .view-details-button { box-sizing: border-box; }
     .year-groups, .year-group, .months-grid { grid-template-columns: minmax(0, 1fr); }
     .month-card { padding: 1.5rem; }
     .month-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
