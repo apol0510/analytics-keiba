@@ -33,8 +33,9 @@ const L = PROMO_FIELDS.light;
 const P = PROMO_FIELDS.premium;
 const iso = (ms) => new Date(ms).toISOString();
 
-const PAID_LIGHT = { Email: 'l@example.com', 'プラン': 'Light', Status: 'active', '有効期限': '2099-01-01' };
-const PAID_PREMIUM = { Email: 'p@example.com', 'プラン': 'Premium', PlanType: 'Annual', Status: 'active', '有効期限': '2099-01-01' };
+// 期間のある有料会員（期限は先の日付）。2099 年以降は買い切り（永久）扱いになり、退会後も権利が残るため使わない（#977 と同じ判定）
+const PAID_LIGHT = { Email: 'l@example.com', 'プラン': 'Light', Status: 'active', '有効期限': '2098-12-31' };
+const PAID_PREMIUM = { Email: 'p@example.com', 'プラン': 'Premium', PlanType: 'Annual', Status: 'active', '有効期限': '2098-12-31' };
 const EXPIRED_PREMIUM = { Email: 'e@example.com', 'プラン': 'Premium', PlanType: 'Annual', Status: 'active', '有効期限': '2026-01-01' };
 const FREE = { Email: 'f@example.com', 'プラン': 'Free', Status: 'active' };
 

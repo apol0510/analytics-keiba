@@ -70,7 +70,7 @@ test('Premium をご契約中の方（7/31 版）: 料金ページは全プラ�
   const fn = read('netlify/functions/bank-transfer-application.js');
   assert.match(fn, /import \{ resolveDuplicatePurchase \} from '\.\.\/\.\.\/src\/lib\/payments\/duplicatePurchase\.js';/);
   // 今の PlanType（買い切りの判定）も渡す（2026-12-07 確認用サイトの検証）
-  assert.match(fn, /resolveDuplicatePurchase\(\{\s*planName, planType, entitlements: ownedEnt, currentPlanType:/);
+  assert.match(fn, /resolveDuplicatePurchase\(\{\s*planName, planType, entitlements: ownedEnt,\s*currentPlanType:/);
 });
 
 test('旧 Light キャンペーン URL は削除し、新料金導線（/pricing/）へ 301', () => {
