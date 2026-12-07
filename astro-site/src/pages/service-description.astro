@@ -1,5 +1,9 @@
 ---
+import { subscriptionProviderCopy } from '../lib/billing/subscriptionProviderCopy.js';
+
 export const prerender = true;const pageTitle = "KEIBA Analytics - サービス内容説明資料";
+// MK 2026-12-07: 7/31 版へ回帰。月額のカード決済の決済会社名は料金ページと同じ単一源から出す（7/31 版の PAY.JP は使っていない）
+const providerCopy = subscriptionProviderCopy();
 ---
 
 <!DOCTYPE html>
@@ -432,7 +436,7 @@ export const prerender = true;const pageTitle = "KEIBA Analytics - サービス�
 
         <h3>💳 決済セキュリティ</h3>
         <div class="highlight-box">
-            PAY.JPのPCI DSS準拠システムを利用し、カード情報は当社サーバーを経由せず安全に処理されます。
+            {providerCopy.label}の決済画面を利用し、カード情報は当社サーバーを経由せず安全に処理されます。
         </div>
     </section>
 
@@ -446,7 +450,7 @@ export const prerender = true;const pageTitle = "KEIBA Analytics - サービス�
             <span class="tech-badge">Node.js 18+</span>
             <span class="tech-badge">Supabase</span>
             <span class="tech-badge">PostgreSQL</span>
-            <span class="tech-badge">PAY.JP API</span>
+            <span class="tech-badge">{providerCopy.label}</span>
             <span class="tech-badge">Netlify</span>
             <span class="tech-badge">CloudFlare CDN</span>
         </div>
@@ -456,7 +460,7 @@ export const prerender = true;const pageTitle = "KEIBA Analytics - サービス�
             <li>フロントエンド：Astro (SSG/SSR)</li>
             <li>バックエンド：Supabase (BaaS)</li>
             <li>データベース：PostgreSQL</li>
-            <li>決済：PAY.JP</li>
+            <li>決済：{providerCopy.label}</li>
             <li>ホスティング：Netlify</li>
             <li>CDN：CloudFlare</li>
         </ul>

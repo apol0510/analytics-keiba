@@ -1379,14 +1379,14 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
         </div>
         <div class="bank-item amount">
           <span class="k">振込金額</span>
-          <span class="v">¥{PRICE.toLocaleString('ja-JP')}</span>
+          <span class="v" id="ppPayAmountBank">¥{PRICE.toLocaleString('ja-JP')}</span>
         </div>
       </div>
 
       <div class="steps-box">
         <h4>📝 お申し込み手順</h4>
         <ol>
-          <li>上記の口座へ <strong>¥{PRICE.toLocaleString('ja-JP')}</strong> をお振込みください</li>
+          <li>上記の口座へ <strong id="ppPayAmountStep">¥{PRICE.toLocaleString('ja-JP')}</strong> をお振込みください</li>
           <li>振込完了後、下記フォームから必要情報をご送信ください</li>
           <li>入金確認が取れ次第、買い目の配信についてメールでご案内します</li>
         </ol>
