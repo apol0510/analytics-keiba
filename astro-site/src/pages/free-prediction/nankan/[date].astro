@@ -79,7 +79,7 @@ const markRow = (marks) => marks.filter((m) => m.kind !== 'main');
               🎯 メインレース {v.mainRace.raceNumber}R{v.mainRace.raceName && <span> {v.mainRace.raceName}</span>}
             </p>
             <p class="nda-main-bet">
-              有料版の買い目（馬単 {v.mainRace.betPoints}点）:
+              有料版の買い目（馬単{v.mainRace.betPoints != null && ` ${v.mainRace.betPoints}点`}）:
               <strong> {v.mainRace.honmei} {v.mainRace.displayArrow} {v.mainRace.displayPartners.join('・')}</strong>
             </p>
             <p class="nda-main-result">

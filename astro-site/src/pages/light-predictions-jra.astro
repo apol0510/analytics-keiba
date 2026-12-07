@@ -198,10 +198,12 @@ const latestResult = getLatestDayDataJra();
                     <div class="metric-value">{UMATAN_JRA.percent}%</div>
                     <div class="metric-label">平均的中率</div>
                 </div>
+                {RECOVERY_JRA && (
                 <div class="metric">
                     <div class="metric-value">{RECOVERY_JRA.percent}%</div>
                     <div class="metric-label">平均回収率（シミュレーション）</div>
                 </div>
+                )}
                 <div class="metric">
                     <div class="metric-value">全12R</div>
                     <div class="metric-label">対応レース数</div>
@@ -211,7 +213,7 @@ const latestResult = getLatestDayDataJra();
                     <div class="metric-label">AI 総合推奨度</div>
                 </div>
             </div>
-            <RecoveryCondition from={RECOVERY_JRA.from} to={RECOVERY_JRA.to} races={RECOVERY_JRA.totalRaces} />
+            <RecoveryCondition from={RECOVERY_JRA?.from} to={RECOVERY_JRA?.to} races={RECOVERY_JRA?.totalRaces} />
         </div>
 
         <!-- 昨日の結果セクション -->
@@ -240,10 +242,12 @@ const latestResult = getLatestDayDataJra();
                         <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
                         <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
                     </div>
+                    {yesterdayResults.recoveryRate != null && (
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
                         <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
                         <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                     </div>
+                    )}
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
                         <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
                         <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{Number(yesterdayResults.totalPayout || 0).toLocaleString()}</span>

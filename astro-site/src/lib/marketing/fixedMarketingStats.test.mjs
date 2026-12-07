@@ -88,12 +88,18 @@ test('回収率・期待リターンは旧固定値（73% / 173%）を出さず�
       assert.match(m[0], /\{[^}]*(roi|Roi|ROI)[^}]*\}/, `${p}: 期待リターンが計算値でない`);
     }
   }
-  // 7/31 版: 的中率・回収率は固定値ではなく、アーカイブから数えた値（lib/marketing/siteHitRate.js）を出す
+  // 7/31 版: 的中率は固定値ではなく、アーカイブから数えた値（lib/marketing/siteHitRate.js）を出す。
+  // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち・既定は出さない）の句 RECOVERY_ALL_PHRASE だけで差し込む
   const layout = read('src/layouts/BaseLayout.astro');
-  assert.match(layout, /import \{ UMATAN_ALL, RECOVERY_ALL \} from '\.\.\/lib\/marketing\/siteHitRate\.js';/);
-  assert.ok(layout.includes('的中率${UMATAN_ALL.percent}%、回収率${RECOVERY_ALL.percent}%（シミュレーション）'), 'BaseLayout の既定 description');
+  assert.match(layout, /import \{ UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE \} from '\.\.\/lib\/marketing\/siteHitRate\.js';/);
+  assert.ok(layout.includes('的中率${UMATAN_ALL.percent}%${RECOVERY_ALL_PHRASE}を実現'), 'BaseLayout の既定 description');
   const index = read('src/pages/index.astro');
-  assert.ok(index.includes('的中率${UMATAN_ALL.percent}%、回収率${RECOVERY_ALL.percent}%（シミュレーション）'), 'トップの meta description');
+  assert.ok(index.includes('的中率${UMATAN_ALL.percent}%${RECOVERY_ALL_PHRASE}を実現'), 'トップの meta description');
+  // 句は方式が出す値のときだけ「回収率X%（シミュレーション）」・既定（出さない）では空
+  const site = read('src/lib/marketing/siteHitRate.js');
+  assert.match(site, /recoveryPhrase = \(r\) => \(r \? `、回収率\$\{r\.percent\}%（シミュレーション）` : ''\)/);
+  assert.match(site, /RECOVERY_ALL = umatanRecovery\(/);
+  assert.doesNotMatch(site, /RECOVERY_(ALL|NANKAN|JRA) = recoveryView/, '7/31 版の 5 点の式を回収率に使わない');
   assert.match(index, /data-target=\{UMATAN_ALL\.percent1\} data-suffix="%"/);
   assert.match(read('src/pages/light-predictions.astro'), /metric-value">\{UMATAN_NANKAN\.percent\}%<\/div>\s*<div class="metric-label">平均的中率/, 'Light 南関: 平均的中率');
   assert.match(read('src/pages/light-predictions-jra.astro'), /metric-value">\{UMATAN_JRA\.percent\}%<\/div>\s*<div class="metric-label">平均的中率/, 'Light 中央: 平均的中率');
@@ -127,10 +133,12 @@ test('非採用の回収率方式の名称・数値を公開面に出さない�
       assert.match(m[0], /シミュレーション/, `${p}: 収支にシミュレーションの区別が無い: ${m[0]}`);
     }
   }
-  // 非採用の方式の回収率（211.5% / 193.7%）を置かない。7/31 版の記事の見出し（「回収率150%を目指す」）と口コミ・FAQ の
-  // 「初月から回収率100%超え」（お客様の事例）は §3 のとおり 7/31 版のまま残す
+  // 非採用の方式の回収率（211.5% / 193.7%）を置かない。7/31 版の記事の見出し（「回収率150%を目指す」）は目標の表現なので残す。
+  // 口コミ・FAQ の「初月から回収率100%超え」は根拠の無い実績数値（例外 2）なので、数値の主張だけ外す（MK 2026-12-07）
   for (const p of [...PUBLIC_UI, ...STATIC]) {
-    assert.doesNotMatch(strip(read(p)), /回収率\s*(211\.5|193\.7)\s*%/, `${p}: 非採用の方式の回収率`);
+    const s = strip(read(p));
+    assert.doesNotMatch(s, /回収率\s*(211\.5|193\.7)\s*%/, `${p}: 非採用の方式の回収率`);
+    assert.doesNotMatch(s, /初月から(回収率)?100%超え/, `${p}: 根拠の無い実績数値（初月から100%超え）`);
   }
 });
 
@@ -216,4 +224,34 @@ test('検証対象が空でない（走査漏れの防止）', () => {
   assert.ok(PUBLIC_UI.length > 100, `PUBLIC_UI ${PUBLIC_UI.length}`);
   assert.ok(PUBLIC_UI.some((p) => p.endsWith('light-predictions.astro')));
   assert.ok(PUBLIC_UI.some((p) => p.endsWith('BaseLayout.astro')));
+});
+
+test('入門講座: 会場別の値は全体と同じ式（Σ払戻 ÷ Σ購入額）・検証できない事例 32 件と戦略効果の数値は外す（MK 2026-12-07・例外 1・2）', () => {
+  // 2025-10〜12 の記録から: 大井 208.6・川崎 178.6・船橋 218.7・浦和 208.6（日別回収率の平均の値は使わない）
+  for (const n of ['01', '02', '05', '06']) {
+    const s = read(`src/pages/beginner/lesson-${n}.astro`);
+    assert.doesNotMatch(s, /206\.1|174\.7|194\.7|200\.2/, `lesson-${n}: 日別平均の会場別回収率`);
+  }
+  // 事例（lesson-03・04・06・07 の 8 件ずつ）はアーカイブに同じレース・同じ払戻が無いので、払戻・回収率・総合成績の数値を出さない
+  for (const n of ['03', '04', '06', '07']) {
+    const s = read(`src/pages/beginner/lesson-${n}.astro`);
+    const cases = s.slice(s.search(/実戦事例で学ぶ|詳細成功事例セクション/), s.indexOf('<style'));
+    assert.doesNotMatch(cases, /payout-badge [^"]+">馬単 [\d,]+円|case-payout [^"]+">払戻 [\d,]+円|class="payout">\+[\d,]+円|回収率[\d.]+%。|平均[\d,]+円|stat-value[^"]*">\+?[\d,]+円/, `lesson-${n}: 検証できない事例の数値`);
+  }
+  // lesson-07 のチェックリスト効果（215%/82% 等・月別 178/189/215%・+37%）は検証できないので数値を外す
+  const l7 = read('src/pages/beginner/lesson-07.astro');
+  assert.doesNotMatch(l7, /回収率 (215|82|201|68|198|145)%|\+37%|\+28\.3%|\+12\.5%|82\.7%|218\.6%|new Chart/, 'lesson-07: 検証できない戦略効果の数値');
+  // 点数別（3 点買い 215.4% 等）は 2025-10〜12 の記録で再現できるので残す
+  assert.match(read('src/pages/beginner/lesson-04.astro'), /215\.4%/);
+  // lesson-02 の事例 8 件はアーカイブと同じ払戻なので残す
+  assert.match(read('src/pages/beginner/lesson-02.astro'), /30,240/);
+});
+
+test('Premium Plus: 的中率は直近の鞍数、平均払戻は的中時の平均と書く（母数と合わせる・例外 1）', () => {
+  for (const p of ['src/pages/pro-demo.astro', 'src/pages/withdrawal-upsell.astro', 'src/components/BettingSelectionQA.astro', 'src/pages/premium-plus-v2.astro']) {
+    const s = read(p);
+    assert.doesNotMatch(s, /平均配当\{formatYen\(ppStats\.payout\.avg\)\}|>平均配当</, `${p}: 母数の無い「平均配当」`);
+    if (s.includes('ppStats.payout.avg')) assert.match(s, /的中時の平均払戻/, `${p}: 的中時の平均払戻`);
+    if (/ppStats\.rate\.hitRate/.test(s)) assert.match(s, /的中率（直近 \{ppStats\.rate\.races\} 鞍/, `${p}: 的中率の鞍数`);
+  }
 });

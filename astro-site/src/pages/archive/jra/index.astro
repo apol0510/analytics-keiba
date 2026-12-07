@@ -1,5 +1,6 @@
 ---
 import RecoveryCondition from '../../../components/RecoveryCondition.astro';
+import { umatanRecovery } from '../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -17,7 +18,7 @@ let allMonths: Array<{
   totalHitRaces: number;
   hitRate: string;
   totalPayout: number;
-  returnRate: string;
+  returnRate: string | null;
 }> = [];
 
 try {
@@ -45,12 +46,12 @@ try {
       entries.forEach((entry) => {
         totalRaces += entry.totalRaces;
         totalHitRaces += entry.hitRaces;
-        totalBetAmount += entry.betAmount;
         totalPayout += entry.totalPayout;
       });
 
       const hitRate = totalRaces > 0 ? ((totalHitRaces / totalRaces) * 100).toFixed(1) : '0.0';
-      const returnRate = totalBetAmount > 0 ? ((totalPayout / totalBetAmount) * 100).toFixed(1) : '0.0';
+      // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
+      const returnRate = umatanRecovery(entries)?.percent1 ?? null;
 
       allMonths.push({
         year,
@@ -137,10 +138,12 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
                 <div class="month-stat-value">{monthData.hitRate}%</div>
                 <div class="month-stat-label">的中率</div>
               </div>
+              {monthData.returnRate != null && (
               <div class="month-stat">
                 <div class={`month-stat-value ${parseFloat(monthData.returnRate) >= 100 ? 'profit' : 'loss'}`}>{monthData.returnRate}%</div>
                 <div class="month-stat-label">回収率※</div>
               </div>
+              )}
               <div class="month-stat">
                 <div class="month-stat-value">{monthData.daysCount}日</div>
                 <div class="month-stat-label">開催日数</div>

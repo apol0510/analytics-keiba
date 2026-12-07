@@ -160,7 +160,7 @@ const templateOf = (s) => s.replace(/^---[\s\S]*?^---/m, '')
   .replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
   .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
 
-test('実績ページ（7/31 版）は回収率を「シミュレーション」の表記と算定条件つきで出す・値は記録された購入点数から数える', () => {
+test('実績ページ（7/31 版）は回収率を出すとき「シミュレーション」の表記と算定条件つき・値は表示方式（recoveryMode.js）から出す', () => {
   for (const p of NO_RATE_PAGES) {
     const t = templateOf(read(p));
     if (!/回収率/.test(t)) continue; // 7/31 版で回収率を出していないページ（南関アーカイブの入口）
@@ -170,10 +170,18 @@ test('実績ページ（7/31 版）は回収率を「シミュレーション」
   for (const p of ['src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/archive/jra/[year]/[month]/index.astro']) {
     assert.match(templateOf(read(p)), /回収率/, `${p}: 7/31 版の月間回収率が無い`);
   }
-  // 値を出す lib はデータに記録された 7/31 版の値（returnRate / recoveryRate・totalBetPoints）を使い、AI レース別算定を画面につながない
+  // MK 2026-12-07: 7/31 版の「1 レース 5 点」の記録値（returnRate・totalBetPoints）は配信の買い目の点数と合わないので使わない。
+  //   値は表示方式の切り替え（results/recoveryMode.js）だけから出す（lib から aiBetPoints を直接つながない）
   for (const p of ['src/lib/resultsShowcase.js', 'src/lib/archive-utils.js']) {
-    assert.doesNotMatch(read(p), /results\/aiBetPoints\.js/, `${p}: 7/31 版に無い算定を画面につないでいる`);
-    assert.match(read(p), /totalBetPoints/, `${p}: 記録された購入点数を読んでいない`);
+    const all = read(p);
+    // 馬単の部分（archive-utils の三連複の関数は SANRENPUKU_RECOVERY_SHOWN で止める）
+    const s = all.includes('export function getLatestSanrenpukuDayData(') ? all.slice(0, all.indexOf('export function getLatestSanrenpukuDayData(')) : all;
+    assert.doesNotMatch(s, /results\/aiBetPoints\.js/, `${p}: 切り替えを通らずに算定を画面につないでいる`);
+    assert.match(all, /results\/recoveryMode\.js/, `${p}: 表示方式の切り替えを通っていない`);
+    assert.doesNotMatch(s, /(latestData|dayEntry)\.(returnRate|recoveryRate)/, `${p}: 5 点の記録値の回収率を読んでいる`);
+  }
+  for (const p of NO_RATE_PAGES) {
+    assert.doesNotMatch(read(p), /\.(returnRate|recoveryRate) \?\?|betAmount|r\.betPoints\)|race\.betPoints\)/, `${p}: 5 点の記録値で回収率を数えている`);
   }
 });
 
@@ -193,28 +201,33 @@ test('回収率の色分けは 7/31 版のとおり（100% 以上を profit・�
   }
 });
 
-test('同じ日・同じデータなら、ショーケースの回収率は 7/31 版の算定（合計配当 ÷ 購入点数 × 100 円）と一致する', async () => {
+test('ショーケース・「昨日の結果」の回収率と購入点数は表示方式（recoveryMode.js）の値と一致する（既定は出さない）', async () => {
   const { buildShowcaseDay } = await import('../resultsShowcase.js');
+  const { umatanDayRecovery, umatanDayPointsShown, RECOVERY_MODE, RECOVERY_MODES } = await import('./recoveryMode.js');
   for (const f of ['src/data/archiveResults.json', 'src/data/archiveResultsJra.json']) {
     for (const day of JSON.parse(read(f)).slice(0, 10)) {
       const sd = buildShowcaseDay(day);
-      if (!sd || !(sd.totalBetPoints > 0)) continue;
-      const calc = Math.round((day.totalPayout / (sd.totalBetPoints * 100)) * 1000) / 10;
-      assert.ok(Math.abs(Number(sd.recoveryRate) - calc) <= 0.1, `${f} ${day.date}: ショーケースの回収率 ${sd.recoveryRate} ≠ ${calc}`);
+      if (!sd) continue;
+      assert.equal(sd.recoveryRate, umatanDayRecovery(day)?.rate ?? null, `${f} ${day.date}: 回収率`);
+      assert.equal(sd.totalBetPoints, umatanDayPointsShown(day), `${f} ${day.date}: 購入点数`);
+      if (RECOVERY_MODE === RECOVERY_MODES.HIDDEN) {
+        assert.equal(sd.recoveryRate, null);
+        assert.equal(sd.totalBetPoints, null);
+      }
     }
   }
-  // 「昨日の結果」（Light ページ等）も同じ記録値（JSON の returnRate / recoveryRate）を読む（7/31 版）
   const utils = read('src/lib/archive-utils.js');
   const yesterday = utils.slice(utils.indexOf('export function convertToYesterdayResults('), utils.indexOf('export function getLatestSanrenpukuDayData('));
-  assert.equal((yesterday.match(/latestData\.returnRate \?\? latestData\.recoveryRate/g) || []).length, 2, '南関・中央の両方で記録値を使う');
+  assert.equal((yesterday.match(/umatanDayRecovery\(latestData\)\?\.rate \?\? null/g) || []).length, 2, '南関・中央の両方で表示方式の値を使う');
 });
 
-test('ショーケースのメインレースの「馬単 N点」は 7/31 版のとおりデータの点数から出す（固定値を書かない）', () => {
+test('メインレースの「馬単 N点」は表示方式が点数を出すときだけ（記録の 5 点を出さない・固定値を書かない）', () => {
   for (const p of ['src/pages/results-showcase/jra.astro', 'src/pages/results-showcase/nankan.astro']) {
     const src = read(p);
-    assert.match(src, /馬単 \{g\.mainRace\.betPoints\}点/, `${p}: 7/31 版の表記`);
+    assert.ok(src.includes('馬単{g.mainRace.betPoints != null && ` ${g.mainRace.betPoints}点`}'), `${p}: 7/31 版の表記（点数は出すときだけ）`);
     assert.doesNotMatch(src, /馬単 \d+点/, `${p}: 点数の直書き`);
   }
+  assert.match(read('src/lib/resultsShowcase.js'), /betPoints: racePointsShown\(race\)/);
 });
 
 test('Premium の少ない買い目・通常買い目は実績算定に引きずられない・第 3 の買い目を足さない', () => {

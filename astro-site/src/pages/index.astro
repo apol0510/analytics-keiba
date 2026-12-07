@@ -1,5 +1,6 @@
 ---
-import { UMATAN_ALL, RECOVERY_ALL } from '../lib/marketing/siteHitRate.js';
+import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../lib/marketing/siteHitRate.js';
+import { umatanDayRecovery, umatanDayPointsShown, racePointsShown } from '../lib/results/recoveryMode.js';
 import { OWN_INDEX_FACTORS } from '../utils/ownIndex.js';
 import RecoveryCondition from '../components/RecoveryCondition.astro';
 // 静的プリレンダリング: output:'server' 下では prerender 無印 = SSR(毎回 ~1秒) になるため
@@ -38,11 +39,8 @@ const latestResult = getLatestDayData();
 // 昨日の結果データを作成 (新フィールド名: bettingPoints / isHit / umatan.payout / returnRate)
 const yesterdayResults = latestResult ? (() => {
     const races = Array.isArray(latestResult.races) ? latestResult.races : [];
-    const totalBetPoints = races.reduce((sum, r) => sum + (r.bettingPoints || r.betPoints || 0), 0);
-    const jsonRate = latestResult.returnRate ?? latestResult.recoveryRate;
-    const fallbackRate = totalBetPoints > 0
-        ? Math.round((latestResult.totalPayout / (totalBetPoints * 100)) * 100)
-        : 0;
+    // 回収率・購入点数は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
+    const totalBetPoints = umatanDayPointsShown(latestResult);
     return {
         date: `${parseInt(latestResult.month)}月${parseInt(latestResult.day)}日`,
         track: latestResult.venue,
@@ -51,7 +49,7 @@ const yesterdayResults = latestResult ? (() => {
         hitRate: latestResult.totalRaces > 0 ? Math.round((latestResult.hitRaces / latestResult.totalRaces) * 100) : 0,
         totalPayout: latestResult.totalPayout,
         totalBetPoints,
-        recoveryRate: jsonRate ?? fallbackRate,
+        recoveryRate: umatanDayRecovery(latestResult)?.rate ?? null,
         results: races.map(race => ({
             raceNumber: race.raceNumber,
             result: (race.isHit ?? race.hit) ? 'win' : 'lose',
@@ -73,11 +71,7 @@ const latestJraResult = getLatestJraDayData();
 
 const yesterdayJraResults = latestJraResult ? (() => {
     const races = Array.isArray(latestJraResult.races) ? latestJraResult.races : [];
-    const totalBetPoints = races.reduce((sum, r) => sum + (r.bettingPoints || r.betPoints || 0), 0);
-    const jsonRate = latestJraResult.returnRate ?? latestJraResult.recoveryRate;
-    const fallbackRate = totalBetPoints > 0
-        ? Math.round((latestJraResult.totalPayout / (totalBetPoints * 100)) * 100)
-        : 0;
+    const totalBetPoints = umatanDayPointsShown(latestJraResult);
     // venues は文字列配列（例: ['京都','東京','福島']）か単一会場名
     const trackLabel = Array.isArray(latestJraResult.venues) && latestJraResult.venues.length > 0
         ? latestJraResult.venues.join('・')
@@ -90,7 +84,7 @@ const yesterdayJraResults = latestJraResult ? (() => {
         hitRate: latestJraResult.totalRaces > 0 ? Math.round((latestJraResult.hitRaces / latestJraResult.totalRaces) * 100) : 0,
         totalPayout: latestJraResult.totalPayout,
         totalBetPoints,
-        recoveryRate: jsonRate ?? fallbackRate,
+        recoveryRate: umatanDayRecovery(latestJraResult)?.rate ?? null,
     };
 })() : null;
 
@@ -248,7 +242,7 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
 const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || ''}${enhancedRaceInfo?.raceName !== 'レース情報未検出' && enhancedRaceInfo?.raceName ? ' ' + enhancedRaceInfo.raceName : ''}`;
 ---
 
-<BaseLayout title="AI競馬予想で投資効率を最大化" description={`KEIBA Analytics（競馬アナリティクス）— 中央競馬・地方競馬をAIで分析。AI総合指数による高精度予想で的中率${UMATAN_ALL.percent}%、回収率${RECOVERY_ALL.percent}%（シミュレーション）を実現。`}>
+<BaseLayout title="AI競馬予想で投資効率を最大化" description={`KEIBA Analytics（競馬アナリティクス）— 中央競馬・地方競馬をAIで分析。AI総合指数による高精度予想で的中率${UMATAN_ALL.percent}%${RECOVERY_ALL_PHRASE}を実現。`}>
             <!-- Hero Key Visual（ファーストビュー / PC・モバイルで切替） -->
             <section class="hero-keyvisual">
                 <picture>
@@ -272,7 +266,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                 <h1 class="hero-title">AI競馬予想で投資効率を最大化</h1>
                 <p class="hero-subtitle">
                     能力指数 × 先行力・前走・騎手・上がりの独自AI評価で<br>
-                    的中率{UMATAN_ALL.percent}%、回収率{RECOVERY_ALL.percent}%（シミュレーション）を実現
+                    的中率{UMATAN_ALL.percent}%{RECOVERY_ALL_PHRASE}を実現
                 </p>
                 <p class="hero-description">
                     従来の感覚的予想から、データサイエンスによる科学的投資へ。<br>
@@ -296,6 +290,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                         </div>
 
                         <!-- Average Return Rate -->
+                        {RECOVERY_ALL && (
                         <div class="stats-card" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(59, 130, 246, 0.15) 100%); padding: 20px 15px; border-radius: 10px; text-align: center; border: 2px solid rgba(16, 185, 129, 0.2); transition: transform 0.3s, box-shadow 0.3s;">
                             <div class="stats-number" data-target={RECOVERY_ALL.percent} data-suffix="%" style="font-size: 2.2rem; font-weight: 800; color: var(--success-color); margin-bottom: 8px; text-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);">
                                 {RECOVERY_ALL.percent}%
@@ -307,6 +302,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 投資効率最大化（シミュレーション）
                             </div>
                         </div>
+                        )}
 
                         <!-- Features -->
                         <div class="stats-card" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%); padding: 20px 15px; border-radius: 10px; text-align: center; border: 2px solid rgba(16, 185, 129, 0.2); transition: transform 0.3s, box-shadow 0.3s;">
@@ -321,7 +317,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                             </div>
                         </div>
                     </div>
-                    <RecoveryCondition from={RECOVERY_ALL.from} to={RECOVERY_ALL.to} races={RECOVERY_ALL.totalRaces} />
+                    <RecoveryCondition from={RECOVERY_ALL?.from} to={RECOVERY_ALL?.to} races={RECOVERY_ALL?.totalRaces} />
                 </div>
             </section>
 
@@ -385,14 +381,18 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
                                 <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
                             </div>
+                            {yesterdayResults.recoveryRate != null && (
                             <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
                                 <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
                                 <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                             </div>
+                            )}
+                            {yesterdayResults.totalBetPoints != null && (
                             <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
                                 <span style="color: #94a3b8; font-size: 0.9rem;">🎯 合計購入点数:</span>
                                 <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.totalBetPoints}点</span>
                             </div>
+                            )}
                             <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
                                 <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
                                 <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
@@ -401,11 +401,11 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
 
                         <!-- レース一覧（的中レースのみ表示） -->
                         <div style="display: grid; gap: 12px;">
-                            {latestResult?.races?.filter(race => race.hit).map(race => (
+                            {latestResult?.races?.filter(race => race.isHit ?? race.hit).map(race => (
                                 <div class="yesterday-race-card">
                                     <div class="yesterday-race-info">
                                         <div style="font-size: 1.2rem; font-weight: bold; color: #fbbf24; min-width: 3rem;">
-                                            {race.raceNumber}
+                                            {/^\d+$/.test(String(race.raceNumber)) ? `${race.raceNumber}R` : race.raceNumber}
                                         </div>
                                         <div style="color: #94a3b8; font-size: 0.85rem; font-weight: 400; opacity: 0.8;">
                                             {race.raceName}
@@ -416,10 +416,10 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                             ✅ 的中
                                         </div>
                                         <div class="bet-info" style="color: #8b5cf6; font-size: 0.9rem; font-weight: 600;">
-                                            {race.betType}{race.betPoints}点
+                                            {race.betType}{racePointsShown(race) != null && `${racePointsShown(race)}点`}
                                         </div>
                                         <div class="payout" style="font-size: 1.2rem; font-weight: bold; color: #fbbf24; text-align: right;">
-                                            ¥{race.payout.toLocaleString()}
+                                            ¥{Number(race.umatan?.payout ?? race.payout ?? 0).toLocaleString()}
                                         </div>
                                     </div>
                                 </div>
@@ -458,14 +458,18 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                     <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
                                     <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.hitRate}%</span>
                                 </div>
+                                {yesterdayJraResults.recoveryRate != null && (
                                 <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
                                     <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
                                     <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.recoveryRate}%</span>
                                 </div>
+                                )}
+                                {yesterdayJraResults.totalBetPoints != null && (
                                 <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
                                     <span style="color: #94a3b8; font-size: 0.9rem;">🎯 合計購入点数:</span>
                                     <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.totalBetPoints}点</span>
                                 </div>
+                                )}
                                 <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
                                     <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
                                     <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>

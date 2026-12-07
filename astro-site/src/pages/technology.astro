@@ -78,16 +78,18 @@ const featureCount = OWN_INDEX_FACTORS.length + 1;
                     <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">{UMATAN_ALL.percent1}%</div>
                     <div style="color: var(--accent-text-color); font-size: 0.9rem;">総合精度</div>
                 </div>
+                {RECOVERY_ALL && (
                 <div>
                     <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">{RECOVERY_ALL.percent}%</div>
                     <div style="color: var(--accent-text-color); font-size: 0.9rem;">平均回収率（シミュレーション）</div>
                 </div>
+                )}
                 <div>
                     <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">{featureCount}</div>
                     <div style="color: var(--accent-text-color); font-size: 0.9rem;">特徴量数</div>
                 </div>
             </div>
-            <RecoveryCondition from={RECOVERY_ALL.from} to={RECOVERY_ALL.to} races={RECOVERY_ALL.totalRaces} />
+            <RecoveryCondition from={RECOVERY_ALL?.from} to={RECOVERY_ALL?.to} races={RECOVERY_ALL?.totalRaces} />
         </div>
     </section>
 

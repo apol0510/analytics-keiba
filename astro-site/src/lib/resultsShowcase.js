@@ -23,6 +23,7 @@
 
 import { checkUmatanHit } from './results/umatanHit.js';
 import { getMainRaceNumber } from '../utils/mainRaceBetting.js';
+import { racePointsShown, umatanDayRecovery, umatanDayPointsShown } from './results/recoveryMode.js';
 
 /**
  * bettingLine 文字列から表示用の「抑え」括弧を除去する。
@@ -97,7 +98,8 @@ function buildMainRace(race) {
     partners: parsed.partners,
     displayArrow,
     displayPartners,
-    betPoints: Number(race?.betPoints) || parsed.partners.length,
+    // 点数は表示方式（results/recoveryMode.js）が A（配信した全組）のときだけ。記録の 5 点は配信の組数と合わないので出さない
+    betPoints: racePointsShown(race),
     isHit,
     hitByOsae,
     combination,
@@ -159,11 +161,9 @@ export function buildShowcaseDay(dayEntry) {
     venueLabel: venues.join('・') || dayEntry.venue || '',
     totalRaces: Number(dayEntry.totalRaces) || dayEntry.races.length,
     hitRaces: Number(dayEntry.hitRaces) || dayEntry.races.filter((r) => r.isHit).length,
-    totalBetPoints:
-      Number(dayEntry.totalBetPoints) ||
-      dayEntry.races.reduce((s, r) => s + (Number(r.betPoints) || 0), 0),
+    totalBetPoints: umatanDayPointsShown(dayEntry),
     hitRate: dayEntry.hitRate ?? null,
-    recoveryRate: dayEntry.recoveryRate ?? dayEntry.returnRate ?? null,
+    recoveryRate: umatanDayRecovery(dayEntry)?.rate ?? null,
     totalPayout: Number(dayEntry.totalPayout) || 0,
     verifiedAt: dayEntry.verifiedAt ?? null,
     venueGroups,

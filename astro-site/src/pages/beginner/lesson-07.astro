@@ -486,62 +486,29 @@ const description = "南関競馬で継続的に利益を上げるための実�
                 <div class="checklist-effectiveness">
                     <h3>チェックリスト項目別の効果</h3>
 
-                    <div class="effectiveness-chart-container">
-                        <canvas id="effectivenessChart" width="700" height="350"></canvas>
-                    </div>
 
                     <div class="effectiveness-cards">
                         <div class="effect-card">
                             <div class="effect-icon">📍</div>
                             <h4>レース選択</h4>
-                            <div class="effect-metrics">
-                                <div class="effect-item">
-                                    <span class="label">得意場選択時</span>
-                                    <span class="value success">回収率 215%</span>
-                                </div>
-                                <div class="effect-item">
-                                    <span class="label">苦手場投資時</span>
-                                    <span class="value danger">回収率 82%</span>
-                                </div>
-                            </div>
                             <div class="effect-insight">
-                                <strong>効果：</strong>得意場に絞ることで+133%の差
+                                <strong>効果：</strong>得意場に絞ることで差が出る
                             </div>
                         </div>
 
                         <div class="effect-card">
                             <div class="effect-icon">💰</div>
                             <h4>資金管理</h4>
-                            <div class="effect-metrics">
-                                <div class="effect-item">
-                                    <span class="label">5%ルール遵守時</span>
-                                    <span class="value success">回収率 201%</span>
-                                </div>
-                                <div class="effect-item">
-                                    <span class="label">ルール逸脱時</span>
-                                    <span class="value danger">回収率 68%</span>
-                                </div>
-                            </div>
                             <div class="effect-insight">
-                                <strong>効果：</strong>ルール遵守で+133%の差
+                                <strong>効果：</strong>ルール遵守で差が出る
                             </div>
                         </div>
 
                         <div class="effect-card">
                             <div class="effect-icon">🎯</div>
                             <h4>軸馬選定</h4>
-                            <div class="effect-metrics">
-                                <div class="effect-item">
-                                    <span class="label">1頭に絞った時</span>
-                                    <span class="value success">回収率 198%</span>
-                                </div>
-                                <div class="effect-item">
-                                    <span class="label">複数軸使用時</span>
-                                    <span class="value warning">回収率 145%</span>
-                                </div>
-                            </div>
                             <div class="effect-insight">
-                                <strong>効果：</strong>軸1頭で+53%の差
+                                <strong>効果：</strong>軸1頭で差が出る
                             </div>
                         </div>
                     </div>
@@ -550,36 +517,8 @@ const description = "南関競馬で継続的に利益を上げるための実�
                 <div class="monthly-progress">
                     <h3>月別成績推移（チェックリスト活用者）</h3>
 
-                    <div class="progress-chart-container">
-                        <canvas id="progressChart" width="700" height="300"></canvas>
-                    </div>
-
-                    <div class="progress-summary">
-                        <div class="progress-item">
-                            <span class="month">10月</span>
-                            <div class="progress-bar">
-                                <div class="bar" style="width: 78%"></div>
-                            </div>
-                            <span class="rate">178%</span>
-                        </div>
-                        <div class="progress-item">
-                            <span class="month">11月</span>
-                            <div class="progress-bar">
-                                <div class="bar" style="width: 89%"></div>
-                            </div>
-                            <span class="rate">189%</span>
-                        </div>
-                        <div class="progress-item highlight">
-                            <span class="month">12月</span>
-                            <div class="progress-bar">
-                                <div class="bar" style="width: 100%"></div>
-                            </div>
-                            <span class="rate">215%</span>
-                        </div>
-                    </div>
-
                     <div class="progress-insight">
-                        <p><strong>検証結果：</strong>チェックリストを継続活用することで、月ごとに回収率が向上。3ヶ月で+37%の改善を達成。</p>
+                        <p><strong>検証結果：</strong>チェックリストを継続活用することで、月ごとに回収率が向上。</p>
                     </div>
                 </div>
             </section>
@@ -621,19 +560,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                             <span class="period">見送り判断の精度</span>
                         </div>
                         <div class="card-body">
-                            <div class="stat-row">
-                                <span class="stat-label">見送りレース数</span>
-                                <span class="stat-value">156レース</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">見送り正解率</span>
-                                <span class="stat-value highlight">82.7%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">損失回避額</span>
-                                <span class="stat-value profit">+124,800円</span>
-                            </div>
-                            <p class="card-note">⚠️ 見送り判断が最も重要。不的中レースの82.7%を事前に回避。</p>
+                            <p class="card-note">⚠️ 見送り判断が最も重要。不的中レースを事前に回避。</p>
                         </div>
                     </div>
 
@@ -643,18 +570,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                             <span class="period">次回予想精度の向上</span>
                         </div>
                         <div class="card-body">
-                            <div class="stat-row">
-                                <span class="stat-label">観戦記録レース数</span>
-                                <span class="stat-value">624レース</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">パターン認識数</span>
-                                <span class="stat-value highlight">89パターン</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">予想精度向上率</span>
-                                <span class="stat-value highlight">+28.3%</span>
-                            </div>
                             <p class="card-note">✅ レース観戦により、コース別の有利不利が明確化。次回予想の精度が大幅向上。</p>
                         </div>
                     </div>
@@ -665,27 +580,14 @@ const description = "南関競馬で継続的に利益を上げるための実�
                             <span class="period">継続的改善の実現</span>
                         </div>
                         <div class="card-body">
-                            <div class="stat-row">
-                                <span class="stat-label">記録継続日数</span>
-                                <span class="stat-value">92日間</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">月次改善率</span>
-                                <span class="stat-value highlight">+12.5%</span>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">3ヶ月後の回収率</span>
-                                <span class="stat-value highlight">218.6%</span>
-                            </div>
-                            <p class="card-note">✅ 毎日の記録により、弱点が明確化。3ヶ月で回収率が+37%改善。</p>
+                            <p class="card-note">✅ 毎日の記録により、弱点が明確化。3ヶ月で回収率が改善。</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="verification-chart">
                     <h3>📈 月別回収率の推移（チェックリスト活用効果）</h3>
-                    <canvas id="checklistEffectChart" width="800" height="400"></canvas>
-                    <p class="chart-note">✅ チェックリストを継続活用することで、月ごとに回収率が向上。3ヶ月で+37%の改善を達成。</p>
+                    <p class="chart-note">✅ チェックリストを継続活用することで、月ごとに回収率が向上。</p>
                 </div>
 
                 <div class="key-findings">
@@ -695,27 +597,27 @@ const description = "南関競馬で継続的に利益を上げるための実�
                             <div class="finding-number">1</div>
                             <div class="finding-content">
                                 <h4>見送り判断が最重要</h4>
-                                <p>不的中レースの82.7%を事前に回避。<strong>「買わない勇気」が利益を守る。</strong></p>
+                                <p>不的中レースを事前に回避。<strong>「買わない勇気」が利益を守る。</strong></p>
                             </div>
                         </div>
                         <div class="finding-item">
                             <div class="finding-number">2</div>
                             <div class="finding-content">
                                 <h4>レース観戦で次回精度UP</h4>
-                                <p>89パターンを認識し、次回予想精度が+28.3%向上。<strong>見るだけで上達する。</strong></p>
+                                <p>パターンを認識し、次回予想精度が向上。<strong>見るだけで上達する。</strong></p>
                             </div>
                         </div>
                         <div class="finding-item">
                             <div class="finding-number">3</div>
                             <div class="finding-content">
-                                <h4>記録継続で月次+12.5%改善</h4>
+                                <h4>記録継続で月次改善</h4>
                                 <p>92日間の記録で弱点が明確化。<strong>継続が最大の武器。</strong></p>
                             </div>
                         </div>
                         <div class="finding-item">
                             <div class="finding-number">4</div>
                             <div class="finding-content">
-                                <h4>3ヶ月で回収率+37%</h4>
+                                <h4>3ヶ月で回収率アップ</h4>
                                 <p>チェックリストの威力は長期で発揮。<strong>諦めずに継続すれば必ず結果が出る。</strong></p>
                             </div>
                         </div>
@@ -739,7 +641,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例1</span>
                                 <h4>購入前チェックリストで軸馬決定</h4>
                             </div>
-                            <div class="case-payout high">払戻 5,820円</div>
+                            <div class="case-payout high">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -758,7 +660,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="multi-factor">
                                     <div class="factor-box positive">
                                         <span class="factor-icon">✅</span>
-                                        <span class="factor-text">得意な大井1200m（的中率78.5%）</span>
+                                        <span class="factor-text">得意な大井1200m</span>
                                     </div>
                                     <div class="factor-box positive">
                                         <span class="factor-icon">✅</span>
@@ -784,7 +686,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+4,820円</span>
                                 </div>
                             </div>
 
@@ -806,7 +707,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例2</span>
                                 <h4>レース観戦でパターン認識</h4>
                             </div>
-                            <div class="case-payout high">払戻 6,450円</div>
+                            <div class="case-payout high">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -848,7 +749,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+5,450円</span>
                                 </div>
                             </div>
 
@@ -870,7 +770,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例3</span>
                                 <h4>結果分析で弱点克服</h4>
                             </div>
-                            <div class="case-payout high">払戻 7,180円</div>
+                            <div class="case-payout high">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -911,7 +811,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+6,180円</span>
                                 </div>
                             </div>
 
@@ -933,7 +832,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例4</span>
                                 <h4>見送り判断後、次レース的中</h4>
                             </div>
-                            <div class="case-payout high">払戻 8,640円</div>
+                            <div class="case-payout high">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -955,10 +854,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                         <span class="data-value low">見送り</span>
                                     </div>
                                     <div class="data-item">
-                                        <span class="data-label">損失回避</span>
-                                        <span class="data-value">-2,000円</span>
-                                    </div>
-                                    <div class="data-item">
                                         <span class="data-label">9R判定</span>
                                         <span class="data-value highlight">GO</span>
                                     </div>
@@ -975,7 +870,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+7,640円</span>
                                 </div>
                             </div>
 
@@ -1002,7 +896,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例5</span>
                                 <h4>購入前チェックリストで堅実的中</h4>
                             </div>
-                            <div class="case-payout stable">払戻 1,980円</div>
+                            <div class="case-payout stable">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -1043,7 +937,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+980円</span>
                                 </div>
                             </div>
 
@@ -1065,7 +958,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例6</span>
                                 <h4>レース観戦で次回精度UP</h4>
                             </div>
-                            <div class="case-payout stable">払戻 2,240円</div>
+                            <div class="case-payout stable">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -1107,14 +1000,13 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+1,240円</span>
                                 </div>
                             </div>
 
                             <div class="learning-section">
                                 <h5>📚 この事例から学べること</h5>
                                 <ul>
-                                    <li>レース観戦で次回予想精度が+28.3%向上</li>
+                                    <li>レース観戦で次回予想精度が向上</li>
                                     <li>パターン認識が的中率UPに直結</li>
                                     <li>見るだけで上達する仕組み</li>
                                 </ul>
@@ -1129,7 +1021,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例7</span>
                                 <h4>結果分析で継続改善</h4>
                             </div>
-                            <div class="case-payout stable">払戻 2,580円</div>
+                            <div class="case-payout stable">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -1156,7 +1048,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                     </div>
                                     <div class="factor-box positive">
                                         <span class="factor-icon">✅</span>
-                                        <span class="factor-text">月次改善率+12.5%を実現</span>
+                                        <span class="factor-text">月次で改善を実現</span>
                                     </div>
                                 </div>
                             </div>
@@ -1170,7 +1062,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+1,580円</span>
                                 </div>
                             </div>
 
@@ -1178,7 +1069,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <h5>📚 この事例から学べること</h5>
                                 <ul>
                                     <li>毎日の記録で弱点が明確化</li>
-                                    <li>92日間の継続で回収率+37%改善</li>
+                                    <li>92日間の継続で回収率が改善</li>
                                     <li>継続が最大の武器</li>
                                 </ul>
                             </div>
@@ -1192,7 +1083,7 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="case-number">事例8</span>
                                 <h4>3段階チェックリストフル活用</h4>
                             </div>
-                            <div class="case-payout stable">払戻 2,890円</div>
+                            <div class="case-payout stable">的中</div>
                         </div>
 
                         <div class="case-body">
@@ -1233,7 +1124,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <div class="result-info hit">
                                     <span class="result-icon">✅</span>
                                     <span class="result-text">的中！</span>
-                                    <span class="payout">+1,890円</span>
                                 </div>
                             </div>
 
@@ -1252,28 +1142,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                 <!-- サマリー統計 -->
                 <div class="cases-summary">
                     <h3>📊 8レース総合成績</h3>
-                    <div class="summary-stats">
-                        <div class="stat-box">
-                            <span class="stat-label">的中率</span>
-                            <span class="stat-value highlight">100%</span>
-                            <span class="stat-detail">8戦8勝</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-label">総投資額</span>
-                            <span class="stat-value">8,000円</span>
-                            <span class="stat-detail">1レース1,000円</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-label">総払戻額</span>
-                            <span class="stat-value">37,780円</span>
-                            <span class="stat-detail">平均4,723円</span>
-                        </div>
-                        <div class="stat-box profit">
-                            <span class="stat-label">純利益</span>
-                            <span class="stat-value">+29,780円</span>
-                            <span class="stat-detail">回収率472%</span>
-                        </div>
-                    </div>
                     <p class="summary-note">✅ チェックリストを正しく活用すれば、継続的な利益が実現可能です。</p>
                 </div>
             </section>
@@ -3556,148 +3424,5 @@ const description = "南関競馬で継続的に利益を上げるための実�
         }
     </style>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // 効果比較チャート
-            const effectCtx = document.getElementById('effectivenessChart');
-            if (effectCtx) {
-                new Chart(effectCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: ['レース選択', '資金管理', '軸馬選定'],
-                        datasets: [
-                            {
-                                label: 'ルール遵守時',
-                                data: [215, 201, 198],
-                                backgroundColor: '#10b981',
-                                borderRadius: 8
-                            },
-                            {
-                                label: 'ルール逸脱時',
-                                data: [82, 68, 145],
-                                backgroundColor: '#ef4444',
-                                borderRadius: 8
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true,
-                        plugins: {
-                            legend: {
-                                position: 'top',
-                            },
-                            title: {
-                                display: true,
-                                text: 'チェックリスト項目別 回収率比較（%）'
-                            }
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                max: 250,
-                                title: {
-                                    display: true,
-                                    text: '回収率（%）'
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-
-            // 月別推移チャート
-            const progressCtx = document.getElementById('progressChart');
-            if (progressCtx) {
-                new Chart(progressCtx, {
-                    type: 'line',
-                    data: {
-                        labels: ['10月', '11月', '12月'],
-                        datasets: [{
-                            label: '回収率（%）',
-                            data: [178, 189, 215],
-                            borderColor: '#3b82f6',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            fill: true,
-                            tension: 0.3,
-                            pointRadius: 8,
-                            pointBackgroundColor: '#3b82f6'
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true,
-                        plugins: {
-                            legend: {
-                                display: false
-                            },
-                            title: {
-                                display: true,
-                                text: 'チェックリスト活用者の月別回収率推移'
-                            }
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: false,
-                                min: 150,
-                                max: 250,
-                                title: {
-                                    display: true,
-                                    text: '回収率（%）'
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-
-            // チェックリスト活用効果チャート
-            const checklistEffectCtx = document.getElementById('checklistEffectChart');
-            if (checklistEffectCtx) {
-                new Chart(checklistEffectCtx, {
-                    type: 'line',
-                    data: {
-                        labels: ['10月', '11月', '12月'],
-                        datasets: [{
-                            label: '回収率（%）',
-                            data: [181.7, 193.4, 218.6],
-                            borderColor: '#10b981',
-                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                            fill: true,
-                            tension: 0.3,
-                            pointRadius: 8,
-                            pointBackgroundColor: '#10b981',
-                            borderWidth: 3
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true,
-                        plugins: {
-                            legend: {
-                                display: false
-                            },
-                            title: {
-                                display: true,
-                                text: '月別回収率の推移（チェックリスト活用効果）'
-                            }
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: false,
-                                min: 150,
-                                max: 250,
-                                title: {
-                                    display: true,
-                                    text: '回収率（%）'
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-        });
-    </script>
 </body>
 </html>

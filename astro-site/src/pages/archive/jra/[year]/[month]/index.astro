@@ -4,6 +4,7 @@ import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { sortRacesByVenueAndNumber } from '../../../../../utils/sortRaces.js';
+import { umatanRecovery, umatanDayRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
 
 export const prerender = false;
 import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
@@ -21,7 +22,7 @@ let monthStats = {
   totalBetAmount: 0,
   totalPayout: 0,
   hitRate: '0',
-  returnRate: '0'
+  returnRate: null as string | null
 };
 
 try {
@@ -37,15 +38,14 @@ try {
       monthStats.totalDays++;
       monthStats.totalRaces += entry.totalRaces || 0;
       monthStats.totalHitRaces += entry.hitRaces || 0;
-      monthStats.totalBetAmount += entry.betAmount || 0;
       monthStats.totalPayout += entry.totalPayout || 0;
     });
     if (monthStats.totalRaces > 0) {
       monthStats.hitRate = ((monthStats.totalHitRaces / monthStats.totalRaces) * 100).toFixed(1);
     }
-    if (monthStats.totalBetAmount > 0) {
-      monthStats.returnRate = ((monthStats.totalPayout / monthStats.totalBetAmount) * 100).toFixed(1);
-    }
+    // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
+    const rec = umatanRecovery(monthData);
+    monthStats.returnRate = rec ? rec.percent1 : null;
   }
 } catch (error) {
   console.error('Error loading archive:', error);
@@ -56,7 +56,7 @@ const pageTitle = monthData.length > 0
   : '的中実績が見つかりません';
 
 const pageDescription = monthData.length > 0
-  ? `${year}年${parseInt(month)}月の中央競馬的中実績。開催日数${monthStats.totalDays}日、月間的中率${monthStats.hitRate}%、月間回収率${monthStats.returnRate}%（シミュレーション）、月間合計配当¥${monthStats.totalPayout.toLocaleString()}`
+  ? `${year}年${parseInt(month)}月の中央競馬的中実績。開催日数${monthStats.totalDays}日、月間的中率${monthStats.hitRate}%${monthStats.returnRate != null ? `、月間回収率${monthStats.returnRate}%（シミュレーション）` : ''}、月間合計配当¥${monthStats.totalPayout.toLocaleString()}`
   : '中央競馬（JRA）の的中実績アーカイブ';
 ---
 
@@ -86,12 +86,14 @@ const pageDescription = monthData.length > 0
               <div class="stat-value">{monthStats.hitRate}%</div>
               <div class="stat-label">月間的中率</div>
             </div>
+            {monthStats.returnRate != null && (
             <div class="stat-card">
               <div class={`stat-value ${parseFloat(monthStats.returnRate) >= 100 ? 'profit' : 'loss'}`}>
                 {monthStats.returnRate}%
               </div>
               <div class="stat-label">月間回収率（シミュレーション）</div>
             </div>
+            )}
             <div class="stat-card">
               <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
               <div class="stat-label">月間合計配当</div>
@@ -111,8 +113,8 @@ const pageDescription = monthData.length > 0
             // 全レースをラウンドロビン順にソートしてから的中のみ抽出
             const hitRaces = sortRacesByVenueAndNumber(dayData.races || [], dayData.venues)
               .filter((race: any) => race.isHit);
-            const dayBetPoints = dayData.totalBetPoints
-              || (dayData.races || []).reduce((s: number, r: any) => s + (Number(r.betPoints) || 0), 0);
+            const dayBetPoints = umatanDayPointsShown(dayData);
+            const dayReturnRate = umatanDayRecovery(dayData)?.rate ?? null;
 
             return (
               <section class="day-section">
@@ -128,12 +130,16 @@ const pageDescription = monthData.length > 0
                   <div class="summary-item">
                     📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
                   </div>
+                  {dayReturnRate != null && (
                   <div class="summary-item">
-                    📈 回収率※: <span class={`summary-value ${dayData.returnRate >= 100 ? 'profit' : 'loss'}`}>{dayData.returnRate}%</span>
+                    📈 回収率※: <span class={`summary-value ${dayReturnRate >= 100 ? 'profit' : 'loss'}`}>{dayReturnRate}%</span>
                   </div>
+                  )}
+                  {dayBetPoints != null && (
                   <div class="summary-item">
                     🎫 合計購入点数: <span class="summary-value">{dayBetPoints.toLocaleString()}点</span>
                   </div>
+                  )}
                   <div class="summary-item">
                     💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
                   </div>

@@ -7,6 +7,7 @@ import archiveResults from '../data/archiveResults.json';
 import archiveResultsJra from '../data/archiveResultsJra.json';
 import archiveSanrenpukuResults from '../data/archiveSanrenpukuResults.json';
 import archiveSanrenpukuResultsJra from '../data/archiveSanrenpukuResultsJra.json';
+import { umatanDayRecovery, umatanDayPointsShown, SANRENPUKU_RECOVERY_SHOWN } from './results/recoveryMode.js';
 
 /**
  * archiveResults.jsonから最新日のデータを取得
@@ -39,17 +40,12 @@ export function convertToYesterdayResults() {
 
     // 新フォーマット (配列形式 / importResults.js v2+):
     //   race.bettingPoints / race.isHit / race.umatan.payout
-    //   latestData.returnRate (旧 recoveryRate 相当)
     const races = Array.isArray(latestData.races) ? latestData.races : [];
 
-    // 🔴 回収率: JSONの returnRate を優先。無ければ betPoints 相当から逆算 (フォールバック)
-    let recoveryRate = latestData.returnRate ?? latestData.recoveryRate ?? 0;
-    const totalBetPoints = races.reduce((sum, race) => sum + (race.bettingPoints || race.betPoints || 0), 0);
-
-    if (totalBetPoints > 0 && !latestData.returnRate && !latestData.recoveryRate) {
-        const totalInvestment = totalBetPoints * 100; // 1点=100円
-        recoveryRate = Math.round((latestData.totalPayout / totalInvestment) * 100);
-    }
+    // 回収率・購入点数は表示方式（results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
+    //   7/31 版の returnRate（1 レース 5 点）は配信の買い目の点数と合わないので使わない
+    const recoveryRate = umatanDayRecovery(latestData)?.rate ?? null;
+    const totalBetPoints = umatanDayPointsShown(latestData);
 
     const hitRate = latestData.totalRaces > 0 ? Math.round((latestData.hitRaces / latestData.totalRaces) * 100) : 0;
 
@@ -102,15 +98,9 @@ export function convertToYesterdayResultsJra() {
 
     const races = Array.isArray(latestData.races) ? latestData.races : [];
 
-    // 回収率: JSON の returnRate を優先。無ければ totalBetPoints / totalInvestment / totalPayout から逆算
-    let recoveryRate = latestData.returnRate ?? latestData.recoveryRate ?? 0;
-    const totalBetPoints = latestData.totalBetPoints
-        ?? races.reduce((sum, race) => sum + (race.bettingPoints || race.betPoints || 0), 0);
-
-    if (totalBetPoints > 0 && !latestData.returnRate && !latestData.recoveryRate) {
-        const totalInvestment = totalBetPoints * 100;
-        recoveryRate = Math.round((latestData.totalPayout / totalInvestment) * 100);
-    }
+    // 回収率・購入点数は表示方式（results/recoveryMode.js）に従う。出さない方式では null
+    const recoveryRate = umatanDayRecovery(latestData)?.rate ?? null;
+    const totalBetPoints = umatanDayPointsShown(latestData);
 
     const hitRate = latestData.totalRaces > 0 ? Math.round((latestData.hitRaces / latestData.totalRaces) * 100) : 0;
 
@@ -211,7 +201,8 @@ export function convertToSanrenpukuYesterdayResults() {
         hitCount: latestData.hitRaces,
         totalCount: latestData.totalRaces,
         totalPayout: latestData.totalPayout,
-        recoveryRate: recoveryRate,
+        // 三連複の回収率は SANRENPUKU_RECOVERY_SHOWN（results/recoveryMode.js・MK の回答待ち）が true のときだけ
+        recoveryRate: SANRENPUKU_RECOVERY_SHOWN ? recoveryRate : null,
         totalBetPoints: totalBetPoints,
         results: results
     };
@@ -295,7 +286,8 @@ export function convertToSanrenpukuYesterdayResultsJra() {
         hitCount: latestData.hitRaces,
         totalCount: latestData.totalRaces,
         totalPayout: latestData.totalPayout,
-        recoveryRate,
+        // 三連複の回収率は SANRENPUKU_RECOVERY_SHOWN（results/recoveryMode.js・MK の回答待ち）が true のときだけ
+        recoveryRate: SANRENPUKU_RECOVERY_SHOWN ? recoveryRate : null,
         totalBetPoints,
         results,
     };

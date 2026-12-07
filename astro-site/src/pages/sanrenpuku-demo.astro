@@ -463,12 +463,14 @@ const actualDescription = '本命ファーンヒル（88pt）の信頼度が高�
                         <div class="perf-label">的中率</div>
                         <p class="perf-note">過去1年間の全レース平均</p>
                     </div>
+                    {SRP_RECOVERY && (
                     <div class="performance-card">
                         <div class="perf-icon">💰</div>
                         <div class="perf-value">{SRP_RECOVERY.percent}%</div>
                         <div class="perf-label">平均回収率（シミュレーション）</div>
                         <p class="perf-note">投資額の約{(SRP_RECOVERY.ratio).toFixed(2)}倍回収</p>
                     </div>
+                    )}
                     <div class="performance-card">
                         <div class="perf-icon">⏱️</div>
                         <div class="perf-value">わずか30秒</div>
@@ -476,7 +478,7 @@ const actualDescription = '本命ファーンヒル（88pt）の信頼度が高�
                         <p class="perf-note">オッズ確認不要で即購入</p>
                     </div>
                 </div>
-                <RecoveryCondition kind="sanrenpuku" from={SRP_RECOVERY.from} to={SRP_RECOVERY.to} races={SRP_RECOVERY.totalRaces} />
+                <RecoveryCondition kind="sanrenpuku" from={SRP_RECOVERY?.from} to={SRP_RECOVERY?.to} races={SRP_RECOVERY?.totalRaces} />
                 <div class="performance-detail">
                     <h3>💡 なぜ高的中・高回収を実現できるのか</h3>
                     <ul>
@@ -532,11 +534,13 @@ const actualDescription = '本命ファーンヒル（88pt）の信頼度が高�
                     <h3>的中率{SANRENPUKU_NANKAN.percent}%</h3>
                     <p>過去1年間の実績データ</p>
                 </div>
+                {SRP_RECOVERY && (
                 <div class="cta-feature">
                     <span class="feature-icon">💰</span>
                     <h3>回収率{SRP_RECOVERY.percent}%（シミュレーション）</h3>
                     <p>投資額の約{(SRP_RECOVERY.ratio).toFixed(2)}倍回収</p>
                 </div>
+                )}
             </div>
             <div class="cta-plan-selection">
                 <h3 class="plan-selection-title">🔄 Sanrenpuku Lifetimeに変更</h3>

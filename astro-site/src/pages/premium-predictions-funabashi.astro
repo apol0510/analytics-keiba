@@ -1,6 +1,7 @@
 ---
 import { SANRENPUKU_NANKAN_1Y, SANRENPUKU_NANKAN_1Y_RECOVERY } from '../lib/marketing/siteHitRate.js';
 import RecoveryCondition from '../components/RecoveryCondition.astro';
+import { SANRENPUKU_RECOVERY_SHOWN } from '../lib/results/recoveryMode.js';
 export const prerender = false;
 import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../components/SessionKeepAlive.astro';
@@ -885,10 +886,10 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                 高性能AI自動判定で買い目を絞り込む三連複がおすすめです！
               </p>
               <div class="upsell-stats">
-                <span class="stat-highlight">📊 過去1年間：的中率{SANRENPUKU_NANKAN_1Y.percent}% 回収率{SANRENPUKU_NANKAN_1Y_RECOVERY.percent}%（シミュレーション）</span>
+                <span class="stat-highlight">📊 過去1年間：的中率{SANRENPUKU_NANKAN_1Y.percent}%{SANRENPUKU_NANKAN_1Y_RECOVERY && ` 回収率${SANRENPUKU_NANKAN_1Y_RECOVERY.percent}%（シミュレーション）`}</span>
                 <span class="stat-highlight">🎯 買い目点数：わずか7〜9点の少点数！</span>
               </div>
-              <RecoveryCondition kind="sanrenpuku" from={SANRENPUKU_NANKAN_1Y_RECOVERY.from} to={SANRENPUKU_NANKAN_1Y_RECOVERY.to} races={SANRENPUKU_NANKAN_1Y_RECOVERY.totalRaces} />
+              <RecoveryCondition kind="sanrenpuku" from={SANRENPUKU_NANKAN_1Y_RECOVERY?.from} to={SANRENPUKU_NANKAN_1Y_RECOVERY?.to} races={SANRENPUKU_NANKAN_1Y_RECOVERY?.totalRaces} />
               <div class="upsell-buttons">
                 <a href="/sanrenpuku-demo/" class="btn-sample">
                   ✨ 絞り込み機能を実体験する
@@ -936,7 +937,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                         <div class="plan-option-discount">永久アクセス（追加料金なし）</div>
                         <ul class="plan-option-features">
                             <li>✅ <strong>高性能AI三連複絞り込み機能</strong>を利用できます</li>
-                            <li>✅ 的中率{SANRENPUKU_NANKAN_1Y.percent}% 回収率{SANRENPUKU_NANKAN_1Y_RECOVERY.percent}%（シミュレーション）</li>
+                            <li>✅ 的中率{SANRENPUKU_NANKAN_1Y.percent}%{SANRENPUKU_NANKAN_1Y_RECOVERY && ` 回収率${SANRENPUKU_NANKAN_1Y_RECOVERY.percent}%（シミュレーション）`}</li>
                             <li>✅ 買い目点数7-9点の少点数</li>
                             <li>✅ 永久アクセス（追加料金なし）</li>
                             <li>✅ Premium会員の間はずっと利用可能</li>
@@ -982,9 +983,11 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                 <div style="font-size: 0.85rem; color: #94a3b8;">的中率</div>
                             </div>
                             <div style="background: rgba(245, 158, 11, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">
+                                {SANRENPUKU_RECOVERY_SHOWN && (
                                 <div style="font-size: 1.8rem; font-weight: 700; color: #f59e0b; margin-bottom: 0.5rem;">
                                     {sanrenpukuLatestResult.recoveryRate}%
                                 </div>
+                                )}
                                 <div style="font-size: 0.85rem; color: #94a3b8;">回収率（シミュレーション）</div>
                             </div>
                             <div style="background: rgba(59, 130, 246, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">

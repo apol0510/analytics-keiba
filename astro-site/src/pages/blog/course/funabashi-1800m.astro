@@ -1,5 +1,5 @@
 ---
-import { UMATAN_ALL, RECOVERY_ALL } from '../../../lib/marketing/siteHitRate.js';
+import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 const title = "船橋競馬場1800m完全攻略ガイド中長距離戦";
@@ -1316,7 +1316,7 @@ const description = "船橋競馬場1800m中長距離レースの馬番別・人
                 <h2>🚀 AI予想で的中率を最大化！</h2>
                 <p>
                     KEIBA AnalyticsのAI機械学習モデルが<br>
-                    <span class="ai-stats-highlight">的中率{UMATAN_ALL.percent}%、回収率{RECOVERY_ALL.percent}%（シミュレーション）を実現</span>
+                    <span class="ai-stats-highlight">的中率{UMATAN_ALL.percent}%{RECOVERY_ALL_PHRASE}を実現</span>
                 </p>
 
                 <div class="ai-stats-grid">
@@ -1324,10 +1324,12 @@ const description = "船橋競馬場1800m中長距離レースの馬番別・人
                         <div class="ai-stat-value">{UMATAN_ALL.percent1}%</div>
                         <div class="ai-stat-label">AIモデル精度</div>
                     </div>
+                    {RECOVERY_ALL && (
                     <div class="ai-stat-card">
                         <div class="ai-stat-value">{RECOVERY_ALL.percent1}%</div>
                         <div class="ai-stat-label">回収率（シミュレーション）</div>
                     </div>
+                    )}
                 </div>
 
                 <div class="cta-buttons">

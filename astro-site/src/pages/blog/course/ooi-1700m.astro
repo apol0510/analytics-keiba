@@ -1,7 +1,7 @@
 ---
 // 静的化（内容はビルド時に決まる。SSR のままだと 1 アクセスごとに Function が起動する）
 export const prerender = true;
-import { UMATAN_ALL, RECOVERY_ALL } from '../../../lib/marketing/siteHitRate.js';
+import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 // 大井競馬場1700m完全攻略ガイド
 const title = "大井競馬1700m完全攻略ガイド - 超レア距離のデータ分析 | KEIBA Analytics";
 const description = "大井競馬1700mレースの馬番別・人気別成績を分析。施行回数が極めて少ない超レア距離の傾向と攻略法をデータから解説します。";
@@ -1343,7 +1343,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1700m.png";
             <h2 style="color: white; border: none; font-size: 22px; margin-top: 0;">🚀 AI予想で的中率を最大化！</h2>
             <p style="font-size: 16px; margin: 15px 0;">
                 KEIBA AnalyticsのAI機械学習モデルが<br>
-                <span style="font-size: 26px; font-weight: bold;">的中率{UMATAN_ALL.percent}%、回収率{RECOVERY_ALL.percent}%（シミュレーション）を実現</span>
+                <span style="font-size: 26px; font-weight: bold;">的中率{UMATAN_ALL.percent}%{RECOVERY_ALL_PHRASE}を実現</span>
             </p>
 
             <div class="stats-grid" style="margin: 25px 0;">
@@ -1351,10 +1351,12 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1700m.png";
                     <div style="font-size: 32px; font-weight: bold; color: #f5576c;">{UMATAN_ALL.percent1}%</div>
                     <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">AIモデル精度</div>
                 </div>
+                {RECOVERY_ALL && (
                 <div style="background: rgba(255,255,255,0.95); color: #333; padding: 15px; border-radius: 10px;">
                     <div style="font-size: 32px; font-weight: bold; color: #f5576c;">{RECOVERY_ALL.percent1}%</div>
                     <div style="color: #666; margin-top: 5px; font-weight: bold; font-size: 12px;">回収率（シミュレーション）</div>
                 </div>
+                )}
             </div>
 
             <div class="cta-buttons">
