@@ -167,6 +167,9 @@ export function isSaleDateFieldEnabled(env = {}) {
   return String(env.PREMIUM_PLUS_SALE_DATE_FIELD_READY || '') === '1';
 }
 
+/** 外部の定期課金を持つ支払い方法（申込で上書きしない） */
+export const SUBSCRIPTION_PAYMENT_METHODS = new Set(['paypal', 'paddle', 'stripe']);
+
 export function buildApplicationFields({
   currentStatus,
   fullName,
@@ -179,6 +182,8 @@ export function buildApplicationFields({
   saleTargetDate = null,
   /** schema 準備済みか。未準備なら書かない */
   saleDateFieldReady = false,
+  /** 今の支払い方法（Customers.PaymentMethod）。定期課金中なら書き換えない */
+  currentPaymentMethod = null,
 }) {
   const fields = {
     '氏名': fullName,
@@ -188,6 +193,12 @@ export function buildApplicationFields({
     // 前回の承認済みフラグを落とす。これで MK は今回の申込に対して 1 回チェックするだけでよい
     'PaymentConfirmed': false,
   };
+
+  // PayPal・Paddle・Stripe の定期課金をお持ちの会員は、支払い方法を上書きしない。
+  // 上書きするとマイページの契約管理（解約ボタン）が消え、外部の定期課金だけが続いて二重課金になる。
+  if (SUBSCRIPTION_PAYMENT_METHODS.has(String(currentPaymentMethod || '').trim().toLowerCase())) {
+    delete fields['PaymentMethod'];
+  }
 
   if (Number.isFinite(amount)) fields['RequestedAmount'] = amount;
   // 対象日は**構造化項目**として保存する（商品名の文字列だけに頼らない）。

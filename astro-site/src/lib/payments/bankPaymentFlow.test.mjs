@@ -373,3 +373,18 @@ test('繰り越し: 二重実行しても再延長しない（承認で Requeste
   });
   assert.equal(second, null);
 });
+
+// 2026-12-07: 定期課金（PayPal・Paddle・Stripe）の会員が銀行振込を申し込んでも、支払い方法を上書きしない
+// （上書きするとマイページの解約ボタンが消え、外部の定期課金だけが続いて二重課金になる）
+test('buildApplicationFields: 定期課金中の会員の PaymentMethod は上書きしない', async () => {
+  const { buildApplicationFields } = await import('./bankPaymentFlow.js');
+  for (const m of ['PayPal', 'paddle', 'Stripe']) {
+    const f = buildApplicationFields({ currentStatus: 'active', fullName: 'x', planName: 'Premium', planType: 'Monthly', amount: 18000, currentPaymentMethod: m });
+    assert.equal('PaymentMethod' in f, false, m);
+    assert.equal(f.RequestedPlan, 'Premium');
+  }
+  for (const m of [null, 'Bank Transfer', '']) {
+    const f = buildApplicationFields({ currentStatus: 'active', fullName: 'x', planName: 'Premium', planType: 'Monthly', amount: 18000, currentPaymentMethod: m });
+    assert.equal(f.PaymentMethod, 'Bank Transfer', String(m));
+  }
+});

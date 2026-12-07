@@ -201,6 +201,7 @@ export const handler = async (event) => {
 
   const fields = buildApplicationFields({
     currentStatus: customer.fields.Status || null,
+    currentPaymentMethod: customer.fields.PaymentMethod || null,
     fullName: app.fullName,
     planName: app.requestedPlan,
     planType: app.requestedPlanType,

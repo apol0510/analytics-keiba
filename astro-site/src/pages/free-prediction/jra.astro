@@ -647,29 +647,38 @@ if (!error && Array.isArray(venues) && venues.length > 0) {
               <span>AI予想の技術的背景</span>
             </h2>
 
-            <h3 class="tech-heading">使用モデル</h3>
+            <h3 class="tech-heading">AI総合指数（能力指数×独自評価4項目）</h3>
 
             <div class="tech-block">
-              <h4 class="tech-block-title">🤖 XGBoost</h4>
-              <ul class="tech-list">
-                <li>特徴量を勾配ブースティングで解析</li>
-                <li>過去レースの学習データ</li>
-              </ul>
+                <h4 class="tech-block-title">🏇 先行力</h4>
+                <ul class="tech-list">
+                    <li>近3走の位置取り</li>
+                    <li>近3走の最初のコーナーの通過順から、前で運べる馬を数値化。展開で有利になる馬を拾います。</li>
+                </ul>
             </div>
 
             <div class="tech-block">
-              <h4 class="tech-block-title">🧠 LSTM（長短期記憶）</h4>
-              <ul class="tech-list">
-                <li>時系列パターン認識による展開予測</li>
-                <li>リカレント構造で過去パフォーマンスを記憶</li>
-              </ul>
+                <h4 class="tech-block-title">📈 前走の内容</h4>
+                <ul class="tech-list">
+                    <li>前走着順</li>
+                    <li>前走の着順を点数化し、いま調子に乗っている馬を評価。勝ち負けした馬ほど上位に入ります。</li>
+                </ul>
             </div>
 
             <div class="tech-block">
-              <h4 class="tech-block-title">🔥 ニューラルネットワーク</h4>
-              <ul class="tech-list">
-                <li>深層学習による非線形パターン抽出</li>
-              </ul>
+                <h4 class="tech-block-title">🧑‍✈️ 騎手</h4>
+                <ul class="tech-list">
+                    <li>開催日までの勝率</li>
+                    <li>開催日より前の確定成績から騎手ごとの勝率を算出。乗り替わりもその日の騎手で評価します。</li>
+                </ul>
+            </div>
+
+            <div class="tech-block">
+                <h4 class="tech-block-title">⚡ 上がりの脚</h4>
+                <ul class="tech-list">
+                    <li>近3走の最速上がり3F</li>
+                    <li>近3走でいちばん速い上がり3ハロンを比較。最後に伸びる脚がある馬を見逃しません。</li>
+                </ul>
             </div>
 
             <h3 class="tech-heading tech-heading-spaced">主要特徴量（抜粋）</h3>

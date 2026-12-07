@@ -2,9 +2,8 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { buildMergedMonthData, aggregateMonthByBasis, CURRENT_BASIS_START, LEGACY_BASIS_END_LABEL } from '../../../lib/archiveMonthlyView.js';
-// 7/31 版の表示文言（lib から LABEL が消えたので、同じ開始日から組み立てる）
-const CURRENT_BASIS_START_LABEL = (([y, m, d]) => `${y}年${Number(m)}月${Number(d)}日`)(CURRENT_BASIS_START.split('-'));
+import { buildMergedMonthData, aggregateMonthByBasis } from '../../../lib/archiveMonthlyView.js';
+import LegacyBasisNote from '../../../components/LegacyBasisNote.astro';
 
 export const prerender = true;
 
@@ -104,8 +103,8 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
       <h1 class="title">🏆 的中実績アーカイブ</h1>
       <p class="subtitle">南関競馬の全的中記録を完全公開</p>
       <p class="description">
-        パーフェクト的中の日も、不的中の日も、すべて公開。<br>
-        透明性と信頼性を最優先にしています。
+        開催日ごとの的中レースと配当を、月別・日別にご覧いただけます。<br>
+        有料版で配信した予想が、どのレースで的中したかを確かめてください。
       </p>
     </div>
 
@@ -115,10 +114,6 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
       </p>
       <a href="/pricing/" class="cta-button">プレミアム予想を見る →</a>
     </div>
-
-    <p class="basis-note">
-      現在の公開買い目基準による実績は、{CURRENT_BASIS_START_LABEL}以降を集計しています。
-    </p>
 
     <div class="years-grid">
       {yearSummaries.map(summary => (
@@ -132,12 +127,6 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
               <div class="perfect-highlight">🏆 {summary.hitRaces}/{summary.totalRaces}的中</div>
             )}
           </div>
-          {summary.isLegacyReference && (
-            <p class="card-legacy-note">{LEGACY_BASIS_END_LABEL}以前は旧集計基準の参考実績です。</p>
-          )}
-          {summary.hasLegacyMonths && (
-            <p class="card-legacy-note">{LEGACY_BASIS_END_LABEL}以前の月は参考実績として現在基準集計に含みません。</p>
-          )}
 
           <div class="year-stats-grid">
             <div class="year-stat">
@@ -172,6 +161,8 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
       <a href="/archive/jra/">JRAアーカイブ</a>
       <a href="/pricing/">プレミアム予想</a>
     </div>
+
+    {yearSummaries.some((s) => s.isLegacyReference || s.hasLegacyMonths) && <LegacyBasisNote />}
   </div>
 </BaseLayout>
 
@@ -303,18 +294,6 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
     box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3);
   }
 
-  .basis-note {
-    text-align: center;
-    color: #94a3b8;
-    font-size: 0.9rem;
-    line-height: 1.6;
-    margin: 0 auto 1.5rem;
-    max-width: 640px;
-    padding: 0.75rem 1rem;
-    background: rgba(15, 23, 42, 0.5);
-    border: 1px solid rgba(100, 116, 139, 0.25);
-    border-radius: 8px;
-  }
   .legacy-badge {
     background: rgba(100, 116, 139, 0.25);
     color: #cbd5e1;
@@ -324,17 +303,11 @@ const pageDescription = '南関競馬の全的中実績アーカイブ。マリ�
     font-size: 0.9rem;
     border: 1px solid rgba(100, 116, 139, 0.4);
   }
-  .card-legacy-note {
-    color: #94a3b8;
-    font-size: 0.8rem;
-    margin: 0 0 1rem;
-  }
 
   @media (max-width: 768px) {
     .title { font-size: 1.8rem; }
     .year-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
     .year-title { font-size: 2rem; }
     .year-stats-grid { grid-template-columns: repeat(2, 1fr); }
-    .basis-note { font-size: 0.85rem; }
   }
 </style>

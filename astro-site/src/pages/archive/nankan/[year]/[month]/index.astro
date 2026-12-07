@@ -96,6 +96,10 @@ const pageDescription = hasData
         <!-- 月間統計 -->
         <div class="month-stats">
           <div class="stat-card">
+            <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
+            <div class="stat-label">月間合計配当</div>
+          </div>
+          <div class="stat-card">
             <div class="stat-value">{totalDays}日</div>
             <div class="stat-label">開催日数</div>
           </div>
@@ -104,17 +108,13 @@ const pageDescription = hasData
             <div class="stat-label">月間的中率</div>
           </div>
           <div class="stat-card">
-            <div class="stat-value">¥{totalPayoutMonth.toLocaleString()}</div>
-            <div class="stat-label">月間合計配当</div>
-          </div>
-          <div class="stat-card">
             <div class="stat-value">{totalHitRaces}/{totalRaces}</div>
             <div class="stat-label">的中レース数</div>
           </div>
         </div>
 
         {monthHasLegacyDays && (
-          <p class="basis-note">{LEGACY_BASIS_END_LABEL}以前は旧集計基準の参考実績です。</p>
+          <p class="basis-note">{LEGACY_BASIS_END_LABEL}以前は参考実績です。</p>
         )}
 
         <!-- 日別アーカイブ（南関 + 中央） -->
@@ -122,10 +122,6 @@ const pageDescription = hasData
           const dayData = monthData[dayKey];
           const dayNum = dayKeyToInt(dayKey);
           const dayHitRate = dayData.totalRaces > 0 ? Math.round((dayData.hitRaces / dayData.totalRaces) * 100) : 0;
-          const totalBetPoints = dayData.races.reduce((sum: number, race: any) => sum + (Number.isFinite(race.betPoints) ? race.betPoints : 0), 0);
-          const totalInvestment = totalBetPoints * 100;
-          const hasInvestment = totalInvestment > 0;
-          const recoveryRate = hasInvestment ? Math.round((dayData.totalPayout / totalInvestment) * 100) : null;
           return (
             <div class="day-section">
               <div class="day-header">
@@ -133,17 +129,13 @@ const pageDescription = hasData
                 <div class="perfect-badge">🏆 {dayData.hitRaces}/{dayData.totalRaces}的中</div>
               </div>
 
+              {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
               <div class="day-summary">
                 <div class="summary-item">
-                  📊 的中率: <span class="summary-value">{dayHitRate}%</span>
-                </div>
-                {totalBetPoints > 0 && (
-                  <div class="summary-item">
-                    🎯 合計購入点数: <span class="summary-value">{totalBetPoints}点</span>
-                  </div>
-                )}
-                <div class="summary-item">
                   💰 合計配当: <span class="summary-value">¥{dayData.totalPayout.toLocaleString()}</span>
+                </div>
+                <div class="summary-item">
+                  📊 的中率: <span class="summary-value">{dayHitRate}%</span>
                 </div>
               </div>
 

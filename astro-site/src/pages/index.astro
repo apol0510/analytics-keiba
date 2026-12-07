@@ -9,6 +9,8 @@ import archiveResults from '../data/archiveResults.json';
 import archiveResultsJra from '../data/archiveResultsJra.json';
 import { weeklyResults, dailyTabs, dailyResultsData } from './light-predictions.astro';
 import { pickLatestAndAdapt, pickLatestJraPrediction } from '../lib/adaptLatestPrediction.js';
+import { topHitView } from '../lib/results/topHitView.js';
+import { verifiedRaceTotal } from '../lib/results/verifiedTotals.js';
 
 // src/data/predictions/*.json（自動反映フロー）から最新日付を自動選択
 const predictionModules = import.meta.glob('/src/data/predictions/*.json', { eager: true });
@@ -33,28 +35,16 @@ function getLatestDayData() {
 
 const latestResult = getLatestDayData();
 
+// 「全レース実測」の母数（中央 + 南関の照合済みレース数）。取込のたびにビルドで更新される
+const verifiedRaces = verifiedRaceTotal(archiveResults, archiveResultsJra);
+
 // 昨日の結果データを作成 (新フィールド名: bettingPoints / isHit / umatan.payout / returnRate)
 const yesterdayResults = latestResult ? (() => {
-    const races = Array.isArray(latestResult.races) ? latestResult.races : [];
-    const totalBetPoints = races.reduce((sum, r) => sum + (r.bettingPoints || r.betPoints || 0), 0);
-    const jsonRate = latestResult.returnRate ?? latestResult.recoveryRate;
-    const fallbackRate = totalBetPoints > 0
-        ? Math.round((latestResult.totalPayout / (totalBetPoints * 100)) * 100)
-        : 0;
     return {
         date: `${parseInt(latestResult.month)}月${parseInt(latestResult.day)}日`,
         track: latestResult.venue,
-        hitCount: latestResult.hitRaces,
-        totalCount: latestResult.totalRaces,
-        hitRate: latestResult.totalRaces > 0 ? Math.round((latestResult.hitRaces / latestResult.totalRaces) * 100) : 0,
-        totalPayout: latestResult.totalPayout,
-        totalBetPoints,
-        recoveryRate: jsonRate ?? fallbackRate,
-        results: races.map(race => ({
-            raceNumber: race.raceNumber,
-            result: (race.isHit ?? race.hit) ? 'win' : 'lose',
-            payout: race.umatan?.payout ?? race.payout ?? 0,
-        })),
+        // トップは的中が主役（共通 A-2）: 的中数・的中レース・配当だけを持つ。分母・的中率・購入点数は /archive/ にだけ置く
+        ...topHitView(latestResult),
     };
 })() : null;
 
@@ -70,12 +60,6 @@ function getLatestJraDayData() {
 const latestJraResult = getLatestJraDayData();
 
 const yesterdayJraResults = latestJraResult ? (() => {
-    const races = Array.isArray(latestJraResult.races) ? latestJraResult.races : [];
-    const totalBetPoints = races.reduce((sum, r) => sum + (r.bettingPoints || r.betPoints || 0), 0);
-    const jsonRate = latestJraResult.returnRate ?? latestJraResult.recoveryRate;
-    const fallbackRate = totalBetPoints > 0
-        ? Math.round((latestJraResult.totalPayout / (totalBetPoints * 100)) * 100)
-        : 0;
     // venues は文字列配列（例: ['京都','東京','福島']）か単一会場名
     const trackLabel = Array.isArray(latestJraResult.venues) && latestJraResult.venues.length > 0
         ? latestJraResult.venues.join('・')
@@ -83,12 +67,8 @@ const yesterdayJraResults = latestJraResult ? (() => {
     return {
         date: `${parseInt(latestJraResult.month)}月${parseInt(latestJraResult.day)}日`,
         track: trackLabel,
-        hitCount: latestJraResult.hitRaces,
-        totalCount: latestJraResult.totalRaces,
-        hitRate: latestJraResult.totalRaces > 0 ? Math.round((latestJraResult.hitRaces / latestJraResult.totalRaces) * 100) : 0,
-        totalPayout: latestJraResult.totalPayout,
-        totalBetPoints,
-        recoveryRate: jsonRate ?? fallbackRate,
+        // トップは的中が主役（共通 A-2）: 分母・的中率・購入点数は /archive/jra/ にだけ置く
+        ...topHitView(latestJraResult),
     };
 })() : null;
 
@@ -246,7 +226,7 @@ const formattedDate = `${year}年${parseInt(month)}月${parseInt(day)}日`;
 const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || ''}${enhancedRaceInfo?.raceName !== 'レース情報未検出' && enhancedRaceInfo?.raceName ? ' ' + enhancedRaceInfo.raceName : ''}`;
 ---
 
-<BaseLayout title="AI競馬予想で投資効率を最大化" description={`KEIBA Analytics（競馬アナリティクス）— 中央競馬・地方競馬をAIで分析。XGBoost・LSTMによる高精度予想で的中率${UMATAN_ALL.percent}%を実現。`}>
+<BaseLayout title="AI競馬予想で投資効率を最大化" description={`KEIBA Analytics（競馬アナリティクス）— 中央競馬・地方競馬をAIで分析。独自のAI総合指数による予想は的中率${UMATAN_ALL.percent}%（全レース実測）。`}>
             <!-- Hero Key Visual（ファーストビュー / PC・モバイルで切替） -->
             <section class="hero-keyvisual">
                 <picture>
@@ -269,8 +249,8 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
             <section class="hero-section">
                 <h1 class="hero-title">AI競馬予想で投資効率を最大化</h1>
                 <p class="hero-subtitle">
-                    XGBoost・LSTM・ニューラルネットワークによる高精度分析で<br>
-                    的中率{UMATAN_ALL.percent}%を実現
+                    能力指数 × 先行力・前走・騎手・上がりの独自AI評価で<br>
+                    的中率{UMATAN_ALL.percent}%（全レース実測）
                 </p>
                 <p class="hero-description">
                     従来の感覚的予想から、データサイエンスによる科学的投資へ。<br>
@@ -289,7 +269,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 AIモデル精度
                             </div>
                             <div style="color: var(--accent-text-color); font-size: 0.75rem; line-height: 1.3;">
-                                XGBoost・LSTM技術
+                                中央・南関の全レース実測
                             </div>
                         </div>
                     </div>
@@ -344,31 +324,27 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 <p style="color: #fbbf24; font-size: 1.5rem; font-weight: 600; margin: 0;">
                                     {yesterdayResults.date} {yesterdayResults.track}競馬
                                 </p>
-                                <div style="display: inline-block; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
-                                    🏆 {yesterdayResults.hitCount}/{yesterdayResults.totalCount}的中
-                                </div>
+                                {yesterdayResults.hitCount > 0 && (
+                                    <div style="display: inline-block; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
+                                        🏆 {yesterdayResults.hitCount}レース的中
+                                    </div>
+                                )}
                             </div>
                         </div>
 
                         <!-- 的中サマリー -->
                         <div style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; margin-bottom: 30px;">
-                            <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
-                                <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
-                            </div>
-                            <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">🎯 合計購入点数:</span>
-                                <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.totalBetPoints}点</span>
-                            </div>
-                            <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
-                                <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
-                            </div>
+                            {yesterdayResults.totalPayout > 0 && (
+                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
+                                    <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
+                                    <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
+                                </div>
+                            )}
                         </div>
 
                         <!-- レース一覧（的中レースのみ表示） -->
                         <div style="display: grid; gap: 12px;">
-                            {latestResult?.races?.filter(race => race.hit).map(race => (
+                            {yesterdayResults?.hitRaceList.map(race => (
                                 <div class="yesterday-race-card">
                                     <div class="yesterday-race-info">
                                         <div style="font-size: 1.2rem; font-weight: bold; color: #fbbf24; min-width: 3rem;">
@@ -383,7 +359,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                             ✅ 的中
                                         </div>
                                         <div class="bet-info" style="color: #8b5cf6; font-size: 0.9rem; font-weight: 600;">
-                                            {race.betType}{race.betPoints}点
+                                            {race.betType}
                                         </div>
                                         <div class="payout" style="font-size: 1.2rem; font-weight: bold; color: #fbbf24; text-align: right;">
                                             ¥{race.payout.toLocaleString()}
@@ -412,26 +388,22 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                     <p style="color: #fbbf24; font-size: 1.5rem; font-weight: 600; margin: 0;">
                                         {yesterdayJraResults.date} {yesterdayJraResults.track}
                                     </p>
-                                    <div style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
-                                        🏆 {yesterdayJraResults.hitCount}/{yesterdayJraResults.totalCount}的中
-                                    </div>
+                                    {yesterdayJraResults.hitCount > 0 && (
+                                        <div style="display: inline-block; background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem;">
+                                            🏆 {yesterdayJraResults.hitCount}レース的中
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
                             <!-- 的中サマリー -->
                             <div style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; margin-bottom: 30px;">
-                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
-                                    <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.hitRate}%</span>
-                                </div>
-                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">🎯 合計購入点数:</span>
-                                    <span style="color: #10b981; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.totalBetPoints}点</span>
-                                </div>
-                                <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
-                                    <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>
-                                </div>
+                                {yesterdayJraResults.totalPayout > 0 && (
+                                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
+                                        <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
+                                        <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>
+                                    </div>
+                                )}
                             </div>
 
                             <!-- レース個別一覧は /archive/jra/ で確認できるため、トップでは南関同様コンパクト表示 -->
@@ -501,38 +473,47 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
             </section>
 
 
-            <!-- AI Technology Section -->
+            <!-- AI Technology Section
+                 MK 2026-12-07: 7/31 版の見た目のまま、説明は実際の指数（src/utils/ownIndex.js）の今の表記に揃えた。
+                 使っていないモデル名・出所のない精度は出さない（src/lib/marketing/modelClaims.test.mjs）。 -->
             <section class="tech-section" id="technology">
-                <h2 class="section-title">🤖 KEIBA Analyticsの AI技術</h2>
+                <h2 class="section-title">🤖 KEIBA Analyticsの AI総合指数</h2>
                 <p class="section-subtitle">
-                    最新の機械学習アルゴリズムを組み合わせ、人間を超える予想精度を実現
+                    能力指数に4項目の独自評価を重ね、全レースを同じ基準で数値化。能力が拮抗した馬は独自評価で印が入れ替わります
                 </p>
                 <div class="tech-grid">
                     <div class="tech-card">
-                        <div class="tech-name">XGBoost勾配ブースティング</div>
+                        <div class="tech-name">先行力</div>
+                        <div class="tech-accuracy">近3走の位置取り</div>
                         <div class="tech-description">
-                            特徴量から最適な組み合わせを自動学習。過去のレースデータで訓練済み。
+                            近3走の最初のコーナーの通過順から、前で運べる馬を数値化。展開で有利になる馬を拾います。
                         </div>
                     </div>
                     <div class="tech-card">
-                        <div class="tech-name">LSTM時系列分析</div>
+                        <div class="tech-name">前走の内容</div>
+                        <div class="tech-accuracy">前走着順</div>
                         <div class="tech-description">
-                            馬の成長曲線・調子の波を時系列で分析。調教・レース間隔・季節要因を総合判定。
+                            前走の着順を点数化し、いま調子に乗っている馬を評価。勝ち負けした馬ほど上位に入ります。
                         </div>
                     </div>
                     <div class="tech-card">
-                        <div class="tech-name">アンサンブル学習</div>
+                        <div class="tech-name">騎手</div>
+                        <div class="tech-accuracy">開催日までの勝率</div>
                         <div class="tech-description">
-                            複数モデルの予測を統合し、単体モデルの弱点を補完。安定した高精度予想を実現。
+                            開催日より前の確定成績から騎手ごとの勝率を算出。乗り替わりもその日の騎手で評価します。
                         </div>
                     </div>
                     <div class="tech-card">
-                        <div class="tech-name">深層ニューラルネット</div>
+                        <div class="tech-name">上がりの脚</div>
+                        <div class="tech-accuracy">近3走の最速上がり3F</div>
                         <div class="tech-description">
-                            非線形な複雑パターンを学習。人間では発見困難な隠れた相関関係を自動抽出。
+                            近3走でいちばん速い上がり3ハロンを比較。最後に伸びる脚がある馬を見逃しません。
                         </div>
                     </div>
                 </div>
+                <p class="section-subtitle" style="margin-top: 30px;">
+                    予想と確定結果は毎開催日に照合しています（中央・南関 {verifiedRaces.toLocaleString('ja-JP')}レース）。
+                </p>
                 
                 <!-- AI技術詳細ボタン -->
                 <div style="text-align: center; margin-top: 40px;">

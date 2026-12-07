@@ -232,7 +232,7 @@ const analysis = firstVenue.mainRace.analysis;
                                         <div class="analysis-section">
                                             <h2 class="section-title">
                                                 <span>🤖</span>
-                                                <span>AIモデル選出馬 - XGBoost×LSTM統合分析</span>
+                                                <span>AIモデル選出馬 - AI総合指数（能力指数×独自評価4項目）</span>
                                             </h2>
 
                                             {/* 無料表示: 全馬を馬番順で表示。本命◎/対抗○のみ実印。
@@ -410,28 +410,37 @@ const analysis = firstVenue.mainRace.analysis;
                 <span>AI予想の技術的背景</span>
             </h2>
 
-            <h3 style="color:#8b5cf6;margin-bottom:15px">使用モデル</h3>
+            <h3 style="color:#8b5cf6;margin-bottom:15px">AI総合指数（能力指数×独自評価4項目）</h3>
 
             <div style="margin-bottom:20px">
-                <h4 style="color:#3b82f6;margin-bottom:8px">🤖 XGBoost</h4>
+                <h4 style="color:#3b82f6;margin-bottom:8px">🏇 先行力</h4>
                 <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
-                    <li>特徴量を勾配ブースティングで解析</li>
-                    <li>過去レースの学習データ</li>
+                    <li>近3走の位置取り</li>
+                    <li>近3走の最初のコーナーの通過順から、前で運べる馬を数値化。展開で有利になる馬を拾います。</li>
                 </ul>
             </div>
 
             <div style="margin-bottom:20px">
-                <h4 style="color:#3b82f6;margin-bottom:8px">🧠 LSTM（長短期記憶）</h4>
+                <h4 style="color:#3b82f6;margin-bottom:8px">📈 前走の内容</h4>
                 <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
-                    <li>時系列パターン認識による展開予測</li>
-                    <li>リカレント構造で過去パフォーマンスを記憶</li>
+                    <li>前走着順</li>
+                    <li>前走の着順を点数化し、いま調子に乗っている馬を評価。勝ち負けした馬ほど上位に入ります。</li>
                 </ul>
             </div>
 
             <div style="margin-bottom:20px">
-                <h4 style="color:#3b82f6;margin-bottom:8px">🔥 ニューラルネットワーク</h4>
+                <h4 style="color:#3b82f6;margin-bottom:8px">🧑‍✈️ 騎手</h4>
                 <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
-                    <li>深層学習による非線形パターン抽出</li>
+                    <li>開催日までの勝率</li>
+                    <li>開催日より前の確定成績から騎手ごとの勝率を算出。乗り替わりもその日の騎手で評価します。</li>
+                </ul>
+            </div>
+
+            <div style="margin-bottom:20px">
+                <h4 style="color:#3b82f6;margin-bottom:8px">⚡ 上がりの脚</h4>
+                <ul style="color:#e2e8f0;line-height:1.6;margin-left:20px">
+                    <li>近3走の最速上がり3F</li>
+                    <li>近3走でいちばん速い上がり3ハロンを比較。最後に伸びる脚がある馬を見逃しません。</li>
                 </ul>
             </div>
 

@@ -70,6 +70,12 @@ const pageDescription = view
             <span class="sc-venue">{view.venueLabel}</span>
           </div>
           <div class="sc-summary-stats">
+            {view.totalPayout > 0 && (
+              <div class="sc-stat">
+                <div class="sc-stat-value profit">¥{view.totalPayout.toLocaleString()}</div>
+                <div class="sc-stat-label">合計配当</div>
+              </div>
+            )}
             <div class="sc-stat">
               <div class="sc-stat-value">{view.hitRaces}/{view.totalRaces}</div>
               <div class="sc-stat-label">的中レース</div>
@@ -80,10 +86,6 @@ const pageDescription = view
                 <div class="sc-stat-label">的中率</div>
               </div>
             )}
-            <div class="sc-stat">
-              <div class="sc-stat-value">{view.totalBetPoints}点</div>
-              <div class="sc-stat-label">購入点数</div>
-            </div>
           </div>
         </section>
 

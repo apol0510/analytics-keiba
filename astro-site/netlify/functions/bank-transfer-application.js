@@ -1180,6 +1180,7 @@ exports.handler = async (event, context) => {
           // ─────────────────────────────────────────────
           const updateFields = buildApplicationFields({
             currentStatus,
+            currentPaymentMethod: existingRecord.fields?.PaymentMethod || null,
             fullName,
             planName,
             planType,
@@ -1249,6 +1250,7 @@ exports.handler = async (event, context) => {
             // 🛡️ active 顧客の pending 降格を防止（メインパスと同じ単一源を使う）
             const raceUpdateFields = buildApplicationFields({
               currentStatus: raceCurrentStatus,
+              currentPaymentMethod: raceRecord.fields?.PaymentMethod || null,
               fullName,
               planName,
               planType,
@@ -1590,6 +1592,7 @@ async function handleOwnerAction({ action, token, headers }) {
 
     const updateFields = buildApplicationFields({
       currentStatus: fields.Status || null,
+      currentPaymentMethod: fields.PaymentMethod || null,
       fullName: p.fullName,
       planName: p.planName,
       planType: p.planType,

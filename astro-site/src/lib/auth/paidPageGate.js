@@ -46,6 +46,8 @@ export const PAID_DOOR_PLANS = Object.freeze([
   'premium',
   'premium-predictions',
   'light',
+  // プランが Premium Plus の会員（三連複買い切り等の権利は下の entitlement で判定する。2026-12-07 入口で止まっていた）
+  'premium-plus',
 ]);
 
 /**

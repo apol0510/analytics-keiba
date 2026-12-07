@@ -151,7 +151,7 @@ export function normalizeProxyEmail(value) {
  *          |{ok:true, recordId:string, email:string, fullName:string,
  *             planName:string, planType:string, amount:number,
  *             paidDate:string, operator:string, reason:string,
- *             currentStatus:string|null, replacedPending:boolean}}
+ *             currentStatus:string|null, currentPaymentMethod:string|null, replacedPending:boolean}}
  */
 export function decideProxyPaymentNotice({
   operator, email, productName, receivedAmount, paidDate, reason,
@@ -207,6 +207,7 @@ export function decideProxyPaymentNotice({
     operator: op,
     reason: typeof reason === 'string' ? reason.trim() : '',
     currentStatus: fields.Status ? String(fields.Status) : null,
+    currentPaymentMethod: fields.PaymentMethod ? String(fields.PaymentMethod) : null,
     replacedPending: outstanding,
   };
 }
@@ -230,6 +231,7 @@ export function buildProxyNoticeFields({ decision, auditFieldsReady = false, now
 
   const fields = buildApplicationFields({
     currentStatus: decision.currentStatus,
+    currentPaymentMethod: decision.currentPaymentMethod ?? null,
     fullName: decision.fullName,
     planName: decision.planName,
     planType: decision.planType,
