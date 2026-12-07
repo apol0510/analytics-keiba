@@ -15,6 +15,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { freezeStartedRaces } from '../src/lib/predictions/freezeStartedRaces.js';
 import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import crypto from 'crypto';
@@ -769,7 +770,7 @@ function savePrediction(date, normalizedAndAdjusted, horseDataMap = null) {
   }
 
   // 既存フォーマットに変換
-  const convertedData = convertToLegacyFormat(normalizedAndAdjusted, date, horseDataMap);
+  let convertedData = convertToLegacyFormat(normalizedAndAdjusted, date, horseDataMap);
 
   // 【再発防止】データ検証を実行
   console.log(`🔍 データ検証中...`);
@@ -780,6 +781,17 @@ function savePrediction(date, normalizedAndAdjusted, horseDataMap = null) {
     console.error(`\n❌ データ検証失敗:\n${err.message}`);
     console.error(`\n⚠️  保存を中止します（データ品質保護）`);
     throw err; // エラーを投げて処理を中断
+  }
+
+  // 発走後のレースは取り込み直しで上書きしない（実績の買い目が発走前の配信と変わるのを防ぐ・src/lib/predictions/freezeStartedRaces.js）
+  if (existsSync(filePath)) {
+    const { data: frozenData, frozen } = freezeStartedRaces({
+      existing: JSON.parse(readFileSync(filePath, 'utf-8')), next: convertedData, date, nowMs: Date.now(),
+    });
+    if (frozen.length > 0) {
+      console.log(`🔒 発走後のレースは既存の予想を残す: ${frozen.map((f) => `${f.venue}${f.raceNumber}R`).join(', ')}`);
+    }
+    convertedData = frozenData;
   }
 
   // JSON文字列化（整形）
