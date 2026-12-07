@@ -448,6 +448,14 @@ const memberTitle = `このコンテンツは「${requiredPlanName}」でご覧�
                 let plan = null;
                 try { plan = getCurrentUserPlan().plan; } catch (e) { /* 表示用。読めなければ無料プランとして案内する */ }
                 showMemberDenied(accessDenied, requiredPlan, plan);
+            } else {
+                // 無料会員・期限切れ・退会の会員はサーバーのセッションを持たない（ログインはこの端末の表示用の情報だけ）。
+                // ログイン済みなので「会員登録が必要です」「ログイン」ではなく、アップグレードの案内にする。
+                // 有料プランの表示用情報が残っている人（セッション切れ）は、ログインし直せば見られるので 7/31 版の案内のまま。
+                try {
+                    const { user, plan } = getCurrentUserPlan();
+                    if (user && displayEffectivePlan(plan) === 'Free') showMemberDenied(accessDenied, requiredPlan, plan);
+                } catch (e) { /* 読めなければ 7/31 版の案内のまま */ }
             }
             return;
         }

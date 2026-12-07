@@ -30,7 +30,9 @@ test('ログイン済みの会員: サーバー描画の時点でログイン・
 
 test('ログイン済みの会員: クライアントの拒否も showMemberDenied（ログインのボタンを外す）を通る', () => {
   const calls = ac.match(/showMemberDenied\(accessDenied, requiredPlan, plan\)/g) || [];
-  assert.ok(calls.length >= 2, 'サーバー拒否とクライアント拒否の両方');
+  assert.ok(calls.length >= 3, 'サーバー拒否（有料の権利なし・無料会員）とクライアント拒否');
+  // 無料会員・期限切れ・退会（サーバーのセッションなし・この端末ではログイン済み）も会員向けの案内。セッション切れの有料会員は 7/31 版（ログイン）のまま
+  assert.match(ac, /if \(user && displayEffectivePlan\(plan\) === 'Free'\) showMemberDenied\(accessDenied, requiredPlan, plan\);/);
   assert.match(ac, /if \(login\) login\.remove\(\);/);
   assert.doesNotMatch(ac, /以上のプランが必要です/);
 });
