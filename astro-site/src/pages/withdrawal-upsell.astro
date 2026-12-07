@@ -725,7 +725,7 @@ const ppStats = computeStats(ppResultsRaw);
         <strong>三連単少点数</strong>で、<strong style="font-size: 1.4rem; color: #fbbf24;">的中時の平均払戻{formatYen(ppStats.payout.avg)}</strong>を実現。
       </p>
       <p style="margin-top: 1rem;">
-        的中率（直近 {ppStats.rate.races} 鞍）<strong>{ppStats.rate.hitRate}%</strong>、期待リターン<strong>{ppStats.rate.roi}%</strong>（シミュレーション・投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収）を記録。
+        的中率（直近 {ppStats.rate.races} 鞍）<strong>{ppStats.rate.hitRate}%</strong>、期待リターン<strong>{ppStats.rate.roi}%</strong>（投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収）を記録。
       </p>
       <RecoveryCondition kind="premium-plus" from={ppStats.rate.periodFrom} to={ppStats.rate.periodTo} races={ppStats.rate.races} />
       <p style="margin-top: 1rem;">
@@ -993,7 +993,6 @@ const ppStats = computeStats(ppResultsRaw);
         <div class="bank-warning">
           <div class="bank-warning-title">⚠️ ご注意事項</div>
           <div class="bank-warning-text">
-            ・振込手数料はお客様負担となります<br>
             ・土日祝日の場合、確認が翌営業日となる場合がございます<br>
             ・<strong>お名前と同じ名義で振込をお願いします</strong><br>
             ・名義が異なる場合は、備考欄にその旨をご記入ください<br>

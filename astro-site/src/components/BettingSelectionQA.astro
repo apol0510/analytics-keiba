@@ -97,7 +97,7 @@ import RecoveryCondition from './RecoveryCondition.astro';
                         <div class="preview-feature">
                             <span class="feature-icon">📊</span>
                             <div>
-                                <strong>期待リターン{ppStats.rate.roi}%（シミュレーション）</strong>
+                                <strong>期待リターン{ppStats.rate.roi}%</strong>
                                 <p>投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収を実現</p>
                             </div>
                         </div>
@@ -127,7 +127,7 @@ import RecoveryCondition from './RecoveryCondition.astro';
                 <div class="answer-content">
                     <p><strong>Premium Plusなら、1日1鞍の超精密買い目をご提供します。</strong></p>
                     <p>複数の戦略を比較する必要がなく、AIが「今日の最高確率レース」として厳選した1鞍のみに集中できます。<br>
-                    シンプルながら、期待リターン{ppStats.rate.roi}%（シミュレーション・投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収）の高い精度を実現しています。</p>
+                    シンプルながら、期待リターン{ppStats.rate.roi}%（投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収）の高い精度を実現しています。</p>
                     <RecoveryCondition kind="premium-plus" from={ppStats.rate.periodFrom} to={ppStats.rate.periodTo} races={ppStats.rate.races} />
                     <div class="comparison-note">
                         <strong>Premium vs Premium Plus</strong><br>

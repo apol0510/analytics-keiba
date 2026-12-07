@@ -82,11 +82,14 @@ test('回収率・期待リターンは旧固定値（73% / 173%）を出さず�
   for (const p of [...PUBLIC_UI, ...STATIC]) {
     const s = strip(read(p));
     assert.doesNotMatch(s, /回収率\s*(<[^>]+>)?\s*(73|173)\s*%|(73|173)%(<[^>]+>|\s)*(平均)?回収率|0\.73倍|data-target="73"/, `${p}: 旧固定の回収率`);
-    // 期待リターンは Premium Plus の記録から数えた値（ppStats）だけ・シミュレーションの区別つき
-    for (const m of s.matchAll(/期待リターン[\s\S]{0,200}/g)) {
-      assert.match(m[0], /シミュレーション/, `${p}: 期待リターンにシミュレーションの区別が無い`);
+    // 期待リターンは Premium Plus の記録から数えた値（ppStats）だけ。シミュレーションの区別は同じページの算定条件
+    // （RecoveryCondition kind="premium-plus" の「計算値（シミュレーション）」）で示し、数値・見出しの横には文言を足さない（§5・7/31 版の表記）
+    const pp = [...s.matchAll(/期待リターン[\s\S]{0,200}/g)];
+    for (const m of pp) {
       assert.match(m[0], /\{[^}]*(roi|Roi|ROI)[^}]*\}/, `${p}: 期待リターンが計算値でない`);
+      assert.doesNotMatch(m[0], /期待リターン(\{[^}]*\}%)?(<\/?[a-z]+>)*（シミュレーション/, `${p}: 期待リターンの横の文言`);
     }
+    if (pp.length) assert.match(s, /<RecoveryCondition kind="premium-plus"/, `${p}: 期待リターンの算定条件（シミュレーションの区別）が同じページに無い`);
   }
   // 7/31 版: 的中率は固定値ではなく、アーカイブから数えた値（lib/marketing/siteHitRate.js）を出す。
   // 回収率は表示方式（lib/results/recoveryMode.js・既定 C）の句 RECOVERY_ALL_PHRASE だけで差し込む
@@ -162,14 +165,18 @@ test('静的ページに期限切れの固定文言を置かない（連勝・�
   assert.ok(walk('src/pages').includes(join('src/pages', 'free-prediction', 'nankan.astro')), '南関の無料予想ページが無い');
 });
 
-test('南関アーカイブの基準説明は 7/31 版のとおり（上部の説明・カードの旧基準バッジと注記）・7/31 版に無い最下部の注記は置かない', () => {
+test('南関アーカイブの基準説明は 7/31 版の上部の 1 文だけ・カードの旧基準バッジと注記は出さない（復元仕様 §8.1 例外 9: 社内の集計用語）', () => {
+  // 画面に出る部分だけを見る（frontmatter・コメント・style は対象外）
+  const markup = (p) => read(p).replace(/^---[\s\S]*?^---/m, ' ').replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ');
   for (const p of ['src/pages/archive/nankan/index.astro', 'src/pages/archive/nankan/[year]/index.astro']) {
-    const s = read(p);
+    const s = markup(p);
     assert.match(s, /現在の公開買い目基準による実績は、\{CURRENT_BASIS_START_LABEL\}以降を集計しています。/, `${p}: 7/31 版の説明`);
-    assert.match(s, /旧基準（参考）/, `${p}: バッジ`);
-    assert.match(s, /card-legacy-note/, `${p}: 7/31 版のカードの注記`);
+    assert.doesNotMatch(s, /旧基準（参考）|class="legacy-badge"/, `${p}: バッジ（例外 9）`);
+    assert.doesNotMatch(s, /class="card-legacy-note"/, `${p}: カードの注記（例外 9）`);
+    assert.doesNotMatch(s, /旧集計基準|現在基準集計/, `${p}: 社内の集計用語（例外 9）`);
     assert.doesNotMatch(s, /<LegacyBasisNote/, `${p}: 7/31 版に無い注記`);
   }
+  assert.doesNotMatch(markup('src/pages/archive/nankan/[year]/[month]/index.astro'), /旧集計基準|現在基準集計/, '月別: 社内の集計用語（例外 9）');
 });
 
 test('正本が公式の回収率を未確定とし、revert や true への切替を再表示の手順にしない', () => {

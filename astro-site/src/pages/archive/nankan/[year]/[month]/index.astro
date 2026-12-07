@@ -116,10 +116,6 @@ const pageDescription = hasData
           </div>
         </div>
 
-        {monthHasLegacyDays && (
-          <p class="basis-note">{LEGACY_BASIS_END_LABEL}以前は旧集計基準の参考実績です。</p>
-        )}
-
         <!-- 日別アーカイブ（南関 + 中央） -->
         {days.map(dayKey => {
           const dayData = monthData[dayKey];

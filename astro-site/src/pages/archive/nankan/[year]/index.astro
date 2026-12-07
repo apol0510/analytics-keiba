@@ -127,7 +127,8 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       </div>
     ) : (
       <>
-        <!-- 年間統計 -->
+        <!-- 年間統計（現在の公開買い目基準の日が無い年は 0 が並ぶので出さない・復元仕様 例外 9） -->
+        {hasCurrentBasisData && (<>
         <div class="year-stats">
           <div class="stat-card">
             <div class="stat-value">{totalDays}日</div>
@@ -156,8 +157,8 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
 
         <p class="basis-note">
           現在の公開買い目基準による実績は、{CURRENT_BASIS_START_LABEL}以降を集計しています。
-          {!hasCurrentBasisData && <>この年は{LEGACY_BASIS_END_LABEL}以前の旧集計基準による参考実績です。</>}
         </p>
+        </>)}
 
         <!-- 月別一覧 -->
         <div class="months-grid">
@@ -165,16 +166,10 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
             <a href={`/archive/nankan/${year}/${summary.month}/`} class="month-card">
               <div class="month-header">
                 <h2 class="month-title">{parseInt(summary.month, 10)}月</h2>
-                {summary.isLegacyReference && (
-                  <div class="legacy-badge">旧基準（参考）</div>
-                )}
                 {!summary.isLegacyReference && summary.hitRate === 100 && summary.totalRaces > 0 && (
                   <div class="perfect-count">🏆 {summary.hitRaces}/{summary.totalRaces}的中</div>
                 )}
               </div>
-              {(summary.isLegacyReference || summary.hasLegacyDays) && (
-                <p class="card-legacy-note">{LEGACY_BASIS_END_LABEL}以前は旧集計基準の参考実績です。</p>
-              )}
 
               <div class="month-stats-grid">
                 <div class="month-stat">
