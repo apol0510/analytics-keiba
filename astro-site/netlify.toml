@@ -87,6 +87,33 @@
   status = 301
   force = true
 
+# 2026-12-07 顧客視点の最終検査（復元仕様 §8.1）: 入門講座の CTA「有料AI予想の詳細を見る」（/premium/）と
+# Lesson 1 の「買い方ガイドを見る」（/betting-strategies/）は 7/31 版の時点から 404 だった（行き止まり）。
+# 画面は 7/31 版のまま、リンク先だけ料金ページ・Lesson 4（投資戦略）へ 301 で届ける。
+[[redirects]]
+  from = "/premium"
+  to = "/pricing/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/premium/"
+  to = "/pricing/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/betting-strategies"
+  to = "/beginner/lesson-04/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/betting-strategies/"
+  to = "/beginner/lesson-04/"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/course/compare"
   to = "/course/"
