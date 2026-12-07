@@ -1,15 +1,13 @@
 ---
 export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
-import archiveResults from '../data/archiveResults.json';
-import archiveResultsJra from '../data/archiveResultsJra.json';
-import { verifiedRaceTotal } from '../lib/results/verifiedTotals.js';
 import { UMATAN_ALL } from '../lib/marketing/siteHitRate.js';
 
 // MK 2026-12-07: 7/31 版へ回帰。説明文は今の表記（origin/main 2026-12-05）に揃え、CTA は 7/31 版のまま。
 // 2026-12-05: 実際の指数（src/utils/ownIndex.js・OWN_INDEX_V1・11-28 開催から）の説明に書き換えた。
 // 使っていないモデル名・出所のない精度は出さない（src/lib/marketing/modelClaims.test.mjs）。
-const verifiedRaces = verifiedRaceTotal(archiveResults, archiveResultsJra);
+// 照合したレース数は的中率（UMATAN_ALL）と同じ母数を出す（別の数え方で数字が食い違わないように）
+const verifiedRaces = UMATAN_ALL.totalRaces;
 ---
 
 <BaseLayout title="AI総合指数のしくみ" description="KEIBA AnalyticsのAI総合指数のしくみ。能力指数に先行力・前走・騎手・上がりの4項目の独自評価を重ね、中央・南関の全レースを同じ基準で数値化しています。">

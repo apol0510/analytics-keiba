@@ -10,7 +10,6 @@ import archiveResultsJra from '../data/archiveResultsJra.json';
 import { weeklyResults, dailyTabs, dailyResultsData } from './light-predictions.astro';
 import { pickLatestAndAdapt, pickLatestJraPrediction } from '../lib/adaptLatestPrediction.js';
 import { topHitView } from '../lib/results/topHitView.js';
-import { verifiedRaceTotal } from '../lib/results/verifiedTotals.js';
 
 // src/data/predictions/*.json（自動反映フロー）から最新日付を自動選択
 const predictionModules = import.meta.glob('/src/data/predictions/*.json', { eager: true });
@@ -36,7 +35,8 @@ function getLatestDayData() {
 const latestResult = getLatestDayData();
 
 // 「全レース実測」の母数（中央 + 南関の照合済みレース数）。取込のたびにビルドで更新される
-const verifiedRaces = verifiedRaceTotal(archiveResults, archiveResultsJra);
+// 照合したレース数は的中率（UMATAN_ALL）と同じ母数を出す（別の数え方で数字が食い違わないように）
+const verifiedRaces = UMATAN_ALL.totalRaces;
 
 // 昨日の結果データを作成 (新フィールド名: bettingPoints / isHit / umatan.payout / returnRate)
 const yesterdayResults = latestResult ? (() => {

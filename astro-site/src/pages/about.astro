@@ -193,7 +193,7 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                     <div class="timeline-content">
                         <h3>🤖 機械学習モデル開発着手</h3>
                         <p>
-                            AI・機械学習の世界へ。scikit-learn, XGBoostなどのフレームワークを習得。
+                            AI・機械学習の世界へ。scikit-learn などのフレームワークを習得。
                             初期モデルからスタートし、特徴量エンジニアリングの重要性を痛感。
                         </p>
                         <button class="expand-btn">詳細を見る ▼</button>
@@ -209,7 +209,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                                 <h4>📚 学習内容</h4>
                                 <ul>
                                     <li><strong>scikit-learn</strong>: ロジスティック回帰・決定木・ランダムフォレスト</li>
-                                    <li><strong>XGBoost</strong>: 勾配ブースティング・特徴量重要度</li>
                                     <li><strong>クロスバリデーション</strong>: 過学習防止・汎化性能向上</li>
                                     <li><strong>ハイパーパラメータチューニング</strong>: GridSearchCV</li>
                                 </ul>
@@ -236,9 +235,8 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                 <div class="timeline-item clickable" data-year="2018">
                     <div class="timeline-year">2018年</div>
                     <div class="timeline-content">
-                        <h3>⚡ XGBoostベース予想システム完成</h3>
+                        <h3>⚡ 予想システム完成</h3>
                         <p>
-                            XGBoost勾配ブースティングモデルを完成。
                             特徴量設計・ハイパーパラメータチューニングで、実戦レベルの予測システムを構築。
                         </p>
                         <button class="expand-btn">詳細を見る ▼</button>
@@ -246,7 +244,7 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                             <div class="detail-section">
                                 <h4>🏆 3年間の集大成</h4>
                                 <p>
-                                    2015年から3年間の試行錯誤を経て、ついに<strong>XGBoostモデル</strong>が完成。
+                                    2015年から3年間の試行錯誤を経て、ついに<strong>予測モデル</strong>が完成。
                                     実戦レベルの予測システムが完成した記念すべき年。
                                 </p>
                             </div>
@@ -264,97 +262,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                                 <p>
                                     <strong>GridSearchCV で500パターン以上</strong>を試行。
                                     最適パラメータ: max_depth=6, learning_rate=0.1, n_estimators=100
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2021年 -->
-                <div class="timeline-item clickable" data-year="2021">
-                    <div class="timeline-year">2021年</div>
-                    <div class="timeline-content">
-                        <h3>🧠 LSTM時系列分析導入</h3>
-                        <p>
-                            深層学習（LSTM）による時系列データ分析を実装。馬の「成長曲線」「調子の波」を学習し、
-                            過去5戦データから未来の成績を予測する高度なシステムを実現。
-                        </p>
-                        <button class="expand-btn">詳細を見る ▼</button>
-                        <div class="timeline-details">
-                            <div class="detail-section">
-                                <h4>🔍 XGBoostの限界</h4>
-                                <p>
-                                    XGBoostは高精度だが、<strong>時系列パターンの学習が苦手</strong>。
-                                    「馬の成長曲線」や「調子の波」を捉えるには深層学習が必要と判断。
-                                </p>
-                            </div>
-                            <div class="detail-section">
-                                <h4>🧬 LSTMアーキテクチャ</h4>
-                                <ul>
-                                    <li><strong>入力</strong>: 過去5戦のシーケンスデータ</li>
-                                    <li><strong>LSTM層</strong>: 2層（128ユニット×2）</li>
-                                    <li><strong>Dropout</strong>: 0.2（過学習防止）</li>
-                                    <li><strong>出力</strong>: 次走成績の予測確率</li>
-                                </ul>
-                            </div>
-                            <div class="detail-section">
-                                <h4>📈 学習プロセス</h4>
-                                <p>
-                                    <strong>過去レース</strong>の時系列データで学習。
-                                    Early Stopping（patience=10）で最適なエポック数を自動決定。
-                                </p>
-                            </div>
-                            <div class="detail-section">
-                                <h4>🎯 成果</h4>
-                                <ul>
-                                    <li><strong>成長曲線予測</strong>: 若馬の成績向上を高精度で予測</li>
-                                    <li><strong>調子の波</strong>: 連闘疲労・休養明けパターンを学習</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2023年 -->
-                <div class="timeline-item clickable" data-year="2023">
-                    <div class="timeline-year">2023年</div>
-                    <div class="timeline-content">
-                        <h3>🏆 アンサンブル学習実装</h3>
-                        <p>
-                            XGBoost, LSTM, 深層NNの3つのモデルをアンサンブル統合。
-                            各モデルの強みを活かし、単体モデルより精度向上を実現。26年の集大成モデル完成。
-                        </p>
-                        <button class="expand-btn">詳細を見る ▼</button>
-                        <div class="timeline-details">
-                            <div class="detail-section">
-                                <h4>💡 アンサンブルの発想</h4>
-                                <p>
-                                    XGBoostは<strong>静的データに強い</strong>が時系列は苦手。
-                                    LSTMは<strong>時系列に強い</strong>が静的データは苦手。
-                                    「両方の強みを統合すれば最強では？」という仮説を検証。
-                                </p>
-                            </div>
-                            <div class="detail-section">
-                                <h4>🔗 アンサンブル手法</h4>
-                                <ul>
-                                    <li><strong>統合方式</strong>: ソフト投票（Soft Voting）</li>
-                                    <li><strong>XGBoost重み</strong>: 0.4（最高精度のため高重み）</li>
-                                    <li><strong>LSTM重み</strong>: 0.3（時系列特化）</li>
-                                    <li><strong>深層NN重み</strong>: 0.3（非線形パターン）</li>
-                                </ul>
-                            </div>
-                            <div class="detail-section">
-                                <h4>🧪 重み最適化プロセス</h4>
-                                <p>
-                                    <strong>Optuna</strong>で500パターン以上の重み組み合わせを試行。
-                                    5-fold CVでバリデーションし、最適な重み(0.4, 0.3, 0.3)を決定。
-                                </p>
-                            </div>
-                            <div class="detail-section">
-                                <h4>🎊 26年の集大成</h4>
-                                <p>
-                                    1999年の手書きノートから始まった26年間の競馬予想経験と、
-                                    2013年から10年間のデータ分析実績が、ついに<strong>AI予想システム</strong>として結実。
                                 </p>
                             </div>
                         </div>
@@ -384,7 +291,7 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                                 <ul>
                                     <li><strong>26年の競馬予想経験</strong>: 手書き→Excel→Python→AIの進化</li>
                                     <li><strong>12年のデータ分析実績</strong>: 体系的分析</li>
-                                    <li><strong>AI・機械学習技術</strong>: XGBoost・LSTM・アンサンブル統合</li>
+                                    <li><strong>AI総合指数</strong>: 能力指数×独自評価4項目（先行力・前走・騎手・上がり）</li>
                                     <li><strong>透明性</strong>: 全予想実績公開・AIロジック開示</li>
                                 </ul>
                             </div>
@@ -402,7 +309,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                                 <ul>
                                     <li><strong>無料ツール開発</strong>: 穴馬自動抽出アプリ等</li>
                                     <li><strong>リアルタイム予測</strong>: オッズ変動を反映した動的予測</li>
-                                    <li><strong>Transformer導入</strong>: 最新NLP技術の応用</li>
                                     <li><strong>強化学習</strong>: 賭け金配分の最適化</li>
                                 </ul>
                             </div>
@@ -440,11 +346,7 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                 </div>
                 <div class="milestone-card">
                     <div class="milestone-year">2018年</div>
-                    <div class="milestone-label">XGBoost完成</div>
-                </div>
-                <div class="milestone-card">
-                    <div class="milestone-year">2023年</div>
-                    <div class="milestone-label">アンサンブル学習</div>
+                    <div class="milestone-label">予想システム完成</div>
                 </div>
             </div>
         </section>
@@ -466,10 +368,7 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                         <h4>🎯 専門分野</h4>
                         <ul>
                             <li><strong>機械学習アルゴリズム</strong>
-                                <span class="detail">XGBoost, LightGBM, Random Forest, Gradient Boosting</span>
-                            </li>
-                            <li><strong>深層学習</strong>
-                                <span class="detail">LSTM, GRU, Transformer, Attention機構</span>
+                                <span class="detail">LightGBM, Random Forest, Gradient Boosting</span>
                             </li>
                             <li><strong>時系列データ分析</strong>
                                 <span class="detail">ARIMA, Prophet, State Space Models</span>
@@ -479,9 +378,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                             </li>
                             <li><strong>統計モデリング</strong>
                                 <span class="detail">ベイズ推定, ロジスティック回帰, 一般化線形モデル</span>
-                            </li>
-                            <li><strong>アンサンブル学習</strong>
-                                <span class="detail">Stacking, Blending, Soft/Hard Voting</span>
                             </li>
                         </ul>
                     </div>
@@ -494,7 +390,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                                 <span class="tech-tag">TensorFlow</span>
                                 <span class="tech-tag">PyTorch</span>
                                 <span class="tech-tag">scikit-learn</span>
-                                <span class="tech-tag">XGBoost</span>
                                 <span class="tech-tag">LightGBM</span>
                                 <span class="tech-tag">CatBoost</span>
                             </div>
@@ -558,7 +453,7 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                                 <span class="detail">50件以上のプロジェクトリード・予測モデル開発</span>
                             </li>
                             <li><strong>競馬AI予想システム開発</strong>
-                                <span class="detail">XGBoost, LSTM, アンサンブル</span>
+                                <span class="detail">AI総合指数（能力指数×独自評価4項目）</span>
                             </li>
                             <li><strong>特徴量エンジニアリング</strong>
                                 <span class="detail">独自特徴量開発・SHAP値による解釈性確保</span>
@@ -574,79 +469,38 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
             <h2 class="section-title">🤖 AI予想システムの技術的詳細</h2>
 
             <div class="tech-architecture">
-                <h3>📐 モデルアーキテクチャ</h3>
+                <h3>📐 AI総合指数（能力指数×独自評価4項目）</h3>
 
                 <div class="model-grid">
                     <div class="model-card">
-                        <h4>1. XGBoost勾配ブースティング</h4>
+                        <h4>1. 先行力</h4>
                         <div class="model-details">
-                            <p><strong>役割</strong>: メインの予測エンジン</p>
-                            <p><strong>ハイパーパラメータ</strong>:</p>
-                            <ul>
-                                <li>max_depth: 6（過学習防止）</li>
-                                <li>learning_rate: 0.1（学習速度最適化）</li>
-                                <li>n_estimators: 100（決定木の数）</li>
-                                <li>subsample: 0.8（サンプリング比率）</li>
-                                <li>colsample_bytree: 0.8（特徴量サンプリング）</li>
-                                <li>gamma: 0.1（分割の最小損失削減）</li>
-                            </ul>
-                            <p><strong>特徴量重要度</strong>: SHAP値による解釈性確保</p>
-                            <p><strong>クロスバリデーション</strong>: 5-fold CV</p>
+                            <p><strong>近3走の位置取り</strong></p>
+                            <p>近3走の最初のコーナーの通過順から、前で運べる馬を数値化。展開で有利になる馬を拾います。</p>
                         </div>
                     </div>
 
                     <div class="model-card">
-                        <h4>2. LSTM時系列分析</h4>
+                        <h4>2. 前走の内容</h4>
                         <div class="model-details">
-                            <p><strong>役割</strong>: 馬の成長曲線・調子の波を学習</p>
-                            <p><strong>アーキテクチャ</strong>:</p>
-                            <ul>
-                                <li>入力層: シーケンス長5（過去5戦）</li>
-                                <li>LSTM層1: 128ユニット, return_sequences=True</li>
-                                <li>Dropout: 0.2（過学習防止）</li>
-                                <li>LSTM層2: 128ユニット</li>
-                                <li>Dropout: 0.2</li>
-                                <li>Dense層: 64ユニット, activation='relu'</li>
-                                <li>出力層: 1ユニット, activation='sigmoid'</li>
-                            </ul>
-                            <p><strong>学習率スケジューリング</strong>: ReduceLROnPlateau</p>
-                            <p><strong>Early Stopping</strong>: patience=10, モニタ=val_loss</p>
+                            <p><strong>前走着順</strong></p>
+                            <p>前走の着順を点数化し、いま調子に乗っている馬を評価。勝ち負けした馬ほど上位に入ります。</p>
                         </div>
                     </div>
 
                     <div class="model-card">
-                        <h4>3. 深層ニューラルネットワーク</h4>
+                        <h4>3. 騎手</h4>
                         <div class="model-details">
-                            <p><strong>役割</strong>: 非線形な複雑パターンの学習</p>
-                            <p><strong>アーキテクチャ</strong>:</p>
-                            <ul>
-                                <li>入力層: 特徴量</li>
-                                <li>BatchNormalization（正規化）</li>
-                                <li>Dense層1: 256ユニット, activation='relu'</li>
-                                <li>Dropout: 0.3</li>
-                                <li>Dense層2: 128ユニット, activation='relu'</li>
-                                <li>Dropout: 0.3</li>
-                                <li>Dense層3: 64ユニット, activation='relu'</li>
-                                <li>Dropout: 0.2</li>
-                                <li>出力層: 1ユニット, activation='sigmoid'</li>
-                            </ul>
-                            <p><strong>最適化</strong>: Adam, learning_rate=0.001</p>
-                            <p><strong>損失関数</strong>: binary_crossentropy</p>
+                            <p><strong>開催日までの勝率</strong></p>
+                            <p>開催日より前の確定成績から騎手ごとの勝率を算出。乗り替わりもその日の騎手で評価します。</p>
                         </div>
                     </div>
 
                     <div class="model-card">
-                        <h4>4. アンサンブル学習</h4>
+                        <h4>4. 上がりの脚</h4>
                         <div class="model-details">
-                            <p><strong>役割</strong>: 複数モデルの予測を統合し精度向上</p>
-                            <p><strong>統合方式</strong>: ソフト投票（Soft Voting）</p>
-                            <p><strong>重み付け</strong>:</p>
-                            <ul>
-                                <li>XGBoost: 0.4（最高精度のため高い重み）</li>
-                                <li>LSTM: 0.3（時系列特化）</li>
-                                <li>NN: 0.3（非線形パターン）</li>
-                            </ul>
-                            <p><strong>クロスバリデーション</strong>: Stratified K-Fold, K=5</p>
+                            <p><strong>近3走の最速上がり3F</strong></p>
+                            <p>近3走でいちばん速い上がり3ハロンを比較。最後に伸びる脚がある馬を見逃しません。</p>
                         </div>
                     </div>
                 </div>
@@ -754,9 +608,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                         <h4>モデル学習</h4>
                         <p>複数モデルの学習・ハイパーパラメータ最適化</p>
                         <ul>
-                            <li>XGBoost: GridSearchCV, RandomizedSearchCV</li>
-                            <li>LSTM: Keras Tuner, Optuna</li>
-                            <li>NN: 学習率スケジューリング, Early Stopping</li>
                             <li>クロスバリデーション: Stratified K-Fold, Time Series Split</li>
                         </ul>
                     </div>
@@ -764,9 +615,8 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                     <div class="pipeline-step">
                         <div class="step-number">5</div>
                         <h4>予測・評価</h4>
-                        <p>アンサンブル予測・モデル評価・継続的改善</p>
+                        <p>予測・モデル評価・継続的改善</p>
                         <ul>
-                            <li>アンサンブル予測: ソフト投票, 重み付け平均</li>
                             <li>評価指標: 精度, 再現率, F1スコア, AUC-ROC</li>
                             <li>A/Bテスト: 新モデルvs既存モデル</li>
                             <li>継続的学習: 新データでの定期再学習</li>
@@ -868,25 +718,17 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                         <strong>この時期のデータが現存しており、KEIBA Analyticsの基盤</strong>となっています。
                     </p>
                     <p>
-                        2015年、AI・機械学習の世界に足を踏み入れました。scikit-learn, XGBoostなどのフレームワークを習得。
+                        2015年、AI・機械学習の世界に足を踏み入れました。scikit-learn などのフレームワークを習得。
                         初期モデル精度は伸び悩みましたが、特徴量エンジニアリングの重要性を痛感し、研究を重ねました。
                     </p>
                     <p>
-                        2018年、<strong>XGBoostベースの予想システム</strong>が完成。
+                        2018年、<strong>予想システム</strong>が完成。
                         特徴量設計・ハイパーパラメータチューニングで、実戦レベルの予測システムを構築しました。
                     </p>
                 </div>
 
                 <div class="story-chapter">
-                    <h3>2021年〜2025年：深層学習とアンサンブルの時代</h3>
-                    <p>
-                        2021年、深層学習（LSTM）による時系列データ分析を実装。馬の「成長曲線」「調子の波」を学習し、
-                        過去5戦データから未来の成績を予測する高度なシステムを実現しました。
-                    </p>
-                    <p>
-                        2023年、<strong>26年の集大成</strong>として、XGBoost, LSTM, 深層NNの3つのモデルをアンサンブル統合。
-                        各モデルの強みを活かし、単体モデルより精度向上を実現。<strong>アンサンブル学習</strong>を実現しました。
-                    </p>
+                    <h3>2025年：KEIBA Analytics公開</h3>
                     <p>
                         2025年、<strong>KEIBA Analytics公開</strong>。
                         1999年の手書きノートから始まった26年間の競馬予想経験と、2013年からの12年間のデータ分析実績を統合。
@@ -923,7 +765,6 @@ const pageDescription = "AI・機械学習で中央競馬・南関競馬を科�
                     <ul>
                         <li><strong>無料ツール開発</strong>: 穴馬自動抽出アプリ・オッズ分析ツール等の提供</li>
                         <li><strong>リアルタイム予測</strong>: レース直前のオッズ変動を反映した動的予測</li>
-                        <li><strong>Transformer導入</strong>: 最新の自然言語処理技術を競馬予想に応用</li>
                         <li><strong>強化学習</strong>: 賭け金配分の最適化アルゴリズム</li>
                         <li><strong>ユーザー個別化</strong>: リスク許容度に応じたカスタマイズ予想</li>
                     </ul>

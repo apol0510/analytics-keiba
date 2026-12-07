@@ -561,7 +561,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                 points: countPointsFromUmatanLine(line) || 0,
             }));
 
-            // 三連複買い目（絞り込み / 通常本命軸 / 通常対抗軸） AI_SANRENPUKU_AXIS_V1
+            // 三連複買い目（絞り込み / 通常本命軸 / 通常対抗軸）
             const sanrenpukuBuilt = buildRaceSanrenpuku(raceData.allHorses || []);
             const sanrenpukuView = {
                 narrow: sanrenpukuBuilt.narrow ? {
@@ -1011,7 +1011,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                 </div>
                             )}
 
-                            <!-- 三連複AI推奨買い目（絞り込み / 通常 軸別 切替）AI_SANRENPUKU_AXIS_V1 -->
+                            <!-- 三連複AI推奨買い目（絞り込み / 通常 軸別 切替） -->
                             {canViewSanrenpukuBets && (sanrenpukuView.narrow || sanrenpukuView.normalHonmeiAxis || sanrenpukuView.normalTaikouAxis) && (
                                 <div class="recommendation-section sanrenpuku-section" data-race-id={`v${venueIndex}-${raceNum}`}>
                                     <div class="bet-strategy unified-bet-card">

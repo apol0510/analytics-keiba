@@ -45,7 +45,10 @@ test('トップと /technology/ は実際の独自評価の 4 項目と、照合
   for (const p of ['src/pages/index.astro', 'src/pages/technology.astro']) {
     const s = read(p);
     for (const w of ['先行力', '前走', '騎手', '上がり']) assert.ok(s.includes(w), `${p}: ${w}`);
-    assert.match(s, /verifiedRaceTotal\(archiveResults, archiveResultsJra\)/, `${p}: 照合レース数はアーカイブから数える`);
+    // 照合したレース数は的中率と同じ母数（UMATAN_ALL.totalRaces）。別の数え方（verifiedRaceTotal）だと
+    // 「的中率71%（6,648R）」の近くに「4,980レース」が並ぶ食い違いになる（2026-12-07）
+    assert.match(s, /const verifiedRaces = UMATAN_ALL\.totalRaces;/, `${p}: 照合レース数は的中率の母数`);
+    assert.doesNotMatch(s, /verifiedRaceTotal\(/, `${p}: 別の数え方を使わない`);
   }
   const own = read('src/utils/ownIndex.js');
   assert.match(own, /先行力・前走着順・騎手・上がりの 4 項目/, 'ownIndex.js の項目と説明が一致');
@@ -54,4 +57,21 @@ test('トップと /technology/ は実際の独自評価の 4 項目と、照合
 test('verifiedRaceTotal は中央・南関の照合レース数を足す', () => {
   assert.equal(verifiedRaceTotal([{ totalRaces: 12 }, { totalRaces: 11 }], [{ totalRaces: 36 }]), 59);
   assert.equal(verifiedRaceTotal([{ totalRaces: null }, {}], null, undefined), 0);
+});
+
+// 2026-12-07: /about/ も今の予想の仕組みの説明と読めるため、使っていないモデル名を出さない
+// （/deep-learning/・/machine-learning/ の解説記事は対象外）。説明は AI総合指数（能力指数×独自評価4項目）。
+test('/about/ に使っていないモデル名を出さない（コメントを含む）', () => {
+  const s = read('src/pages/about.astro');
+  for (const re of [/XGBoost/i, /LSTM/i, /ニューラル/, /深層学習/, /アンサンブル/, /Ensemble/i, /Transformer/i]) {
+    assert.doesNotMatch(s, re, `about.astro: ${re}`);
+  }
+  assert.match(s, /AI総合指数（能力指数×独自評価4項目）/);
+  for (const w of ['先行力', '前走', '騎手', '上がり']) assert.ok(s.includes(w), `about.astro: ${w}`);
+});
+
+test('三連複の予想ページの HTML・コメントに内部識別子 AI_SANRENPUKU_AXIS_V1 を出さない', () => {
+  for (const p of ['src/pages/premium-prediction/nankan.astro', 'src/pages/premium-sanrenpuku-jra.astro']) {
+    assert.doesNotMatch(read(p), /AI_SANRENPUKU_AXIS_V1/, p);
+  }
 });
