@@ -4,7 +4,6 @@ export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { UMATAN_ALL, RECOVERY_ALL } from '../lib/marketing/siteHitRate.js';
 import { OWN_INDEX_FACTORS } from '../utils/ownIndex.js';
-import RecoveryCondition from '../components/RecoveryCondition.astro';
 
 // MK 2026-12-07: 7/31 版へ回帰。説明文は今の表記（origin/main 2026-12-05）に揃え、CTA は 7/31 版のまま。
 // 2026-12-05: 実際の指数（src/utils/ownIndex.js・OWN_INDEX_V1・11-28 開催から）の説明に書き換えた。
@@ -83,7 +82,6 @@ const featureCount = OWN_INDEX_FACTORS.length + 1;
                 <div>
                     <div style="color: var(--success-color); font-weight: 800; font-size: 1.6rem;">{RECOVERY_ALL.percent}%</div>
                     <div style="color: var(--accent-text-color); font-size: 0.9rem;">平均回収率</div>
-                    <RecoveryCondition />
                 </div>
                 )}
                 <div>

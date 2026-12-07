@@ -67,11 +67,12 @@ test('archive の日別サマリーは 7/31 版の並び（的中率 → 合計�
   }
 });
 
-test('実績ページの見出しの説明は 7/31 版の文言', () => {
+test('実績ページの見出しは的中記録が主役（自己評価の説明文を置かない・復元仕様 §8.1 MK 2026-12-07）', () => {
   for (const p of ['src/pages/archive/nankan/index.astro', 'src/pages/archive/jra/index.astro']) {
     const s = stripComments(read(p));
     const header = s.slice(s.indexOf('page-header'), s.indexOf('page-header') + 800);
-    assert.ok(header.includes('パーフェクト的中の日も、不的中の日も、すべて公開。'), `${p}: 7/31 版の説明`);
+    assert.match(header, /<p class="subtitle">(南関競馬の全的中記録|中央競馬（JRA）すべての的中記録)<\/p>/, `${p}: 見出しの副題`);
+    assert.doesNotMatch(header, /すべて公開|完全公開|透明性|信頼性|不的中の日も/, `${p}: MK が外した説明文`);
   }
   const top = stripComments(read('src/pages/archive/index.astro'));
   assert.ok(top.includes('月別・日別の予想結果と配当をすべてアーカイブしています。'), 'archive/index: 7/31 版の説明');

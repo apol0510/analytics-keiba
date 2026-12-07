@@ -1,7 +1,7 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
 export const prerender = true;
 import ppResultsRaw from '../data/premiumPlusResults.json';
-import RecoveryCondition from '../components/RecoveryCondition.astro';
 import { computeStats, formatYen } from '../lib/premiumPlusResults.js';
 // 7/31 版の固定値（78%・¥281,340・265%）を Premium Plus の台帳から 7/31 版の computeStats で出す（復元仕様 例外 2）
 const ppStats = computeStats(ppResultsRaw);
@@ -677,7 +677,6 @@ AI予測66%"></textarea>
                         <div class="value">{ppStats.rate.roi}%</div>
                     </div>
                 </div>
-                <RecoveryCondition kind="premium-plus" from={ppStats.rate.periodFrom} to={ppStats.rate.periodTo} races={ppStats.rate.races} />
             </div>
 
             <div id="content"></div>
@@ -979,5 +978,6 @@ AI予測66%`;
             }, 100);
         }
     </script>
+<RecoveryFooter period="none" premiumPlus />
 </body>
 </html>

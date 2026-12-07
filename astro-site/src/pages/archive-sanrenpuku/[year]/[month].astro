@@ -5,7 +5,6 @@
 // 統合ページ /archive-sanrenpuku-all/ の南関タブ月カードからここへ遷移。会員ゲート＋Sticky CTA＋SEO＋戻るリンク。
 export const prerender = false;
 import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../../lib/auth/paidPageGate.js';
-import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 import { SANRENPUKU_RECOVERY_SHOWN } from '../../../lib/results/recoveryMode.js';
 import SessionKeepAlive from '../../../components/SessionKeepAlive.astro';
 // 会員専用の三連複実績（7/31 版はブラウザで判定して /premium-prediction/nankan/ へ移動していた）。
@@ -103,7 +102,7 @@ const mRecovery = SANRENPUKU_RECOVERY_SHOWN && mInvested > 0 ? Math.round((mPayo
 const mHitRate = mRaces > 0 ? Math.round((mHits / mRaces) * 100) : 0;
 
 const pageTitle = `${monthLabel} 南関競馬 三連複 的中実績`;
-const pageDesc = `${monthLabel}の南関競馬 三連複 AI厳選買い目 的中実績。的中率${mHitRate}%${mRecovery != null ? `・回収率${mRecovery}%（シミュレーション）` : ''}・合計配当¥${mPayout.toLocaleString()}。Premium Sanrenpuku なら中央＋南関の三連複が1購入で両方使えます。`;
+const pageDesc = `${monthLabel}の南関競馬 三連複 AI厳選買い目 的中実績。的中率${mHitRate}%${mRecovery != null ? `・回収率${mRecovery}%` : ''}・合計配当¥${mPayout.toLocaleString()}。Premium Sanrenpuku なら中央＋南関の三連複が1購入で両方使えます。`;
 const canonicalPath = `/archive-sanrenpuku/${year}/${month}/`;
 
 const jsonLd = {
@@ -132,7 +131,6 @@ const jsonLd = {
                 <div class="mds-item"><div class="mds-value">{mHits}<span class="unit">/{mRaces}</span></div><div class="mds-label">的中/レース</div></div>
                 <div class="mds-item"><div class="mds-value">¥{mPayout.toLocaleString()}</div><div class="mds-label">合計配当</div></div>
             </div>
-            <RecoveryCondition kind="sanrenpuku" period={monthLabel} races={mRaces} />
         </div>
 
         {days.map(({ day, dd, hitRate, dayRecovery, hitRaces }) => (
@@ -140,7 +138,6 @@ const jsonLd = {
                 <div class="day-header">
                     <h3 class="day-title">
                         {monthNum}月{parseInt(day)}日 {(dd.venues && dd.venues.length ? dd.venues.join('・') : dd.venue)}
-                        {dd.rule === 'AI_SANRENPUKU_AXIS_V1' && <span class="auto-tag">自動集計</span>}
                     </h3>
                     <div class="perfect-badge">🏆 {dd.hitRaces}/{dd.totalRaces}的中</div>
                 </div>

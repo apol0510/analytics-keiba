@@ -1,30 +1,36 @@
 ---
 /**
- * RecoveryFooter — 回収率の詳しい算定条件と配信全組の成績（ページ最下部・MK 2026-12-07 最終指示）
+ * RecoveryFooter — 回収率の算定条件（ページ最下部に 1 か所だけ・docs/ak-restore-202607.md §5・§8.1）
  *
- * 回収率（馬単）を載せたページの最後（BaseLayout の footer の直前）に 1 回だけ置く。小さめの文字・控えめな配色
- * （#94a3b8 on #0f172a〜#1e293b・コントラスト 5.7 以上）で読める状態にする。書くことは 3 つ:
- *   1. 算定条件: 払戻の確定後に購入点数を調整する方式であること
- *   2. 配信全組を購入した場合の回収率とは異なること
- *   3. 配信全組の成績: 発走前に配信した全組を各 100 円で購入した場合の回収率（deliveredRecovery.js・データから自動で計算）
+ * 回収率・期待リターンを載せたページの最後に 1 回だけ置く。見出し・数値の横・掲載欄の下には何も置かず、
+ * 算定方法・配信全組の成績・集計期間はここだけに書く（文は recoveryDisclosure.js）。小さめの文字・控えめな配色
+ * （#94a3b8 on #0f172a〜#1e293b・コントラスト 5.7 以上）で読める状態にする。
  * 値はビルドのたびに archive から数える（siteHitRate.js）。方式が「表示しない」なら何も出さない。
  */
 import { buildRecoveryFooterItems } from '../lib/results/recoveryDisclosure.js';
 import {
   RECOVERY_NANKAN, RECOVERY_JRA, DELIVERED_NANKAN, DELIVERED_JRA, LESSON_RECOVERY, SEO_RECOVERY,
 } from '../lib/marketing/siteHitRate.js';
+import ppResultsRaw from '../data/premiumPlusResults.json';
+import { computeStats } from '../lib/premiumPlusResults.js';
 
 /**
  * period: 'site'（既定・サイトの通算）| 'lesson'（入門講座の期間 2025年10〜12月の南関）| 'seo'（SEO 記事・LP の 2026年1〜3月の南関）
+ *         | 'none'（馬単の回収率を載せないページ）
+ * premiumPlus: Premium Plus の期待リターンを載せたページ（その算定を 1 項目足す）
  * light: 白地のページ（記事・入門講座）では #64748b（白地でコントラスト 4.7）
  */
-const { period = 'site', light = false } = Astro.props;
+const { period = 'site', light = false, premiumPlus = false } = Astro.props;
 const color = light ? '#64748b' : '#94a3b8';
-const items = buildRecoveryFooterItems({
-  ...(period === 'lesson' ? { article: LESSON_RECOVERY }
+const pp = premiumPlus ? computeStats(ppResultsRaw).rate : null;
+const umatan = period === 'none' ? {}
+  : period === 'lesson' ? { article: LESSON_RECOVERY }
     : period === 'seo' ? { article: SEO_RECOVERY }
-      : { nankan: RECOVERY_NANKAN, jra: RECOVERY_JRA }),
-  deliveredNankan: DELIVERED_NANKAN, deliveredJra: DELIVERED_JRA,
+      : { nankan: RECOVERY_NANKAN, jra: RECOVERY_JRA };
+const items = buildRecoveryFooterItems({
+  ...umatan,
+  ...(period === 'none' ? {} : { deliveredNankan: DELIVERED_NANKAN, deliveredJra: DELIVERED_JRA }),
+  premiumPlus: pp && pp.available ? { from: pp.periodFrom, to: pp.periodTo, races: pp.races } : null,
 });
 ---
 {items && (

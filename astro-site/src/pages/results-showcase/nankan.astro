@@ -9,7 +9,6 @@ export const prerender = false;
 import { setPublicCdnCache } from '../../lib/cdnCache.mjs';
 // 公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）
 setPublicCdnCache(Astro);
-import RecoveryCondition from '../../components/RecoveryCondition.astro';
 
 const CATEGORY = 'nankan';
 const CATEGORY_LABEL = '南関競馬';
@@ -94,7 +93,6 @@ const pageDescription = view
                   {view.recoveryRate}%
                 </div>
                 <div class="sc-stat-label">回収率</div>
-                <RecoveryCondition />
               </div>
             )}
           </div>

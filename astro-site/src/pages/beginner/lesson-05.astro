@@ -1,5 +1,4 @@
 ---
-import RecoveryCondition from '../../components/RecoveryCondition.astro';
 import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
 const LX = venueExtremes(LV);
 const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
@@ -30,7 +29,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
         <main class="lesson-content">
             <section class="data-credibility">
                 <div class="credibility-box">
-                    <h2>📊 このページの信頼性</h2>
                     <p><strong>KEIBA Analyticsの実戦データに基づく解説</strong></p>
                     <div class="data-summary">
                         <div class="data-point">
@@ -50,7 +48,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             <span class="value">{LR.percent1}%</span>
                         </div>
                     </div>
-                    <RecoveryCondition />
                     <p class="key-finding">🎯 <strong>重要な発見:</strong> 的中率70.5%でも回収率{LV['浦和'].percent1}%を達成（浦和競馬場）</p>
                     <p class="note">※ 以下の事例は全て上記期間の実績値です</p>
                 </div>
@@ -148,7 +145,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">11日</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <div class="card-lesson">
                             <p><strong>💡 学べるポイント:</strong> 的中率が低くても、高配当を狙えば回収率{LV['浦和'].percent1}%を達成できる</p>
                         </div>
@@ -173,7 +169,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">13日</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <div class="card-lesson">
                             <p><strong>💡 学べるポイント:</strong> 高的中率でも回収率{LV['船橋'].percent1}%。予想精度が高ければ両立可能</p>
                         </div>
@@ -198,7 +193,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">27日</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <div class="card-lesson">
                             <p><strong>💡 学べるポイント:</strong> 的中率・回収率の両方を高水準で維持する理想形</p>
                         </div>
@@ -222,7 +216,6 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">15日</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <div class="card-lesson">
                             <p><strong>💡 学べるポイント:</strong> 的中率70%台でも回収率{floorTens(LV['川崎'].rate)}%超。期待値プラスの証明</p>
                         </div>

@@ -82,14 +82,18 @@ test('回収率・期待リターンは旧固定値（73% / 173%）を出さず�
   for (const p of [...PUBLIC_UI, ...STATIC]) {
     const s = strip(read(p));
     assert.doesNotMatch(s, /回収率\s*(<[^>]+>)?\s*(73|173)\s*%|(73|173)%(<[^>]+>|\s)*(平均)?回収率|0\.73倍|data-target="73"/, `${p}: 旧固定の回収率`);
-    // 期待リターンは Premium Plus の記録から数えた値（ppStats）だけ。シミュレーションの区別は同じページの算定条件
-    // （RecoveryCondition kind="premium-plus" の「計算値（シミュレーション）」）で示し、数値・見出しの横には文言を足さない（§5・7/31 版の表記）
+    // 期待リターンは Premium Plus の記録から数えた値（ppStats）だけ。算定はページ最下部の算定条件
+    // （RecoveryFooter premiumPlus）の 1 か所で示し、見出し・数値の横・掲載欄の下には文言を足さない（§5・§8.1）
     const pp = [...s.matchAll(/期待リターン[\s\S]{0,200}/g)];
     for (const m of pp) {
       assert.match(m[0], /\{[^}]*(roi|Roi|ROI)[^}]*\}/, `${p}: 期待リターンが計算値でない`);
       assert.doesNotMatch(m[0], /期待リターン(\{[^}]*\}%)?(<\/?[a-z]+>)*（シミュレーション/, `${p}: 期待リターンの横の文言`);
     }
-    if (pp.length) assert.match(s, /<RecoveryCondition kind="premium-plus"/, `${p}: 期待リターンの算定条件（シミュレーションの区別）が同じページに無い`);
+    // 部品（components/）は、それを画面に置くページ（import だけで描画しないページは除く）の最下部に算定条件があること
+    const name = p.includes('/components/') ? p.split('/').pop().replace('.astro', '') : null;
+    const hosts = name ? PUBLIC_UI.filter((q) => q.includes('/pages/') && new RegExp(`<${name}[\\s/>]`).test(read(q))) : [p];
+    if (pp.length) for (const h of hosts) assert.match(read(h), /<RecoveryFooter[^>]*\bpremiumPlus\b/, `${h}: 期待リターンの算定条件が同じページの最下部に無い`);
+    if (pp.length) assert.doesNotMatch(s, /RecoveryCondition|計算値（シミュレーション）/, `${p}: 掲載欄の下の説明（MK 2026-12-07 に外した）`);
   }
   // 7/31 版: 的中率は固定値ではなく、アーカイブから数えた値（lib/marketing/siteHitRate.js）を出す。
   // 回収率は表示方式（lib/results/recoveryMode.js・既定 C）の句 RECOVERY_ALL_PHRASE だけで差し込む
@@ -165,18 +169,18 @@ test('静的ページに期限切れの固定文言を置かない（連勝・�
   assert.ok(walk('src/pages').includes(join('src/pages', 'free-prediction', 'nankan.astro')), '南関の無料予想ページが無い');
 });
 
-test('南関アーカイブの基準説明は 7/31 版の上部の 1 文だけ・カードの旧基準バッジと注記は出さない（復元仕様 §8.1 例外 9: 社内の集計用語）', () => {
+test('南関アーカイブに集計期間だけの独立した表示枠・カードの旧基準バッジと注記を出さない（期間は最下部の算定条件・復元仕様 §5・§8.1 例外 9）', () => {
   // 画面に出る部分だけを見る（frontmatter・コメント・style は対象外）
   const markup = (p) => read(p).replace(/^---[\s\S]*?^---/m, ' ').replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ');
   for (const p of ['src/pages/archive/nankan/index.astro', 'src/pages/archive/nankan/[year]/index.astro']) {
     const s = markup(p);
-    assert.match(s, /現在の公開買い目基準による実績は、\{CURRENT_BASIS_START_LABEL\}以降を集計しています。/, `${p}: 7/31 版の説明`);
+    assert.doesNotMatch(s, /公開買い目基準|class="basis-note"|CURRENT_BASIS_START_LABEL/, `${p}: 集計期間だけの独立した表示枠（MK 2026-12-07 に外した）`);
     assert.doesNotMatch(s, /旧基準（参考）|class="legacy-badge"/, `${p}: バッジ（例外 9）`);
     assert.doesNotMatch(s, /class="card-legacy-note"/, `${p}: カードの注記（例外 9）`);
     assert.doesNotMatch(s, /旧集計基準|現在基準集計/, `${p}: 社内の集計用語（例外 9）`);
     assert.doesNotMatch(s, /<LegacyBasisNote/, `${p}: 7/31 版に無い注記`);
   }
-  assert.doesNotMatch(markup('src/pages/archive/nankan/[year]/[month]/index.astro'), /旧集計基準|現在基準集計/, '月別: 社内の集計用語（例外 9）');
+  assert.doesNotMatch(markup('src/pages/archive/nankan/[year]/[month]/index.astro'), /旧集計基準|現在基準集計|公開買い目基準/, '月別: 社内の集計用語（例外 9）');
 });
 
 test('正本が公式の回収率を未確定とし、revert や true への切替を再表示の手順にしない', () => {
@@ -214,19 +218,19 @@ test('動的な日別 / 月別 / 年別 / レース別の実績は固定値へ�
     assert.doesNotMatch(s, /(?<![\d.{])(126|62)\s*%/, `${p}: 動的実績に固定値が入っている`);
   }
   // MK 2026-12-07: 7/31 版へ完全回帰。7/31 版の実績ページはアーカイブの JSON から都度数え、回収率を出す。
-  // 回収率の見出しは「回収率」のまま・横に文言を足さない・掲載欄の下に RecoveryCondition・最下部に RecoveryFooter（MK 2026-12-07 最終指示）
+  // 回収率の見出しは「回収率」のまま・横にも掲載欄の下にも文言を足さない・算定条件は最下部の RecoveryFooter だけ（MK 2026-12-07 最終指示）
   for (const p of DYNAMIC.filter((x) => !x.includes('components/'))) {
     const s = read(p);
     assert.match(s, /archiveResults(Jra)?\.json/, `${p}: アーカイブのデータから数えていない`);
     const template = strip(s.slice(s.indexOf('\n---', 3) + 4)).replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
     assert.doesNotMatch(template, /回収率（シミュレーション）|回収率※/, `${p}: 回収率の横の文言`);
-    assert.ok(template.includes('<RecoveryCondition'), `${p}: 掲載欄の下の「払戻確定後の参考試算」が無い`);
+    assert.doesNotMatch(template, /RecoveryCondition|参考試算/, `${p}: 掲載欄の下の説明（MK 2026-12-07 に外した）`);
     assert.ok(template.includes('<RecoveryFooter'), `${p}: ページ最下部の算定条件が無い`);
   }
-  // トップの「昨日の的中結果」も固定値ではなくアーカイブの値（7/31 版）・回収率には算定条件
+  // トップの「昨日の的中結果」も固定値ではなくアーカイブの値（7/31 版）・算定条件は最下部だけ
   const index = read('src/pages/index.astro');
   assert.match(index, /latestResult\.totalPayout/);
-  assert.ok(index.includes('<RecoveryCondition'), 'トップの回収率の下の一言が無い');
+  assert.doesNotMatch(index, /RecoveryCondition|参考試算/, 'トップの回収率の下の説明（MK 2026-12-07 に外した）');
   assert.ok(index.includes('<RecoveryFooter'), 'トップの最下部の算定条件が無い');
 });
 

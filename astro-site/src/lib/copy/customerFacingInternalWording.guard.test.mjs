@@ -37,6 +37,8 @@
  *   ゲート（発馬機）・フルゲート・ゲート練習 / 資金運用・運用 / 投票控え
  *   不具合を報告したい（お問い合わせの選択肢）
  *
+ * 禁止語の一覧は customerFacingWording.js の 1 か所（INTERNAL・SALES）。ビルド後の dist は scripts/check-sales-wording.mjs が同じ一覧で見る。
+ *
  * ## 例外（allowlist）
  *
  * 意図的に出しているもの・この監査の対象外のものは下の ALLOW に理由付きで置く。
@@ -46,6 +48,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { INTERNAL_WORDING, SALES_WORDING, findWording } from './customerFacingWording.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname; // src/
 
@@ -104,15 +107,7 @@ function withoutExpressions(src) {
   return out;
 }
 
-const BANNED = [
-  { re: /href="\/admin/, what: '管理画面へのリンク', why: 'お客様に社内ツールの入口を見せている' },
-  { re: /集計外/, what: '「集計外」', why: '社内の集計用語。お客様には意味が伝わらない' },
-  { re: /旧集計基準|現在基準集計/, what: '「旧集計基準 / 現在基準集計」', why: '社内の集計基準の話' },
-  { re: /内部ルール/, what: '「内部ルール」', why: '内部を明示している' },
-  { re: /取込/, what: '「取込」', why: 'データ取り込みという社内処理の語' },
-  { re: /Airtable|SendGrid|Redis|localStorage/, what: 'インフラ・サービス名', why: '内部構成の露出' },
-  { re: /保存していなかった|暫定|仮実装|未対応/, what: '運用不備の告白', why: 'こちらから不備を明かしている' },
-];
+const BANNED = INTERNAL_WORDING; // 一覧は customerFacingWording.js の 1 か所（ここに書き写さない）
 
 const files = listAstro(join(ROOT, 'pages')).concat(
   listAstro(join(ROOT, 'components')), listAstro(join(ROOT, 'layouts')),
@@ -152,4 +147,57 @@ test('競馬の言葉を誤って禁止していない（ゲート・資金運�
   for (const word of ['ゲート', 'フルゲート', '資金運用', '投票控え', '不具合']) {
     assert.ok(!BANNED.some((b) => b.re.test(word)), `"${word}" を誤検知する禁止語がある`);
   }
+});
+
+// ── 販売の文言（docs/ak-restore-202607.md §8.1・MK 2026-12-07）─────────────────────
+// 購買意欲を損なう定型句・AI 特有の自己評価・掲載欄の下の説明。画面に出る文字・静的 HTML・メールの文面を見る。
+
+const PUBLIC = join(ROOT, '..', 'public');
+function listFiles(dir, ext) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...listFiles(p, ext));
+    else if (name.endsWith(ext)) out.push(p);
+  }
+  return out;
+}
+const htmlText = (s) => s.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<style[\s\S]*?<\/style>/g, ' ');
+const codeStrings = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
+
+test('【重要】販売の文言: MK が外した文言と AI 特有の自己評価が、顧客向けの画面・静的ページ・メールに無い（§8.1）', () => {
+  const found = [];
+  for (const { abs, rel } of files) {
+    for (const h of findWording(renderedText(readFileSync(abs, 'utf8')))) found.push(`${rel}: ${h.what}（該当: "${h.hit}"）`);
+  }
+  const statics = listFiles(PUBLIC, '.html').filter((p) => !/\/admin/.test(p));
+  assert.ok(statics.length >= 30, `静的ページが ${statics.length} 件しか見つからない`);
+  for (const abs of statics) {
+    for (const h of findWording(htmlText(readFileSync(abs, 'utf8')))) found.push(`public/${relative(PUBLIC, abs)}: ${h.what}（該当: "${h.hit}"）`);
+  }
+  // メールの文面（顧客へ送る関数・テンプレート・管理画面から送るニュースレターの雛形）
+  const FUNCTIONS = join(ROOT, '..', 'netlify', 'functions');
+  const mails = [
+    ...listFiles(FUNCTIONS, '.js').filter((p) => !/\.test\./.test(p)),
+    join(ROOT, 'lib', 'email-templates.js'), join(ROOT, 'pages', 'admin-newsletter-simple.astro'),
+    ...listFiles(join(ROOT, 'lib', 'marketing'), '.js').filter((p) => !/\.test\./.test(p)),
+  ];
+  for (const abs of mails) {
+    for (const h of findWording(codeStrings(readFileSync(abs, 'utf8')))) found.push(`${relative(join(ROOT, '..'), abs)}: ${h.what}（該当: "${h.hit}"）`);
+  }
+  assert.deepEqual(found, [], `販売の文言に外すべきものが残っている:\n  ${found.join('\n  ')}`);
+});
+
+test('販売の文言の一覧: MK の 3 つの指摘と定型句を持ち、誤検知しない', () => {
+  for (const t of ['払戻確定後の参考試算', '現在の公開買い目基準による実績は、2026年4月15日以降を集計しています。',
+    'パーフェクト的中の日も、不的中の日も、すべて公開。透明性と信頼性を最優先にしています。',
+    '透明性', '信頼性を最優先', 'すべて公開', '780レースの検証結果をすべて公開中。']) {
+    assert.ok(findWording(t).length > 0, `"${t}" を検出しない`);
+  }
+  for (const t of ['統計的信頼性は限定的', '原因：データの非透明性が判断を狂わせる', '買い目戦略を完全公開中',
+    '回収率', '的中', '不的中', '的中・不的中の結果', '返金制度はございません。', '月別・日別の予想結果と配当をすべてアーカイブしています。']) {
+    assert.deepEqual(findWording(t), [], `"${t}" を誤検知する`);
+  }
+  assert.ok(!INTERNAL_WORDING.some((b) => SALES_WORDING.includes(b)));
 });

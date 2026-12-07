@@ -1,5 +1,4 @@
 ---
-import RecoveryCondition from '../../components/RecoveryCondition.astro';
 import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
 const LX = venueExtremes(LV);
 const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
@@ -452,7 +451,6 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">1200m外回り</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <p class="card-insight">✅ <strong>先行馬複勝戦略が最強</strong><br>大井1200m外回りで<strong>先行馬を複勝軸にして的中率79.2%・回収率{LV['大井'].percent1}%</strong>を達成。南関最大の競馬場で最も安定。</p>
                     </div>
 
@@ -476,7 +474,6 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">900m</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <p class="card-insight">✅ <strong>900m内枠戦略で回収率{floorTens(LV['川崎'].rate)}%超</strong><br>川崎900mで<strong>内枠逃げ馬を軸にして回収率{LV['川崎'].percent1}%</strong>。短距離逃げ馬天国で高配当獲得。</p>
                     </div>
 
@@ -500,7 +497,6 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">1000m</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <p class="card-insight">✅ <strong>的中率トップ82.1%</strong><br>船橋1000mで<strong>内枠先行馬戦略により4場で最高的中率82.1%</strong>を達成。テクニカルコースの特性理解で高確率的中。</p>
                     </div>
 
@@ -524,7 +520,6 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">800m</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <p class="card-insight">✅ <strong>逃げ馬戦略で回収率{floorTens(LV['浦和'].rate)}%超</strong><br>浦和800mで<strong>逃げ馬一択戦略により回収率{LV['浦和'].percent1}%</strong>。直線220mの極端なコースで逃げ馬天国。</p>
                     </div>
                 </div>

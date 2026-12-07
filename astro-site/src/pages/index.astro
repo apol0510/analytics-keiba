@@ -3,7 +3,6 @@ import RecoveryFooter from '../components/RecoveryFooter.astro';
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../lib/marketing/siteHitRate.js';
 import { umatanDayRecovery, umatanDayPointsShown, racePointsShown } from '../lib/results/recoveryMode.js';
 import { OWN_INDEX_FACTORS } from '../utils/ownIndex.js';
-import RecoveryCondition from '../components/RecoveryCondition.astro';
 // 静的プリレンダリング: output:'server' 下では prerender 無印 = SSR(毎回 ~1秒) になるため
 // 明示的に true にして CDN 静的配信（TTFB 短縮・hover 先読みを有効化）。
 // データは日次の取込コミット → Netlify 再ビルドで更新される（他の静的予想ページと同じ運用）。
@@ -302,7 +301,6 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                             <div style="color: var(--accent-text-color); font-size: 0.75rem; line-height: 1.3;">
                                 投資効率最大化
                             </div>
-                            <RecoveryCondition />
                         </div>
                         )}
 
@@ -399,7 +397,6 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                             </div>
                         </div>
-                        {yesterdayResults.recoveryRate != null && <RecoveryCondition align="center" />}
 
                         <!-- レース一覧（的中レースのみ表示） -->
                         <div style="display: grid; gap: 12px;">
@@ -476,7 +473,6 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                     <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayJraResults.totalPayout.toLocaleString()}</span>
                                 </div>
                             </div>
-                            {yesterdayJraResults.recoveryRate != null && <RecoveryCondition align="center" />}
 
                             <!-- レース個別一覧は /archive/jra/ で確認できるため、トップでは南関同様コンパクト表示 -->
 

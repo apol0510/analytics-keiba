@@ -4,7 +4,7 @@
  * MK 2026-12-07: 回収率は方式 C（事後シミュレーション ak-sim-v2）。静的 HTML は Astro で値を埋められないので、
  * 元の HTML に `%%AK:<key>%%` の目印を置き、ビルド後（scripts/inject-static-recovery.mjs）に dist の HTML を置き換える。
  * 記事は「2026年1〜3月・780レース」の南関を対象に書いてあるので、その期間の値（periodRecovery.js）を出す。
- * ページ最下部の算定条件（3 項目）は recoveryDisclosure.js と同じ文（Astro のページと同じ）。
+ * ページ最下部の算定条件は recoveryDisclosure.js と同じ文（Astro のページと同じ）。
  */
 import { flattenArchive, periodRecovery, forSimulation } from './periodRecovery.js';
 import { deliveredRecovery } from './deliveredRecovery.js';

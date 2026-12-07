@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   RECOVERY_MODE, RECOVERY_MODES, recoveryShown, umatanRecovery, umatanDayRecovery, umatanRule, racePointsShown,
-  RECOVERY_SUBNOTE, NANKAN_SIM_FROM, simEligible, isNankanEntry,
+  NANKAN_SIM_FROM, simEligible, isNankanEntry,
 } from './recoveryMode.js';
 import { summarizeAiDays } from './aiBetPoints.js';
 import { summarizeSimulationV2 } from './simulatedRecoveryV2.js';
@@ -18,7 +18,6 @@ const jra = data('archiveResultsJra.json');
 test('既定は C（事後シミュレーション ak-sim-v2・MK 2026-12-07）・値は archive から毎回数える', () => {
   assert.equal(RECOVERY_MODE, RECOVERY_MODES.SIM_V2);
   assert.equal(recoveryShown(), true);
-  assert.equal(RECOVERY_SUBNOTE, '払戻確定後の参考試算');
   // 南関は v2 の定義どおり 2026-04-15 以降だけ（BET_POINT_LOGIC.md）・中央は全期間
   assert.equal(NANKAN_SIM_FROM, '2026-04-15');
   const n = umatanRecovery(nankan);

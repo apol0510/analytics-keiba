@@ -1,5 +1,4 @@
 ---
-import RecoveryCondition from '../../components/RecoveryCondition.astro';
 import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
 const LX = venueExtremes(LV);
 const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
@@ -486,7 +485,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                             <div class="summary-label">分析レース</div>
                         </div>
                     </div>
-                    <RecoveryCondition />
                 </div>
 
                 <div class="checklist-effectiveness">
@@ -556,7 +554,6 @@ const description = "南関競馬で継続的に利益を上げるための実�
                                 <span class="stat-value profit">+719,950円</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                     </div>
 
                     <div class="verification-card">

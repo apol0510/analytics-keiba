@@ -9,7 +9,6 @@
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { buildLatestShowcase } from '../lib/resultsShowcase.js';
-import RecoveryCondition from './RecoveryCondition.astro';
 
 const { category } = Astro.props as { category: 'jra' | 'nankan' };
 const ARCHIVE_FILE = category === 'jra' ? 'archiveResultsJra.json' : 'archiveResults.json';
@@ -61,7 +60,6 @@ const teaserMain = view?.venueGroups?.map((g: any) => g.mainRace).find(Boolean) 
     <span class="scb-arrow">見る →</span>
   </a>
 )}
-{view && view.recoveryRate != null && <RecoveryCondition from={view.date} to={view.date} races={view.totalRaces} />}
 
 <style lang="scss">
   .scb-banner {

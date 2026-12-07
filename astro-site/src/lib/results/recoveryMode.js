@@ -21,11 +21,7 @@ export const RECOVERY_MODES = Object.freeze({ DELIVERED: 'delivered', HIDDEN: 'h
  */
 export const RECOVERY_MODE = RECOVERY_MODES.SIM_V2;
 
-/**
- * 掲載欄（カード・表・段落）のすぐ下に置く一言（MK 2026-12-07 最終指示）。見出しは「回収率」のまま・数値の横には何も足さない。
- * 詳しい算定条件はページ最下部（RecoveryFooter.astro）にまとめる。
- */
-export const RECOVERY_SUBNOTE = '払戻確定後の参考試算';
+// 見出しは「回収率」・数値の横と掲載欄の下には何も置かない。算定条件はページ最下部（RecoveryFooter.astro）の 1 か所だけ（§5・§8.1）。
 
 /** v2 で南関を数え始める日（2026-04-15 より前は旧基準の判定で、現在の集計に含めない・BET_POINT_LOGIC.md） */
 export const NANKAN_SIM_FROM = '2026-04-15';

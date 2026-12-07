@@ -8,7 +8,6 @@
 export const prerender = false;
 import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
-import RecoveryCondition from '../../components/RecoveryCondition.astro';
 import { SANRENPUKU_RECOVERY_SHOWN } from '../../lib/results/recoveryMode.js';
 // 会員専用の三連複実績（7/31 版はブラウザで判定して /premium-prediction/nankan/ へ移動していた）。
 // 判定はサーバー（ak_session と Airtable の正本）で行い、通らなければ同じ行き先へ 302。一時障害だけは 503。
@@ -121,7 +120,6 @@ const jsonLd = {
         <div class="archive-hero">
             <div class="premium-badge"><span class="badge-icon">👑</span><span>Premium会員 実績</span></div>
             <h1 class="archive-title">中央競馬（JRA）・南関競馬 三連複 的中実績</h1>
-            <p class="archive-sub">自動集計実績（中央・南関それぞれの実績を掲載）</p>
         </div>
 
         <!-- CTA（premium 馬単会員へのアップセル / 三連複保有会員には JS で非表示） -->
@@ -135,11 +133,11 @@ const jsonLd = {
             <div class="cta-stats">
                 <div class="cta-stat-item">
                     <span class="cta-stat-label">中央（JRA）実績</span>
-                    <span class="cta-stat-value">的中率{jra.hitRate}%{jra.recovery != null && ` 回収率${jra.recovery}%（シミュレーション）`}</span>
+                    <span class="cta-stat-value">的中率{jra.hitRate}%{jra.recovery != null && ` 回収率${jra.recovery}%`}</span>
                 </div>
                 <div class="cta-stat-item">
                     <span class="cta-stat-label">南関 実績</span>
-                    <span class="cta-stat-value">的中率{nankan.hitRate}%{nankan.recovery != null && ` 回収率${nankan.recovery}%（シミュレーション）`}</span>
+                    <span class="cta-stat-value">的中率{nankan.hitRate}%{nankan.recovery != null && ` 回収率${nankan.recovery}%`}</span>
                 </div>
             </div>
             <div class="cta-plans">
@@ -171,7 +169,6 @@ const jsonLd = {
                             <div class="venue-stat"><div class="venue-stat-value">{jra.hits}<span class="unit">/{jra.races}</span></div><div class="venue-stat-label">的中/レース</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">¥{jra.payout.toLocaleString()}</div><div class="venue-stat-label">累計配当</div></div>
                         </div>
-                        <RecoveryCondition kind="sanrenpuku" period={jra.period} races={jra.races} />
                     </div>
                     <div class="months-grid">
                         {jra.monthCards.map((mc) => (
@@ -213,7 +210,6 @@ const jsonLd = {
                             <div class="venue-stat"><div class="venue-stat-value">{nankan.hits}<span class="unit">/{nankan.races}</span></div><div class="venue-stat-label">的中/レース</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">¥{nankan.payout.toLocaleString()}</div><div class="venue-stat-label">累計配当</div></div>
                         </div>
-                        <RecoveryCondition kind="sanrenpuku" period={nankan.period} races={nankan.races} />
                     </div>
                     <div class="months-grid">
                         {nankan.monthCards.map((mc) => (

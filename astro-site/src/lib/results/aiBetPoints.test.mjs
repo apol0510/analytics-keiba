@@ -2,7 +2,7 @@
 // 正本 docs/BET_POINT_LOGIC.md「MK確定仕様: 実績の購入点数は AI レース別算定」
 // MK 2026-12-07: 7/31 版へ完全回帰（docs/ak-restore-202607.md §5）。実績ページ・トップ・Light は 7/31 版のとおり回収率を出す。
 // 値は 7/31 版の算定（合計配当 ÷ 記録された購入点数 × 100 円・今は 1 レース 5 点）で今のデータから数え、
-// 「シミュレーション」の表記と算定条件（RecoveryCondition）を同じページに置くことを確かめる形にした。
+// 算定条件はページ最下部（RecoveryFooter）の 1 か所に置くことを確かめる形にした（見出し・数値の横・掲載欄の下には置かない）。
 // AI レース別算定（aiBetPoints.js）の単体の性質は下の各 test のまま確かめる（画面にはつながない）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -160,12 +160,12 @@ const templateOf = (s) => s.replace(/^---[\s\S]*?^---/m, '')
   .replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
   .replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
 
-test('実績ページ（7/31 版）は回収率を出すとき見出しは「回収率」のまま・掲載欄の下に一言・最下部に算定条件・値は表示方式（recoveryMode.js）から出す', () => {
+test('実績ページ（7/31 版）は回収率を出すとき見出しは「回収率」のまま・掲載欄の下に説明を置かない・最下部に算定条件・値は表示方式（recoveryMode.js）から出す', () => {
   for (const p of NO_RATE_PAGES) {
     const t = templateOf(read(p));
     if (!/回収率/.test(t)) continue; // 7/31 版で回収率を出していないページ（南関アーカイブの入口）
     assert.doesNotMatch(t, /回収率（シミュレーション）|回収率※/, `${p}: 回収率の横の文言（MK 2026-12-07 最終指示で外す）`);
-    assert.ok(t.includes('<RecoveryCondition'), `${p}: 掲載欄の下の「払戻確定後の参考試算」が無い`);
+    assert.doesNotMatch(t, /RecoveryCondition|参考試算/, `${p}: 掲載欄の下の説明（MK 2026-12-07 に外した）`);
     assert.ok(t.includes('<RecoveryFooter'), `${p}: ページ最下部の算定条件が無い`);
   }
   for (const p of ['src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/archive/jra/[year]/[month]/index.astro']) {

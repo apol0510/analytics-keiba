@@ -1,5 +1,4 @@
 ---
-import RecoveryCondition from '../../components/RecoveryCondition.astro';
 import { LESSON_RECOVERY as LR, LESSON_RECOVERY_BY_VENUE as LV, venueExtremes, floorTens, manYen } from '../../lib/marketing/siteHitRate.js';
 const LX = venueExtremes(LV);
 const VENUE_RATES = Object.fromEntries(Object.entries(LV).map(([v, r]) => [v, r ? r.rate : null]));
@@ -565,7 +564,6 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                                 <span class="stat-value">-15%</span>
                             </div>
                         </div>
-                        <RecoveryCondition />
                         <p class="card-insight">✅ <strong>5%ルールで安定運用</strong><br>1レース500円投資（総資金1万円）で、<strong>3ヶ月間で資金が約{(LR.rate / 100).toFixed(1)}倍に増加</strong>。最大ドローダウンも15%に抑制。</p>
                     </div>
 

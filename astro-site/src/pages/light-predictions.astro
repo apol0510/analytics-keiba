@@ -1,7 +1,6 @@
 ---
 import RecoveryFooter from '../components/RecoveryFooter.astro';
 import { UMATAN_NANKAN, RECOVERY_NANKAN } from '../lib/marketing/siteHitRate.js';
-import RecoveryCondition from '../components/RecoveryCondition.astro';
 export const prerender = false;
 import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../components/SessionKeepAlive.astro';
@@ -252,7 +251,6 @@ export const dailyResultsData = {
                 <div class="metric">
                     <div class="metric-value">{RECOVERY_NANKAN.percent}%</div>
                     <div class="metric-label">平均回収率</div>
-                    <RecoveryCondition />
                 </div>
                 )}
                 <div class="metric">
@@ -314,7 +312,6 @@ export const dailyResultsData = {
                         <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                     </div>
                 </div>
-                {yesterdayResults.recoveryRate != null && <RecoveryCondition align="center" />}
 
                 <!-- レース一覧（archiveと統一デザイン） -->
                 <!-- 🔧 2026-05-13 修正: 新フォーマット対応

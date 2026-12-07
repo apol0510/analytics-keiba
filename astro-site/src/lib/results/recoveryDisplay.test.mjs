@@ -1,9 +1,9 @@
 /**
- * 回収率の表示形式（MK 2026-12-07 最終指示）の自動検査 5 点と、配信全組の成績・静的ページの差し込みの検査
+ * 回収率の表示形式（docs/ak-restore-202607.md §5・§8.1・MK 2026-12-07）の自動検査と、配信全組の成績・静的ページの差し込みの検査
  *   1. 見出しは「回収率」のまま
  *   2. 数値の横に文言を足さない（「（シミュレーション）」「※」を置かない）
- *   3. 掲載欄の下に「払戻確定後の参考試算」
- *   4. ページ最下部の算定条件に 3 項目（方式・配信全組と異なること・配信全組の成績）
+ *   3. 掲載欄の下にも説明文を置かない（「払戻確定後の参考試算」は外した）
+ *   4. 算定条件（算定方法・配信全組の成績・集計期間）はページ最下部に 1 か所だけ
  *   5. 表示する値がデータから数えた値と一致（動的なページは値の出どころ・静的ページは差し込み後の HTML）
  * ビルド後の HTML（dist）の検査は scripts/check-recovery-display.mjs（build の後・確認用サイトでも同じ検査を回す）。
  */
@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RECOVERY_SUBNOTE, umatanRecovery } from './recoveryMode.js';
+import { umatanRecovery } from './recoveryMode.js';
 import { deliveredRecovery, raceDelivered, OSAE_SHOWN_FROM } from './deliveredRecovery.js';
 import { buildRecoveryFooterItems } from './recoveryDisclosure.js';
 import { flattenArchive, periodRecovery } from './periodRecovery.js';
@@ -60,36 +60,43 @@ test('1・2: 見出しは「回収率」のまま・数値の横に「（シミ�
   }
 });
 
-test('3: 掲載欄の下に「払戻確定後の参考試算」（Astro は RecoveryCondition・静的ページは同じ文の小さな段落）', () => {
-  assert.equal(RECOVERY_SUBNOTE, '払戻確定後の参考試算');
-  const rc = read('src/components/RecoveryCondition.astro');
-  assert.match(rc, /\{RECOVERY_SUBNOTE\}/);
-  assert.match(rc, /font-size: 0\.72rem/, '小さめ');
-  for (const p of [...SITE_PAGES.filter((x) => !x.startsWith('src/pages/free-prediction/')), ...BLOG, ...LESSONS, 'src/components/ResultsShowcaseBanner.astro']) {
-    assert.ok(template(read(p)).includes('<RecoveryCondition'), `${p}: 掲載欄の下の一言が無い`);
+test('3: 見出し・数値の横・掲載欄の下に説明文を置かない（「払戻確定後の参考試算」などは MK 2026-12-07 に外した・§5・§8.1）', () => {
+  assert.equal(existsSync(join(ROOT, 'src/components/RecoveryCondition.astro')), false, '掲載欄の下の一言の部品');
+  for (const p of [...SITE_PAGES, ...BLOG, ...LESSONS, 'src/components/ResultsShowcaseBanner.astro']) {
+    const t = template(read(p));
+    assert.doesNotMatch(t, /RecoveryCondition|参考試算|recovery-subnote|recovery-condition/, `${p}: 掲載欄の下の説明`);
   }
-  // 静的ページ: 数値の欄（KPI のカード・累計収支・月別の図・収支ログ）の下。見出し・本文の一語（CTA の文など）は最下部の算定条件で扱う
-  const BLOCK = /class="kpi-(row|grid)"[\s\S]{0,900}?%%AK:seo\.(percent|profit)%%|TOTAL PROFIT|回収率の推移|直近の収支ログ/;
-  for (const p of STATIC.filter((x) => BLOCK.test(read(x)))) {
-    assert.ok(read(p).includes('払戻確定後の参考試算'), `${p}: 掲載欄の下の一言が無い`);
-  }
+  for (const p of STATIC) assert.doesNotMatch(read(p), /参考試算|recovery-subnote/, `${p}: 掲載欄の下の説明`);
 });
 
-test('4: ページ最下部の算定条件は 3 項目（方式・配信全組と異なる・配信全組の成績）を、回収率を載せる全ページに 1 回', () => {
+test('4: 算定条件はページ最下部に 1 か所だけ（算定方法・配信全組の成績・集計期間を簡潔に・繰り返さない）', () => {
   const items = buildRecoveryFooterItems({
     nankan: umatanRecovery(nankan), jra: umatanRecovery(jra),
     deliveredNankan: deliveredRecovery(nankan), deliveredJra: deliveredRecovery(jra),
   });
   assert.equal(items.length, 3);
-  assert.match(items[0], /払戻の確定後/);
-  assert.match(items[0], /点数/);
-  assert.match(items[1], /配信した買い目の全組を購入した場合の回収率とは異なります/);
-  assert.match(items[2], /^配信全組の成績: 発走前に配信した全組を各 100円で購入した場合の回収率/);
+  assert.match(items[0], /^払戻の確定後に.*購入点数.*で計算しています/);
+  assert.match(items[1], /^集計期間: 南関 2026年4月15日〜/, '南関は今の買い目の基準の 2026-04-15 以降');
+  assert.match(items[2], /^発走前に配信した全組を各 100円で購入した場合の回収率は /);
   assert.ok(items[2].includes(`南関 ${deliveredRecovery(nankan).percent1}%`));
   assert.ok(items[2].includes(`中央 ${deliveredRecovery(jra).percent1}%`));
+  // 同じ説明を繰り返さない・説明語を置かない
+  const all = items.join('');
+  assert.doesNotMatch(all, /参考試算|シミュレーション|※|すべて公開|透明性/);
+  assert.equal((all.match(/払戻の確定後/g) || []).length, 1);
+  assert.equal((all.match(/集計期間/g) || []).length, 1);
+  // 配信全組の期間が集計期間と同じなら繰り返さない（違うときだけ書く）
+  const span = (r) => `${Number(r.from.slice(5, 7))}月${Number(r.from.slice(8))}日〜`;
+  if (deliveredRecovery(nankan).from === umatanRecovery(nankan).from) {
+    assert.equal(items[2].includes(span(deliveredRecovery(nankan))), false, '期間の繰り返し');
+  }
   assert.equal(buildRecoveryFooterItems({}), null, '回収率を出さない方式では出さない');
+  // Premium Plus は算定を 1 項目で足す
+  const pp = buildRecoveryFooterItems({ premiumPlus: { from: '2026-10-01', to: '2026-11-30', races: 20 } });
+  assert.equal(pp.length, 1);
+  assert.match(pp[0], /^Premium Plus: 配信した 1 鞍の買い目を 1 点 1,000円で購入した場合/);
   for (const p of [...SITE_PAGES, ...BLOG, ...LESSONS]) {
-    assert.equal((template(read(p)).match(/<RecoveryFooter\b/g) || []).length >= 1, true, `${p}: 最下部の算定条件が無い`);
+    assert.equal((template(read(p)).match(/<RecoveryFooter\b/g) || []).length, 1, `${p}: 最下部の算定条件はページに 1 か所`);
   }
   for (const p of LESSONS) assert.ok(read(p).includes('<RecoveryFooter period="lesson"'), `${p}: 講座の期間`);
   for (const p of STATIC.filter((x) => read(x).includes('%%AK:seo.'))) {

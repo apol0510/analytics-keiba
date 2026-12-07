@@ -1,7 +1,7 @@
 ---
+import RecoveryFooter from '../components/RecoveryFooter.astro';
 import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 import SessionKeepAlive from '../components/SessionKeepAlive.astro';
-import RecoveryCondition from '../components/RecoveryCondition.astro';
 // 申込モーダル内のクーポン適用（既存会員のクーポン。未所持なら何も描画しない・金額はサーバーの単一源）
 import PremiumPlusCouponApply from '../components/PremiumPlusCouponApply.astro';
 import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
@@ -940,7 +940,7 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
             <div class="stat"><b>{ppStats.rate.hitRate}%</b><span>的中率（直近 {ppStats.rate.races} 鞍）</span></div>
           )}
           {ppStats.rate.available && (
-            <div class="stat"><b>{ppStats.rate.roi}%</b><span>回収率（直近 {ppStats.rate.races} 鞍・シミュレーション）</span></div>
+            <div class="stat"><b>{ppStats.rate.roi}%</b><span>回収率（直近 {ppStats.rate.races} 鞍）</span></div>
           )}
           {ppStats.payout.available && (
             <div class="stat"><b>{formatYen(ppStats.payout.max)}</b><span>最高払戻</span></div>
@@ -949,12 +949,6 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
             <div class="stat"><b>{formatYen(ppStats.payout.avg)}</b><span>的中時の平均払戻</span></div>
           )}
         </div>
-      )}
-      {ppStats.rate.available && (
-        <RecoveryCondition kind="premium-plus" from={ppStats.rate.periodFrom} to={ppStats.rate.periodTo} races={ppStats.rate.races} />
-      )}
-      {ppStats.payout.available && !ppStats.rate.available && (
-        <p class="stats-note">※ 的中率・回収率は不的中を含む記録が 10 鞍たまり次第、自動掲載します。上記は的中した回の払戻実績です。</p>
       )}
     </header>
 
@@ -1064,7 +1058,7 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
       <div class="section-head">
         <h2 class="section-title">配信した 1 鞍を、<span class="accent">投票内容照会</span>で公開。</h2>
         <p class="section-lead">
-          買い目は締切前に確定・公開。的中も、不的中も、配信した買い目のまま正直に出します。
+          買い目は締切前に確定・公開。
         </p>
       </div>
 
@@ -1243,13 +1237,6 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
           </p>
           <span class="who">— 50代男性・自営業（Premium Sanrenpuku 会員）</span>
         </div>
-        <div class="voice">
-          <p>
-            「不的中の日の画像もそのまま出しているのを見て、信用できると思いました。
-            都合のいい日だけ見せる予想サイトとは違う。」
-          </p>
-          <span class="who">— 30代男性・会社員（Premium Sanrenpuku 会員）</span>
-        </div>
       </div>
     </section>
 
@@ -1295,9 +1282,7 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
           <summary>不的中だった場合、返金はありますか？</summary>
           <div class="answer-body">
             <p>
-              <strong>返金制度はございません。</strong>競馬に確実はなく、外れる日は必ずあります。
-              そのため当ページでは<strong>不的中の投票控えもそのまま公開</strong>しています。
-              都合のいい日だけをお見せするつもりはありません。
+              <strong>返金制度はございません。</strong>
             </p>
           </div>
         </details>
@@ -1728,5 +1713,6 @@ const ppLedger = sortResults(ppResultsRaw).slice(0, 14).map((e) => ({
     });
   </script>
   <BankApplicationEmailLock />
+<RecoveryFooter period="none" premiumPlus />
 </body>
 </html>

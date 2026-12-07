@@ -52,7 +52,7 @@ export const RECOVERY_NANKAN = umatanRecovery(nankanEntries);
 export const RECOVERY_JRA = umatanRecovery(jraEntries);
 export const RECOVERY_ALL = umatanRecovery([...nankanEntries, ...jraEntries]);
 /** 説明文に差し込む句（「的中率X%{ここ}を実現」）。表示しない方式では空 */
-// 数値の横には何も足さない（MK 2026-12-07 最終指示）。「払戻確定後の参考試算」は掲載欄の下・算定条件はページ最下部
+// 数値の横には何も足さない（MK 2026-12-07 最終指示）。算定条件はページ最下部の 1 か所だけ
 export const recoveryPhrase = (r) => (r ? `、回収率${r.percent}%` : '');
 export const RECOVERY_ALL_PHRASE = recoveryPhrase(RECOVERY_ALL);
 /** 配信全組の成績（発走前に配信した全組を各 100 円で購入した場合・ページ最下部の算定条件に出す） */

@@ -1,6 +1,5 @@
 ---
 import RecoveryFooter from '../../../../components/RecoveryFooter.astro';
-import RecoveryCondition from '../../../../components/RecoveryCondition.astro';
 import { umatanRecovery } from '../../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
@@ -110,7 +109,6 @@ const pageDescription = hasData
                 {yearReturnRate}%
               </div>
               <div class="stat-label">年間回収率</div>
-              <RecoveryCondition />
             </div>
             )}
             <div class="stat-card">
@@ -166,7 +164,6 @@ const pageDescription = hasData
             ))}
           </section>
 
-          <RecoveryCondition />
           <footer class="page-footer">
             <a href="/archive/jra/" class="btn-back">← JRAアーカイブトップ</a>
             <a href="/pricing/" class="btn-primary">💎 プレミアム予想を見る</a>

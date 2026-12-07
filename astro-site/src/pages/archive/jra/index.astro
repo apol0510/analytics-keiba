@@ -1,6 +1,5 @@
 ---
 import RecoveryFooter from '../../../components/RecoveryFooter.astro';
-import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 import { umatanRecovery } from '../../../lib/results/recoveryMode.js';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
@@ -89,18 +88,14 @@ for (const m of allMonths) {
 }
 
 const pageTitle = '中央競馬（JRA）的中実績アーカイブ';
-const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ。月別の的中記録と配当金額を完全公開。';
+const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ。月別の的中記録と配当金額。';
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
   <div class="archive-jra-hub">
     <div class="page-header">
       <h1 class="title">🏆 的中実績アーカイブ</h1>
-      <p class="subtitle">中央競馬（JRA）すべての的中記録を完全公開</p>
-      <p class="description">
-        パーフェクト的中の日も、不的中の日も、すべて公開。<br>
-        透明性と信頼性を最優先にしています。
-      </p>
+      <p class="subtitle">中央競馬（JRA）すべての的中記録</p>
     </div>
 
     <div class="cta-box">
@@ -168,7 +163,6 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
       </div>
     )}
 
-    <RecoveryCondition />
     <div class="back-link">
       <a href="/archive/">← アーカイブトップ</a>
       <a href="/archive/nankan/">南関アーカイブ</a>
