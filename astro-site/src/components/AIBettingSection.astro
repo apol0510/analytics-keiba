@@ -71,6 +71,12 @@ const { masked = false, bettingLines = [] } = Astro.props;
               <span class="formula-main">{line.main}</span>
               {line.osae && <span class="formula-osae">{line.osae}</span>}
             </div>
+            {line.ev && (
+              <div class="ev-indicator">
+                <span class="ev-label">Expected Value / 期待値</span>
+                <span class="ev-value positive">{line.ev}</span>
+              </div>
+            )}
           </div>
         ))}
       </div>

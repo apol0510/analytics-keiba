@@ -4,14 +4,12 @@
 // 既存の結果アーカイブ（最新日 index 0）を読み、有料実績ショーケースへ誘導する。
 // データが無い場合は何も描画しない。
 //
-// MK 2026-12-07: 7/31 版へ回帰。見た目は 7/31 版のまま、統計の行だけ今の表記（共通 A-2・2026-11-25 MK）:
-//   的中数だけを出し、分母（◯ / ◯）は出さない。的中が 0 件の日は件数を出さない。全件はリンク先の /results-showcase/。
-//
 // props:
 //   category: 'jra' | 'nankan'
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { buildLatestShowcase } from '../lib/resultsShowcase.js';
+import RecoveryCondition from './RecoveryCondition.astro';
 
 const { category } = Astro.props as { category: 'jra' | 'nankan' };
 const ARCHIVE_FILE = category === 'jra' ? 'archiveResultsJra.json' : 'archiveResults.json';
@@ -49,8 +47,11 @@ const teaserMain = view?.venueGroups?.map((g: any) => g.mainRace).find(Boolean) 
         有料版で提供の<strong>買い目</strong>を公開中
       </div>
       <div class="scb-stats">
-        {Number(view.hitRaces) > 0 && (
-          <span class="scb-stat hit">的中 <b>{view.hitRaces}</b> レース</span>
+        <span class="scb-stat">的中 <b>{view.hitRaces}/{view.totalRaces}</b></span>
+        {view.recoveryRate != null && (
+          <span class={`scb-stat ${Number(view.recoveryRate) >= 100 ? 'profit' : ''}`}>
+            回収率 <b>{view.recoveryRate}%</b>（シミュレーション）
+          </span>
         )}
         {teaserMain && teaserMain.isHit && teaserMain.payout && (
           <span class="scb-stat hit">メイン的中 <b>¥{teaserMain.payout.toLocaleString()}</b></span>
@@ -60,6 +61,7 @@ const teaserMain = view?.venueGroups?.map((g: any) => g.mainRace).find(Boolean) 
     <span class="scb-arrow">見る →</span>
   </a>
 )}
+{view && view.recoveryRate != null && <RecoveryCondition from={view.date} to={view.date} races={view.totalRaces} />}
 
 <style lang="scss">
   .scb-banner {

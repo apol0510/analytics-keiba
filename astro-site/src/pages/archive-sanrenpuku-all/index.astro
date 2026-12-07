@@ -8,6 +8,7 @@
 export const prerender = false;
 import { gatePaidPage, PAID_PAGE_HEADERS, SANRENPUKU_ARCHIVE_PLANS, isTransientDenyReason } from '../../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../../components/SessionKeepAlive.astro';
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
 // 会員専用の三連複実績（7/31 版はブラウザで判定して /premium-prediction/nankan/ へ移動していた）。
 // 判定はサーバー（ak_session と Airtable の正本）で行い、通らなければ同じ行き先へ 302。一時障害だけは 503。
 const gate = await gatePaidPage({
@@ -118,7 +119,7 @@ const jsonLd = {
         <div class="archive-hero">
             <div class="premium-badge"><span class="badge-icon">👑</span><span>Premium会員 実績</span></div>
             <h1 class="archive-title">中央競馬（JRA）・南関競馬 三連複 的中実績</h1>
-            <p class="archive-sub">中央・南関それぞれの三連複実績を掲載しています</p>
+            <p class="archive-sub">AI_SANRENPUKU_AXIS_V1 による自動集計実績（中央・南関それぞれの実績を掲載）</p>
         </div>
 
         <!-- CTA（premium 馬単会員へのアップセル / 三連複保有会員には JS で非表示） -->
@@ -132,11 +133,11 @@ const jsonLd = {
             <div class="cta-stats">
                 <div class="cta-stat-item">
                     <span class="cta-stat-label">中央（JRA）実績</span>
-                    <span class="cta-stat-value">的中率{jra.hitRate}%</span>
+                    <span class="cta-stat-value">的中率{jra.hitRate}% 回収率{jra.recovery}%（シミュレーション）</span>
                 </div>
                 <div class="cta-stat-item">
                     <span class="cta-stat-label">南関 実績</span>
-                    <span class="cta-stat-value">的中率{nankan.hitRate}%</span>
+                    <span class="cta-stat-value">的中率{nankan.hitRate}% 回収率{nankan.recovery}%（シミュレーション）</span>
                 </div>
             </div>
             <div class="cta-plans">
@@ -164,19 +165,26 @@ const jsonLd = {
                         <div class="vs-title">中央（JRA）三連複 実績{jra.period && ` ・ ${jra.period}`}</div>
                         <div class="venue-stats">
                             <div class="venue-stat"><div class="venue-stat-value">{jra.hitRate}%</div><div class="venue-stat-label">的中率</div></div>
+                            <div class="venue-stat"><div class="venue-stat-value">{jra.recovery}%</div><div class="venue-stat-label">回収率※</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">{jra.hits}<span class="unit">/{jra.races}</span></div><div class="venue-stat-label">的中/レース</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">¥{jra.payout.toLocaleString()}</div><div class="venue-stat-label">累計配当</div></div>
                         </div>
+                        <RecoveryCondition kind="sanrenpuku" period={jra.period} races={jra.races} />
                     </div>
                     <div class="months-grid">
                         {jra.monthCards.map((mc) => (
-                            <a href={mc.href} class="month-card">
+                            <a href={mc.href} class={`month-card${mc.mRecovery >= 200 ? ' month-card-hot' : ''}`}>
                                 <div class="month-card-header">
                                     <h2 class="month-card-title">{mc.label}</h2>
-                                    {mc.mHitRate === 100 && <div class="perfect-count">🏆 {mc.mHits}/{mc.mRaces}的中</div>}
+                                    {mc.mHitRate === 100
+                                      ? <div class="perfect-count">🏆 {mc.mHits}/{mc.mRaces}的中</div>
+                                      : mc.mRecovery >= 200
+                                        ? <div class="hot-badge">🔥 高回収</div>
+                                        : (mc.mRecovery >= 100 && <div class="profit-badge">📈 プラス収支</div>)}
                                 </div>
                                 <div class="month-card-stats">
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.mHitRate}%</div><div class="mc-stat-label">的中率</div></div>
+                                    <div class="mc-stat"><div class="mc-stat-value">{mc.mRecovery}%</div><div class="mc-stat-label">回収率※</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.daysCount}日</div><div class="mc-stat-label">開催日数</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">¥{mc.mPayout.toLocaleString()}</div><div class="mc-stat-label">合計配当</div></div>
                                 </div>
@@ -199,19 +207,26 @@ const jsonLd = {
                         <div class="vs-title">南関競馬 三連複 実績{nankan.period && ` ・ ${nankan.period}`}</div>
                         <div class="venue-stats">
                             <div class="venue-stat"><div class="venue-stat-value">{nankan.hitRate}%</div><div class="venue-stat-label">的中率</div></div>
+                            <div class="venue-stat"><div class="venue-stat-value">{nankan.recovery}%</div><div class="venue-stat-label">回収率※</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">{nankan.hits}<span class="unit">/{nankan.races}</span></div><div class="venue-stat-label">的中/レース</div></div>
                             <div class="venue-stat"><div class="venue-stat-value">¥{nankan.payout.toLocaleString()}</div><div class="venue-stat-label">累計配当</div></div>
                         </div>
+                        <RecoveryCondition kind="sanrenpuku" period={nankan.period} races={nankan.races} />
                     </div>
                     <div class="months-grid">
                         {nankan.monthCards.map((mc) => (
-                            <a href={mc.href} class="month-card">
+                            <a href={mc.href} class={`month-card${mc.mRecovery >= 200 ? ' month-card-hot' : ''}`}>
                                 <div class="month-card-header">
                                     <h2 class="month-card-title">{mc.label}</h2>
-                                    {mc.mHitRate === 100 && <div class="perfect-count">🏆 {mc.mHits}/{mc.mRaces}的中</div>}
+                                    {mc.mHitRate === 100
+                                      ? <div class="perfect-count">🏆 {mc.mHits}/{mc.mRaces}的中</div>
+                                      : mc.mRecovery >= 200
+                                        ? <div class="hot-badge">🔥 高回収</div>
+                                        : (mc.mRecovery >= 100 && <div class="profit-badge">📈 プラス収支</div>)}
                                 </div>
                                 <div class="month-card-stats">
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.mHitRate}%</div><div class="mc-stat-label">的中率</div></div>
+                                    <div class="mc-stat"><div class="mc-stat-value">{mc.mRecovery}%</div><div class="mc-stat-label">回収率※</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">{mc.daysCount}日</div><div class="mc-stat-label">開催日数</div></div>
                                     <div class="mc-stat"><div class="mc-stat-value">¥{mc.mPayout.toLocaleString()}</div><div class="mc-stat-label">合計配当</div></div>
                                 </div>
@@ -566,13 +581,13 @@ const jsonLd = {
         background: linear-gradient(160deg, rgba(51, 65, 85, 0.55), rgba(15, 23, 42, 0.75));
         border: 1px solid rgba(148, 163, 184, 0.18);
     }
-    /* 累計配当(3) ＝ "儲け" の数字。ゴールドで主役化して一目で勝ちが伝わるように。（replica: 回収率の欄は非表示） */
-    .venue-stat:nth-child(3) {
+    /* 回収率(2)・累計配当(4) ＝ "儲け" の数字。ゴールドで主役化して一目で勝ちが伝わるように。 */
+    .venue-stat:nth-child(2), .venue-stat:nth-child(4) {
         background: linear-gradient(160deg, rgba(120, 85, 15, 0.32), rgba(30, 22, 6, 0.55));
         border-color: rgba(251, 191, 36, 0.4);
     }
     .venue-stat-value { font-size: 1.75rem; font-weight: 900; color: #f8fafc; letter-spacing: -0.01em; }
-    .venue-stat:nth-child(3) .venue-stat-value {
+    .venue-stat:nth-child(2) .venue-stat-value, .venue-stat:nth-child(4) .venue-stat-value {
         color: #fcd34d; text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
     }
     .venue-stat-value .unit { font-size: 0.9rem; color: #cbd5e1; font-weight: 700; }
@@ -624,9 +639,10 @@ const jsonLd = {
     .month-card-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .mc-stat { text-align: center; }
     .mc-stat-value { font-size: 1.4rem; font-weight: 800; color: #e2e8f0; margin-bottom: 2px; }
-    /* 月カードの並び順は 1:的中率 2:開催日数 3:合計配当（replica: 回収率の欄は非表示）。
-       合計配当(3) ＝ "儲け" の数字。大きく・ゴールドで光らせて主役化。的中率(1)・開催日数(2)は通常色。 */
-    .mc-stat:nth-child(3) .mc-stat-value {
+    /* 月カードの並び順は 1:的中率 2:回収率 3:開催日数 4:合計配当。
+       回収率(2)・合計配当(4) ＝ "儲け" の数字。大きく・ゴールドで光らせて主役化。的中率(1)・開催日数(3)は通常色。 */
+    .mc-stat:nth-child(2) .mc-stat-value,
+    .mc-stat:nth-child(4) .mc-stat-value {
         color: #fcd34d; font-size: 1.6rem; font-weight: 900;
         text-shadow: 0 0 16px rgba(251, 191, 36, 0.4);
     }

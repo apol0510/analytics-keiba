@@ -1,4 +1,5 @@
 ---
+import RecoveryCondition from '../../../../../components/RecoveryCondition.astro';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -55,7 +56,7 @@ const pageTitle = monthData.length > 0
   : '的中実績が見つかりません';
 
 const pageDescription = monthData.length > 0
-  ? `${year}年${parseInt(month)}月の中央競馬的中実績。開催日数${monthStats.totalDays}日、月間的中率${monthStats.hitRate}%、月間合計配当¥${monthStats.totalPayout.toLocaleString()}`
+  ? `${year}年${parseInt(month)}月の中央競馬的中実績。開催日数${monthStats.totalDays}日、月間的中率${monthStats.hitRate}%、月間回収率${monthStats.returnRate}%（シミュレーション）、月間合計配当¥${monthStats.totalPayout.toLocaleString()}`
   : '中央競馬（JRA）の的中実績アーカイブ';
 ---
 
@@ -78,16 +79,22 @@ const pageDescription = monthData.length > 0
           {/* 月間サマリー */}
           <section class="month-stats">
             <div class="stat-card">
-              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
-              <div class="stat-label">月間合計配当</div>
-            </div>
-            <div class="stat-card">
               <div class="stat-value">{monthStats.totalDays}日</div>
               <div class="stat-label">開催日数</div>
             </div>
             <div class="stat-card">
               <div class="stat-value">{monthStats.hitRate}%</div>
               <div class="stat-label">月間的中率</div>
+            </div>
+            <div class="stat-card">
+              <div class={`stat-value ${parseFloat(monthStats.returnRate) >= 100 ? 'profit' : 'loss'}`}>
+                {monthStats.returnRate}%
+              </div>
+              <div class="stat-label">月間回収率（シミュレーション）</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value profit">¥{monthStats.totalPayout.toLocaleString()}</div>
+              <div class="stat-label">月間合計配当</div>
             </div>
             <div class="stat-card">
               <div class="stat-value">{monthStats.totalHitRaces}/{monthStats.totalRaces}</div>
@@ -104,6 +111,8 @@ const pageDescription = monthData.length > 0
             // 全レースをラウンドロビン順にソートしてから的中のみ抽出
             const hitRaces = sortRacesByVenueAndNumber(dayData.races || [], dayData.venues)
               .filter((race: any) => race.isHit);
+            const dayBetPoints = dayData.totalBetPoints
+              || (dayData.races || []).reduce((s: number, r: any) => s + (Number(r.betPoints) || 0), 0);
 
             return (
               <section class="day-section">
@@ -115,13 +124,18 @@ const pageDescription = monthData.length > 0
                   <div class="perfect-badge">🏆 {dayData.hitRaces}/{dayData.totalRaces} 的中</div>
                 </div>
 
-                {/* 的中が主役（MK 2026-12-02・共通 A-2）: 合計配当を先頭に。購入点数は公開しない（spec「実績ページの表示」） */}
                 <div class="day-summary">
                   <div class="summary-item">
-                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
+                    📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
                   </div>
                   <div class="summary-item">
-                    📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
+                    📈 回収率※: <span class={`summary-value ${dayData.returnRate >= 100 ? 'profit' : 'loss'}`}>{dayData.returnRate}%</span>
+                  </div>
+                  <div class="summary-item">
+                    🎫 合計購入点数: <span class="summary-value">{dayBetPoints.toLocaleString()}点</span>
+                  </div>
+                  <div class="summary-item">
+                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
                   </div>
                 </div>
 
@@ -157,10 +171,11 @@ const pageDescription = monthData.length > 0
           </footer>
 
           {/* 買い目点数に関する注記（intelligence 方式に合わせて点数は非公開）。最下部に控えめに表示。 */}
-          <p class="rule-note">※買い目は当社の予想ロジックに基づいて構成しています</p>
+          <p class="rule-note">※買い目は内部ルールに基づき調整しています</p>
         </>
       )}
-    </div>
+      <RecoveryCondition />
+  </div>
   </main>
 </BaseLayout>
 

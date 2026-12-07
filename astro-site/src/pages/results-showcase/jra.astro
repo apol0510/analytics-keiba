@@ -8,6 +8,7 @@ export const prerender = false;
 import { setPublicCdnCache } from '../../lib/cdnCache.mjs';
 // 公開ページなのでエッジに載せる（1 時間・JST 0 時で打ち切り・lib/cdnCache.mjs。Function 実行回数の削減）
 setPublicCdnCache(Astro);
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
 
 const CATEGORY = 'jra';
 const CATEGORY_LABEL = '中央競馬';
@@ -35,7 +36,7 @@ const pageTitle = view
   ? `有料版 買い目実績【${CATEGORY_LABEL}】${dateLabel}`
   : `有料版 買い目実績【${CATEGORY_LABEL}】`;
 const pageDescription = view
-  ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}。毎日自動更新。`
+  ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}・回収率${view.recoveryRate}%（シミュレーション）。毎日自動更新。`
   : `${CATEGORY_LABEL}の有料版で配信したメインレース買い目の結果を毎日公開。`;
 ---
 
@@ -70,12 +71,6 @@ const pageDescription = view
             <span class="sc-venue">{view.venueLabel}</span>
           </div>
           <div class="sc-summary-stats">
-            {view.totalPayout > 0 && (
-              <div class="sc-stat">
-                <div class="sc-stat-value profit">¥{view.totalPayout.toLocaleString()}</div>
-                <div class="sc-stat-label">合計配当</div>
-              </div>
-            )}
             <div class="sc-stat">
               <div class="sc-stat-value">{view.hitRaces}/{view.totalRaces}</div>
               <div class="sc-stat-label">的中レース</div>
@@ -86,7 +81,20 @@ const pageDescription = view
                 <div class="sc-stat-label">的中率</div>
               </div>
             )}
+            <div class="sc-stat">
+              <div class="sc-stat-value">{view.totalBetPoints}点</div>
+              <div class="sc-stat-label">購入点数</div>
+            </div>
+            {view.recoveryRate != null && (
+              <div class="sc-stat">
+                <div class={`sc-stat-value ${Number(view.recoveryRate) >= 100 ? 'profit' : ''}`}>
+                  {view.recoveryRate}%
+                </div>
+                <div class="sc-stat-label">回収率（シミュレーション）</div>
+              </div>
+            )}
           </div>
+          <RecoveryCondition from={view.date} to={view.date} races={view.totalRaces} />
         </section>
 
         {/* 会場ごと */}
@@ -106,7 +114,7 @@ const pageDescription = view
                 </div>
 
                 <div class="sc-bet">
-                  <span class="sc-bet-label">配信買い目</span>
+                  <span class="sc-bet-label">配信買い目<span class="sc-bet-type">馬単 {g.mainRace.betPoints}点</span></span>
                   <div class="sc-bet-line">
                     <span class="sc-honmei">{g.mainRace.honmei}</span>
                     <span class="sc-arrow">{g.mainRace.displayArrow}</span>

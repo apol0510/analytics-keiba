@@ -1,4 +1,5 @@
 ---
+import { RECOVERY_ALL } from '../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../layouts/BaseLayout.astro';
 const title = "南関4場コース攻略【完全ガイド】全距離データ分析と実戦戦略";
@@ -207,6 +208,10 @@ const description = "大井・川崎・船橋・浦和の南関4競馬場を完�
                     </div>
 
                     <div class="trust-indicators">
+                        <div class="trust-item">
+                            <span class="trust-value">{RECOVERY_ALL.percent}%</span>
+                            <span class="trust-label">平均回収率（シミュレーション）</span>
+                        </div>
                         <div class="trust-item">
                             <span class="trust-value">4場</span>
                             <span class="trust-label">完全対応</span>

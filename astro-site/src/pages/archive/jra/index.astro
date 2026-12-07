@@ -1,4 +1,5 @@
 ---
+import RecoveryCondition from '../../../components/RecoveryCondition.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -95,8 +96,8 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
       <h1 class="title">🏆 的中実績アーカイブ</h1>
       <p class="subtitle">中央競馬（JRA）すべての的中記録を完全公開</p>
       <p class="description">
-        開催日ごとの的中レースと配当を、月別・日別にご覧いただけます。<br>
-        有料版で配信した予想が、どのレースで的中したかを確かめてください。
+        パーフェクト的中の日も、不的中の日も、すべて公開。<br>
+        透明性と信頼性を最優先にしています。
       </p>
     </div>
 
@@ -137,6 +138,10 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
                 <div class="month-stat-label">的中率</div>
               </div>
               <div class="month-stat">
+                <div class={`month-stat-value ${parseFloat(monthData.returnRate) >= 100 ? 'profit' : 'loss'}`}>{monthData.returnRate}%</div>
+                <div class="month-stat-label">回収率※</div>
+              </div>
+              <div class="month-stat">
                 <div class="month-stat-value">{monthData.daysCount}日</div>
                 <div class="month-stat-label">開催日数</div>
               </div>
@@ -170,6 +175,7 @@ const pageDescription = '中央競馬（JRA）の全的中実績アーカイブ�
       <p>※ 本サービスで提示する買い目は複数パターンの候補を含むため、表示点数と集計上の基準点数が異なる場合があります。</p>
       <p>※ 過去の実績は将来の結果を保証するものではありません。馬券購入は自己責任でお願いいたします。</p>
     </div>
+    <RecoveryCondition />
   </div>
 </BaseLayout>
 

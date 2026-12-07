@@ -1,4 +1,5 @@
 ---
+import { RECOVERY_ALL } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
@@ -588,7 +589,11 @@ const canonical = "https://analytics.keiba.link/blog/course/kawasaki-2000m/";
 
                 <div class="trust-indicators">
                     <div class="trust-item">
-                        <span class="trust-value">2,732</span>
+                        <span class="trust-value">{RECOVERY_ALL.percent}%</span>
+                        <span class="trust-label">平均回収率（シミュレーション）</span>
+                    </div>
+                    <div class="trust-item">
+                        <span class="trust-value">1000+</span>
                         <span class="trust-label">的中実績</span>
                     </div>
                 </div>

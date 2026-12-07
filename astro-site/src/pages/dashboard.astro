@@ -2164,6 +2164,16 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
             }
         };
 
+        // ?logout=1（7/31 版のナビの「ログアウト」から・BaseLayout）: このページの同じ実装でログアウトする
+        try {
+            const logoutUrlParams = new URL(location.href);
+            if (logoutUrlParams.searchParams.get('logout') === '1') {
+                logoutUrlParams.searchParams.delete('logout');
+                history.replaceState(null, '', logoutUrlParams.pathname + logoutUrlParams.search + logoutUrlParams.hash);
+                window.logout();
+            }
+        } catch (e) { /* 読めなければ何もしない（ボタンからログアウトできる） */ }
+
         // ページ読み込み時の初期化（簡略化）
         document.addEventListener('DOMContentLoaded', async () => {
             // 🛡️ 復活防止対策: プログレスバー即座に初期化

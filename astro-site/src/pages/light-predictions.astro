@@ -1,5 +1,6 @@
 ---
-import { UMATAN_NANKAN } from '../lib/marketing/siteHitRate.js';
+import { UMATAN_NANKAN, RECOVERY_NANKAN } from '../lib/marketing/siteHitRate.js';
+import RecoveryCondition from '../components/RecoveryCondition.astro';
 export const prerender = false;
 import { gatePaidPage, PAID_PAGE_HEADERS, isTransientDenyReason } from '../lib/auth/paidPageGate.js';
 import SessionKeepAlive from '../components/SessionKeepAlive.astro';
@@ -247,6 +248,10 @@ export const dailyResultsData = {
                     <div class="metric-label">平均的中率</div>
                 </div>
                 <div class="metric">
+                    <div class="metric-value">{RECOVERY_NANKAN.percent}%</div>
+                    <div class="metric-label">平均回収率（シミュレーション）</div>
+                </div>
+                <div class="metric">
                     <div class="metric-value">全12R</div>
                     <div class="metric-label">対応レース数</div>
                 </div>
@@ -255,6 +260,7 @@ export const dailyResultsData = {
                     <div class="metric-label">AI 総合推奨度</div>
                 </div>
             </div>
+            <RecoveryCondition from={RECOVERY_NANKAN.from} to={RECOVERY_NANKAN.to} races={RECOVERY_NANKAN.totalRaces} />
         </div>
 
         <!-- 穴馬ページリンク -->
@@ -294,11 +300,16 @@ export const dailyResultsData = {
                         <span style="color: #94a3b8; font-size: 0.9rem;">📊 的中率:</span>
                         <span style="color: #60a5fa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.hitRate}%</span>
                     </div>
+                    <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
+                        <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率（シミュレーション）:</span>
+                        <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
+                    </div>
                     <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px 25px;">
                         <span style="color: #94a3b8; font-size: 0.9rem;">💰 合計配当:</span>
                         <span style="color: #fbbf24; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">¥{yesterdayResults.totalPayout.toLocaleString()}</span>
                     </div>
                 </div>
+                <RecoveryCondition />
 
                 <!-- レース一覧（archiveと統一デザイン） -->
                 <!-- 🔧 2026-05-13 修正: 新フォーマット対応

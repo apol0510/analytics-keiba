@@ -1,4 +1,5 @@
 ---
+import { RECOVERY_ALL } from '../../../lib/marketing/siteHitRate.js';
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
@@ -209,7 +210,7 @@ const canonical = "https://analytics.keiba.link/blog/course/urawa-800m/";
                     <ul>
                         <li><strong>スタート：</strong>最終コーナー出口付近</li>
                         <li><strong>コーナー：</strong>1つ（4コーナーのみ）</li>
-                        <li><strong>直線：</strong>220m（南関4場で最も短い直線）</li>
+                        <li><strong>直線：</strong>約220m直線勝負</li>
                         <li><strong>決定要因：</strong>出遅れ＝敗戦</li>
                     </ul>
                 </div>
@@ -593,7 +594,11 @@ const canonical = "https://analytics.keiba.link/blog/course/urawa-800m/";
 
                 <div class="trust-indicators">
                     <div class="trust-item">
-                        <span class="trust-value">2,732</span>
+                        <span class="trust-value">{RECOVERY_ALL.percent}%</span>
+                        <span class="trust-label">平均回収率（シミュレーション）</span>
+                    </div>
+                    <div class="trust-item">
+                        <span class="trust-value">1000+</span>
                         <span class="trust-label">的中実績</span>
                     </div>
                 </div>

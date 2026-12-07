@@ -1,9 +1,9 @@
 ---
+import RecoveryCondition from '../../../../components/RecoveryCondition.astro';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry } from '../../../../lib/archiveMonthlyView.js';
-import LegacyBasisNote from '../../../../components/LegacyBasisNote.astro';
+import { buildMergedMonthData, aggregateMonthByBasis, isCurrentBasisEntry, CURRENT_BASIS_START_LABEL, LEGACY_BASIS_END_LABEL } from '../../../../lib/archiveMonthlyView.js';
 
 export const prerender = false;
 import { setPublicCdnCache } from '../../../../lib/cdnCache.mjs';
@@ -135,6 +135,12 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
             <div class="stat-value">{yearHitRate}%</div>
             <div class="stat-label">年間的中率</div>
           </div>
+          {yearRecoveryRate != null && (
+            <div class="stat-card">
+              <div class="stat-value">{yearRecoveryRate}%</div>
+              <div class="stat-label">年間回収率（シミュレーション）</div>
+            </div>
+          )}
           <div class="stat-card">
             <div class="stat-value">¥{totalPayoutYear.toLocaleString()}</div>
             <div class="stat-label">年間合計配当</div>
@@ -144,6 +150,11 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
             <div class="stat-label">年間的中レース数</div>
           </div>
         </div>
+
+        <p class="basis-note">
+          現在の公開買い目基準による実績は、{CURRENT_BASIS_START_LABEL}以降を集計しています。
+          {!hasCurrentBasisData && <>この年は{LEGACY_BASIS_END_LABEL}以前の旧集計基準による参考実績です。</>}
+        </p>
 
         <!-- 月別一覧 -->
         <div class="months-grid">
@@ -158,6 +169,9 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
                   <div class="perfect-count">🏆 {summary.hitRaces}/{summary.totalRaces}的中</div>
                 )}
               </div>
+              {(summary.isLegacyReference || summary.hasLegacyDays) && (
+                <p class="card-legacy-note">{LEGACY_BASIS_END_LABEL}以前は旧集計基準の参考実績です。</p>
+              )}
 
               <div class="month-stats-grid">
                 <div class="month-stat">
@@ -191,8 +205,7 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       <a href="/archive/nankan/">← アーカイブトップ</a>
       <a href="/pricing/">プレミアム予想</a>
     </div>
-
-    {monthSummaries.some((m) => m.isLegacyReference || m.hasLegacyDays) && <LegacyBasisNote />}
+    <RecoveryCondition />
   </div>
 </BaseLayout>
 
@@ -372,6 +385,18 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3);
     }
 
+    .basis-note {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      margin: 0 auto 2.5rem;
+      max-width: 640px;
+      padding: 0.75rem 1rem;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(100, 116, 139, 0.25);
+      border-radius: 8px;
+    }
     .legacy-badge {
       background: rgba(100, 116, 139, 0.25);
       color: #cbd5e1;
@@ -380,6 +405,11 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
       font-weight: bold;
       font-size: 0.85rem;
       border: 1px solid rgba(100, 116, 139, 0.4);
+    }
+    .card-legacy-note {
+      color: #94a3b8;
+      font-size: 0.8rem;
+      margin: 0 0 1rem;
     }
 
     @media (max-width: 768px) {
@@ -397,5 +427,6 @@ const pageDescription = `${year}年の全月別的中実績。パーフェクト
         grid-template-columns: repeat(2, 1fr);
       }
 
+      .basis-note { font-size: 0.85rem; }
     }
 </style>

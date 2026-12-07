@@ -1,4 +1,5 @@
 ---
+import RecoveryCondition from '../../components/RecoveryCondition.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AccessControl from '../../components/AccessControl.astro';
 import AccordionClickClose from '../../components/AccordionClickClose.astro';
@@ -1447,6 +1448,12 @@ const totalAnalyzedRaces = (venues || []).reduce((sum, v) => sum + (v.prediction
                         </div>
                         <div style="font-size: 0.85rem; color: #94a3b8;">的中率</div>
                       </div>
+                      <div style="background: rgba(245, 158, 11, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">
+                        <div style="font-size: 1.8rem; font-weight: 700; color: #f59e0b; margin-bottom: 0.5rem;">
+                          {sanrenpukuLatestResultJra.recoveryRate}%
+                        </div>
+                        <div style="font-size: 0.85rem; color: #94a3b8;">回収率（シミュレーション）</div>
+                      </div>
                       <div style="background: rgba(59, 130, 246, 0.1); padding: 1rem; border-radius: 8px; text-align: center;">
                         <div style="font-size: 1.8rem; font-weight: 700; color: #3b82f6; margin-bottom: 0.5rem;">
                           ¥{sanrenpukuLatestResultJra.totalPayout?.toLocaleString()}
@@ -1454,6 +1461,7 @@ const totalAnalyzedRaces = (venues || []).reduce((sum, v) => sum + (v.prediction
                         <div style="font-size: 0.85rem; color: #94a3b8;">合計配当</div>
                       </div>
                     </div>
+                    <RecoveryCondition kind="sanrenpuku" from={sanrenpukuLatestResultJra.date} to={sanrenpukuLatestResultJra.date} races={sanrenpukuLatestResultJra.totalRaces} />
 
                     <div style="display: flex; flex-direction: column; gap: 0.75rem;">
                       {sanrenpukuLatestResultJra.races && sanrenpukuLatestResultJra.races.map(race =>

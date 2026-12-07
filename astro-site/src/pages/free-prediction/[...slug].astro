@@ -124,6 +124,10 @@ setPublicCdnCache(Astro);
                     <div class="stat-value highlight-value">{raceInfo.abilityIndex}</div>
                 </div>
                 <div class="stat-card">
+                    <div class="stat-label">期待回収率</div>
+                    <div class="stat-value">{raceInfo.expectedReturn}%</div>
+                </div>
+                <div class="stat-card">
                     <div class="stat-label">距離</div>
                     <div class="stat-value">{raceInfo.distance}</div>
                 </div>
@@ -212,6 +216,10 @@ setPublicCdnCache(Astro);
                             <span class="stat-value-small">{strategies.safe.hitRate}</span>
                         </div>
                         <div class="stat">
+                            <span class="stat-label">回収率</span>
+                            <span class="stat-value-small">{strategies.safe.recoveryRate}</span>
+                        </div>
+                        <div class="stat">
                             <span class="stat-label">推奨額</span>
                             <span class="stat-value-small">{strategies.safe.betAmount}</span>
                         </div>
@@ -229,6 +237,10 @@ setPublicCdnCache(Astro);
                         <div class="stat">
                             <span class="stat-label">的中率</span>
                             <span class="stat-value-small">{strategies.balance.hitRate}</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-label">回収率</span>
+                            <span class="stat-value-small">{strategies.balance.recoveryRate}</span>
                         </div>
                         <div class="stat">
                             <span class="stat-label">推奨額</span>
@@ -250,6 +262,10 @@ setPublicCdnCache(Astro);
                             <span class="stat-value-small">{strategies.aggressive.hitRate}</span>
                         </div>
                         <div class="stat">
+                            <span class="stat-label">回収率</span>
+                            <span class="stat-value-small">{strategies.aggressive.recoveryRate}</span>
+                        </div>
+                        <div class="stat">
                             <span class="stat-label">推奨額</span>
                             <span class="stat-value-small">{strategies.aggressive.betAmount}</span>
                         </div>
@@ -264,7 +280,7 @@ setPublicCdnCache(Astro);
                 <h3>最新の予想を今すぐチェック</h3>
                 <p>最新レースのAI予想・買い目情報を無料で公開中</p>
                 <div class="cta-buttons">
-                    <a href="/free-prediction/nankan/" class="btn btn-primary">最新のAI予想プレビューを見る</a>
+                    <a href="/free-prediction/nankan/" class="btn btn-primary">最新の無料予想を見る</a>
                     <a href="/free-prediction/archive/" class="btn btn-secondary">アーカイブ一覧を見る</a>
                 </div>
             </div>

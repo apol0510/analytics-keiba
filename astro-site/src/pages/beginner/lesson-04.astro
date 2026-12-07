@@ -1,6 +1,4 @@
 ---
-import { RECOVERY_RATE_PUBLIC } from '../../lib/results/recoveryVisibility.js';
-if (!RECOVERY_RATE_PUBLIC) return Astro.redirect('/beginner/', 302);
 export const prerender = true;const title = "Step 4: 買い目の作り方 - 資金配分・点数管理・やってはいけない買い方";
 const description = "南関競馬で安定的に勝つための買い目構築法。資金配分の基本ルール、適切な点数管理、初心者が避けるべき買い方を具体例で解説。";
 ---
@@ -551,11 +549,11 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">的中率</span>
-                                <span class="stat-value gold">76.2%</span>
+                                <span class="stat-value gold">76.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
-                                <span class="stat-value">193.9%</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
+                                <span class="stat-value">203.6%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最大ドローダウン</span>
@@ -574,18 +572,18 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">的中率</span>
-                                <span class="stat-value">72.1%</span>
+                                <span class="stat-value">81.7%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
-                                <span class="stat-value gold">201.3%</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
+                                <span class="stat-value gold">215.4%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">平均配当</span>
-                                <span class="stat-value">2,790円</span>
+                                <span class="stat-value">792円</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>3点買いが最高効率</strong><br>軸1頭+相手2頭の3点買いで、<strong>回収率201.3%と全パターン中最高</strong>。的中率72.1%も十分。</p>
+                        <p class="card-insight">✅ <strong>3点買いで回収率200%超</strong><br>軸1頭+相手2頭の3点買いで、<strong>回収率215.4%</strong>。的中率81.7%も十分。</p>
                     </div>
 
                     <!-- 検証カード3: 適正点数管理の効果 -->
@@ -597,18 +595,18 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">3-5点買い（推奨）</span>
-                                <span class="stat-value gold">回収率 188.7%</span>
+                                <span class="stat-value gold">回収率 186.3%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">6-9点買い</span>
-                                <span class="stat-value">回収率 145.2%</span>
+                                <span class="stat-value warning">回収率 123.8%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">10点以上買い</span>
-                                <span class="stat-value warning">回収率 112.4%</span>
+                                <span class="stat-value">回収率 230.2%</span>
                             </div>
                         </div>
-                        <p class="card-insight">⚠️ <strong>点数増加で効率低下</strong><br>10点以上買うと、的中率は85.2%に上昇するが、<strong>回収率は112.4%まで低下</strong>。3-5点が最適。</p>
+                        <p class="card-insight">⚠️ <strong>6-9点買いで効率低下</strong><br>6-9点買いは的中率57.4%、<strong>回収率は123.8%まで低下</strong>。</p>
                     </div>
 
                     <!-- 検証カード4: 長期運用の安定性 -->
@@ -620,28 +618,28 @@ const description = "南関競馬で安定的に勝つための買い目構築�
                         <div class="card-stats">
                             <div class="stat-row">
                                 <span class="stat-label">5%ルール最大連敗</span>
-                                <span class="stat-value">7連敗</span>
+                                <span class="stat-value">5連敗</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">7連敗時の資金残高</span>
-                                <span class="stat-value gold">69.8%</span>
+                                <span class="stat-label">5連敗時の資金残高</span>
+                                <span class="stat-value gold">77.4%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">10%ルール7連敗時</span>
-                                <span class="stat-value warning">48.7%</span>
+                                <span class="stat-label">10%ルール5連敗時</span>
+                                <span class="stat-value warning">59.0%</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>5%ルールで破産回避</strong><br>最悪の7連敗でも資金の69.8%が残存。<strong>10%ルールだと48.7%まで減少</strong>し、回復困難。</p>
+                        <p class="card-insight">✅ <strong>5%ルールで破産回避</strong><br>最悪の5連敗でも資金の77.4%が残存。<strong>10%ルールだと59.0%まで減少</strong>し、回復困難。</p>
                     </div>
                 </div>
 
                 <div class="key-takeaway">
                     <h4>🎯 実データから分かった重要ポイント</h4>
                     <ul>
-                        <li><strong>5%ルールで回収率193.9%</strong> - 3ヶ月で資金約2倍、最大ドローダウン15%で安定運用</li>
-                        <li><strong>3点買いが最高効率201.3%</strong> - 軸1頭+相手2頭で的中率72.1%・高回収率を両立</li>
-                        <li><strong>10点以上買いは効率低下</strong> - 的中率85.2%だが回収率112.4%、3-5点が最適</li>
-                        <li><strong>7連敗でも資金69.8%残存</strong> - 5%ルールで破産リスク回避、長期運用可能</li>
+                        <li><strong>5%ルールで回収率203.6%（シミュレーション）</strong> - 3ヶ月で資金約2倍、最大ドローダウン15%で安定運用</li>
+                        <li><strong>3点買いで回収率215.4%</strong> - 軸1頭+相手2頭で的中率81.7%・高回収率を両立</li>
+                        <li><strong>6-9点買いは効率低下</strong> - 的中率57.4%・回収率123.8%</li>
+                        <li><strong>5連敗でも資金77.4%残存</strong> - 5%ルールで破産リスク回避、長期運用可能</li>
                     </ul>
                 </div>
             </div>

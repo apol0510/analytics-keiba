@@ -1,0 +1,34 @@
+---
+/**
+ * RecoveryCondition — 回収率・収支の算定条件（AK 2026-07-31 版 復元仕様書 5 節）
+ *
+ * 7/31 版の回収率・収支は、実際に購入した成績ではなく計算値（シミュレーション）。
+ * その区別と算定条件（対象期間・対象レース・1 点あたりの金額・点数の決め方・的中の判定）を、数値と同じページに小さく置く。
+ * 算定は 7/31 版の式のまま（src/lib/marketing/archiveHitRate.js の dayInvestment / sanrenpukuDayInvestment）。
+ *
+ * props:
+ *   kind   'umatan'（既定） | 'sanrenpuku' | 'premium-plus'
+ *   from, to  対象期間（YYYY-MM-DD か表示用の日付文字列）。無ければ「掲載している開催日」
+ *   period  対象期間の表示文字列（from/to の代わり）
+ *   races  対象レース数（任意）
+ */
+const { kind = 'umatan', from = '', to = '', period: periodText = '', races = null } = Astro.props;
+const fmt = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+  return m ? `${m[1]}年${Number(m[2])}月${Number(m[3])}日` : String(d || '');
+};
+const period = periodText
+  || (from && to ? (String(from) === String(to) ? fmt(from) : `${fmt(from)}〜${fmt(to)}`) : '掲載している開催日');
+const raceText = Number.isFinite(Number(races)) && Number(races) > 0 ? `・${Number(races).toLocaleString('ja-JP')}レース` : '';
+let rule;
+if (kind === 'sanrenpuku') {
+  rule = '三連複の買い目の払戻合計 ÷（記録された購入点数 × 100円）。点数の記録が無い日はその日に記録した回収率から投資額を逆算';
+} else if (kind === 'premium-plus') {
+  rule = '配信した1鞍の買い目を1点1,000円で購入した場合の払戻合計 ÷ 購入額合計。不的中を含めて記録を始めた以降の直近の鞍で集計';
+} else {
+  rule = '馬単の払戻合計 ÷（購入点数 × 100円）。購入点数は1レース5点（2026年4月14日以前の南関はアーカイブに記録した点数）。的中は本線＋抑えの買い目で判定';
+}
+---
+<p class="recovery-condition" style="font-size: 0.75rem; line-height: 1.5; color: #94a3b8; margin: 8px auto 0; max-width: 960px;">
+  ※ 回収率・収支は実際の購入成績ではなく、計算値（シミュレーション）です。算定: {rule}。対象: {period}{raceText}。
+</p>

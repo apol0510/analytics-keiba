@@ -1,6 +1,11 @@
 ---
 import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
 export const prerender = true;
+import ppResultsRaw from '../data/premiumPlusResults.json';
+import { computeStats, formatYen } from '../lib/premiumPlusResults.js';
+import RecoveryCondition from '../components/RecoveryCondition.astro';
+// 7/31 版の固定値（平均配当¥281,340・的中率78%・期待リターン265%）を Premium Plus の台帳から computeStats で出す（復元仕様 例外 2）
+const ppStats = computeStats(ppResultsRaw);
 // 退会前アップセル専用ページ
 // クライアントサイドで日付計算（デプロイ不要）
 ---
@@ -717,6 +722,13 @@ export const prerender = true;
 
     <div class="description">
       <p>
+        <strong>三連単少点数</strong>で、<strong style="font-size: 1.4rem; color: #fbbf24;">平均配当{formatYen(ppStats.payout.avg)}</strong>を実現。
+      </p>
+      <p style="margin-top: 1rem;">
+        的中率<strong>{ppStats.rate.hitRate}%</strong>、期待リターン<strong>{ppStats.rate.roi}%</strong>（シミュレーション・投資額の約{(ppStats.rate.roi / 100).toFixed(1)}倍回収）を記録。
+      </p>
+      <RecoveryCondition kind="premium-plus" from={ppStats.rate.periodFrom} to={ppStats.rate.periodTo} races={ppStats.rate.races} />
+      <p style="margin-top: 1rem;">
         これは<strong>AIにしか実現できない</strong>、数万通りの買い目から厳選した超精密買い目です。
       </p>
     </div>

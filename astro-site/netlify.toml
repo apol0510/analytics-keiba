@@ -64,6 +64,18 @@
 # 2026-12-07 MK 決定（画面を 2026-07-31 版へ戻す）: 7/31 版に無いページは対応する 7/31 版のページへ 301。
 # ページ側（Astro.redirect）にも同じ 301 があるが、ここで先に返して SSR Function を起動しない。クエリ（utm 等）は Netlify が引き継ぐ。
 [[redirects]]
+  from = "/ai-lab"
+  to = "/technology/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/ai-lab/"
+  to = "/technology/"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/archive/simulation-method"
   to = "/archive/"
   status = 301

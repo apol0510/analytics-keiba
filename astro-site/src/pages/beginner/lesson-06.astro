@@ -1,6 +1,4 @@
 ---
-import { RECOVERY_RATE_PUBLIC } from '../../lib/results/recoveryVisibility.js';
-if (!RECOVERY_RATE_PUBLIC) return Astro.redirect('/beginner/', 302);
 export const prerender = true;const title = "Step 6: コース別の最初の一手 - 場と距離で変わる鉄板戦略";
 const description = "南関東4競馬場の各距離における最適な初手戦略。大井・川崎・船橋・浦和の特徴を活かした実戦的アプローチ法。";
 ---
@@ -441,7 +439,7 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value gold">79.2%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value">206.1%</span>
                             </div>
                             <div class="stat-row">
@@ -464,15 +462,15 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">72.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
-                                <span class="stat-value gold">224.3%</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
+                                <span class="stat-value gold">174.7%</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">最高効率距離</span>
                                 <span class="stat-value">900m</span>
                             </div>
                         </div>
-                        <p class="card-insight">✅ <strong>900m内枠戦略で最高回収率</strong><br>川崎900mで<strong>内枠逃げ馬を軸にして回収率224.3%</strong>。短距離逃げ馬天国で高配当獲得。</p>
+                        <p class="card-insight">✅ <strong>900m内枠戦略で回収率170%超</strong><br>川崎900mで<strong>内枠逃げ馬を軸にして回収率174.7%</strong>。短距離逃げ馬天国で高配当獲得。</p>
                     </div>
 
                     <!-- 検証カード3: 船橋競馬場 -->
@@ -487,7 +485,7 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value gold">82.1%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value">194.7%</span>
                             </div>
                             <div class="stat-row">
@@ -510,7 +508,7 @@ const description = "南関東4競馬場の各距離における最適な初手�
                                 <span class="stat-value">70.5%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value gold">200.2%</span>
                             </div>
                             <div class="stat-row">
@@ -526,7 +524,7 @@ const description = "南関東4競馬場の各距離における最適な初手�
                     <h4>🎯 実データから分かった重要ポイント</h4>
                     <ul>
                         <li><strong>大井1200m外回り先行馬戦略</strong> - 的中率79.2%・回収率206.1%で最も安定、初心者最推奨</li>
-                        <li><strong>川崎900m内枠逃げ馬戦略</strong> - 回収率224.3%で最高、短距離逃げ馬天国で高配当</li>
+                        <li><strong>川崎900m内枠逃げ馬戦略</strong> - 回収率174.7%、短距離逃げ馬天国で高配当</li>
                         <li><strong>船橋1000m内枠戦略</strong> - 的中率82.1%で4場トップ、テクニカルコース理解で高確率</li>
                         <li><strong>浦和800m逃げ馬戦略</strong> - 回収率200.2%、直線220mで逃げ馬一択が鉄板</li>
                     </ul>
@@ -2920,13 +2918,13 @@ const description = "南関東4競馬場の各距離における最適な初手�
                         datasets: [
                             {
                                 label: '的中率（%）',
-                                data: [78.5, 75.8, 74.2, 76.9],
+                                data: [79.2, 72.8, 82.1, 70.5],
                                 backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ec4899'],
                                 borderRadius: 8
                             },
                             {
-                                label: '回収率（%）',
-                                data: [205.3, 189.4, 178.6, 196.7],
+                                label: '回収率（%・シミュレーション）',
+                                data: [206.1, 174.7, 194.7, 200.2],
                                 backgroundColor: ['rgba(59, 130, 246, 0.3)', 'rgba(16, 185, 129, 0.3)', 'rgba(245, 158, 11, 0.3)', 'rgba(236, 72, 153, 0.3)'],
                                 borderRadius: 8
                             }

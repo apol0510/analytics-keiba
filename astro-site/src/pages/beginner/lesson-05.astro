@@ -1,6 +1,4 @@
 ---
-import { RECOVERY_RATE_PUBLIC } from '../../lib/results/recoveryVisibility.js';
-if (!RECOVERY_RATE_PUBLIC) return Astro.redirect('/beginner/', 302);
 export const prerender = true;const title = "Step 5: 配当の考え方 - 的中率≠回収率、期待値の超入門";
 const description = "南関競馬で長期的に勝つための配当理論。的中率と回収率の違い、期待値計算の基本、控除率を超える考え方を解説。";
 ---
@@ -40,15 +38,15 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                         </div>
                         <div class="data-point">
                             <span class="label">平均的中率</span>
-                            <span class="value">76.2%</span>
+                            <span class="value">76.8%</span>
                         </div>
                         <div class="data-point highlight">
-                            <span class="label">平均回収率</span>
-                            <span class="value">193.9%</span>
+                            <span class="label">平均回収率（シミュレーション）</span>
+                            <span class="value">203.6%</span>
                         </div>
                     </div>
-                    <p class="key-finding">🎯 <strong>重要な発見:</strong> 的中率70.5%でも回収率200.2%を達成（浦和競馬場）</p>
-                    <p class="note">※ 以下の事例は全て上記期間の実績値です</p>
+                    <p class="key-finding">🎯 <strong>重要な発見:</strong> 的中率70.5%でも回収率200.2%（シミュレーション）を達成（浦和競馬場）</p>
+                    <p class="note">※ 以下の事例は全て上記期間の実績値です。回収率は買い目の点数×100円で計算したシミュレーションです。</p>
                 </div>
             </section>
 
@@ -136,7 +134,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">70.5%</span>
                             </div>
                             <div class="stat-row highlight">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value big">200.2%</span>
                             </div>
                             <div class="stat-row">
@@ -160,7 +158,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value big">82.1%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value">194.7%</span>
                             </div>
                             <div class="stat-row">
@@ -184,7 +182,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">79.2%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value big">206.1%</span>
                             </div>
                             <div class="stat-row">
@@ -207,7 +205,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                                 <span class="stat-value">72.8%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">回収率</span>
+                                <span class="stat-label">回収率（シミュレーション）</span>
                                 <span class="stat-value">174.7%</span>
                             </div>
                             <div class="stat-row">
@@ -829,9 +827,9 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                 <div class="success-cases-grid">
                     <div class="success-case-card">
                         <div class="success-case-header">
-                            <h4>🏇 浦和11R</h4>
+                            <h4>🏇 浦和4R</h4>
                             <p class="success-payout">30,240円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年10月18日</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年12月23日</p>
                         </div>
                         <div class="success-case-body">
                             <div class="success-detail">
@@ -840,27 +838,27 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">買い目</span>
-                                <span class="success-detail-value">4 → 1</span>
+                                <span class="success-detail-value">16点</span>
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">投資額</span>
-                                <span class="success-detail-value">300円</span>
+                                <span class="success-detail-value">1,600円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率</span>
-                                <span class="success-detail-value">10,080%</span>
+                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-value">1,890%</span>
                             </div>
                         </div>
                         <div class="success-lesson">
-                            <p><strong>💡 学べること:</strong> 人気薄でもデータに基づいて馬を選べば、10,000%超の回収率も可能。的中率より期待値を重視した結果。</p>
+                            <p><strong>💡 学べること:</strong> 人気薄でもデータに基づいて馬を選べば、1,800%超の回収率も可能。的中率より期待値を重視した結果。</p>
                         </div>
                     </div>
 
                     <div class="success-case-card">
                         <div class="success-case-header">
-                            <h4>🏇 大井12R（GI レディスプレリュード）</h4>
+                            <h4>🏇 大井9R（GI 東京大賞典）</h4>
                             <p class="success-payout">17,890円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年11月20日</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年12月29日</p>
                         </div>
                         <div class="success-case-body">
                             <div class="success-detail">
@@ -869,15 +867,15 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">買い目</span>
-                                <span class="success-detail-value">9 → 2</span>
+                                <span class="success-detail-value">9点</span>
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">投資額</span>
-                                <span class="success-detail-value">300円</span>
+                                <span class="success-detail-value">900円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率</span>
-                                <span class="success-detail-value">5,963%</span>
+                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-value">1,988%</span>
                             </div>
                         </div>
                         <div class="success-lesson">
@@ -887,9 +885,9 @@ const description = "南関競馬で長期的に勝つための配当理論。�
 
                     <div class="success-case-card">
                         <div class="success-case-header">
-                            <h4>🏇 大井7R</h4>
-                            <p class="success-payout">6,490円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年12月2日</p>
+                            <h4>🏇 大井2R</h4>
+                            <p class="success-payout">28,440円</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年11月13日</p>
                         </div>
                         <div class="success-case-body">
                             <div class="success-detail">
@@ -898,15 +896,15 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">買い目</span>
-                                <span class="success-detail-value">9 → 2</span>
+                                <span class="success-detail-value">13点</span>
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">投資額</span>
-                                <span class="success-detail-value">300円</span>
+                                <span class="success-detail-value">1,300円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率</span>
-                                <span class="success-detail-value">2,163%</span>
+                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-value">2,188%</span>
                             </div>
                         </div>
                         <div class="success-lesson">
@@ -916,9 +914,9 @@ const description = "南関競馬で長期的に勝つための配当理論。�
 
                     <div class="success-case-card">
                         <div class="success-case-header">
-                            <h4>🏇 船橋8R</h4>
-                            <p class="success-payout">5,730円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年11月12日</p>
+                            <h4>🏇 船橋6R</h4>
+                            <p class="success-payout">18,980円</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年10月2日</p>
                         </div>
                         <div class="success-case-body">
                             <div class="success-detail">
@@ -927,15 +925,15 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">買い目</span>
-                                <span class="success-detail-value">11 → 9</span>
+                                <span class="success-detail-value">15点</span>
                             </div>
                             <div class="success-detail">
                                 <span class="success-detail-label">投資額</span>
-                                <span class="success-detail-value">300円</span>
+                                <span class="success-detail-value">1,500円</span>
                             </div>
                             <div class="success-detail">
-                                <span class="success-detail-label">回収率</span>
-                                <span class="success-detail-value">1,910%</span>
+                                <span class="success-detail-label">回収率（シミュレーション）</span>
+                                <span class="success-detail-value">1,265%</span>
                             </div>
                         </div>
                         <div class="success-lesson">
@@ -962,9 +960,9 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                 <div class="stable-cases-grid">
                     <div class="stable-case-card">
                         <div class="stable-case-header">
-                            <h4>🏇 船橋11R</h4>
-                            <p class="stable-payout">1,990円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年10月8日</p>
+                            <h4>🏇 船橋12R</h4>
+                            <p class="stable-payout">1,790円</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年10月1日</p>
                         </div>
                         <div class="stable-case-body">
                             <div class="stable-detail">
@@ -973,27 +971,27 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">買い目</span>
-                                <span class="stable-detail-value">1 → 5</span>
+                                <span class="stable-detail-value">3点</span>
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">投資額</span>
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率</span>
-                                <span class="stable-detail-value">663%</span>
+                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-value">597%</span>
                             </div>
                         </div>
                         <div class="stable-lesson">
-                            <p><strong>💡 学べること:</strong> 1,990円配当でも回収率663%。的中率が高ければ、中配当でも十分に稼げる。</p>
+                            <p><strong>💡 学べること:</strong> 1,790円配当でも回収率597%。的中率が高ければ、中配当でも十分に稼げる。</p>
                         </div>
                     </div>
 
                     <div class="stable-case-card">
                         <div class="stable-case-header">
                             <h4>🏇 大井12R</h4>
-                            <p class="stable-payout">1,350円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年10月10日</p>
+                            <p class="stable-payout">1,360円</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年10月22日</p>
                         </div>
                         <div class="stable-case-body">
                             <div class="stable-detail">
@@ -1002,27 +1000,27 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">買い目</span>
-                                <span class="stable-detail-value">1 → 5</span>
+                                <span class="stable-detail-value">3点</span>
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">投資額</span>
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率</span>
-                                <span class="stable-detail-value">450%</span>
+                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-value">453%</span>
                             </div>
                         </div>
                         <div class="stable-lesson">
-                            <p><strong>💡 学べること:</strong> 1,350円でも回収率450%。こういう的中を月10回積み重ねれば、安定的に資金が増える。</p>
+                            <p><strong>💡 学べること:</strong> 1,360円でも回収率453%。こういう的中を月10回積み重ねれば、安定的に資金が増える。</p>
                         </div>
                     </div>
 
                     <div class="stable-case-card">
                         <div class="stable-case-header">
-                            <h4>🏇 浦和10R</h4>
-                            <p class="stable-payout">920円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年11月13日</p>
+                            <h4>🏇 浦和2R</h4>
+                            <p class="stable-payout">860円</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年10月31日</p>
                         </div>
                         <div class="stable-case-body">
                             <div class="stable-detail">
@@ -1031,27 +1029,27 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">買い目</span>
-                                <span class="stable-detail-value">1 → 4</span>
+                                <span class="stable-detail-value">3点</span>
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">投資額</span>
                                 <span class="stable-detail-value">300円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率</span>
-                                <span class="stable-detail-value">307%</span>
+                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-value">287%</span>
                             </div>
                         </div>
                         <div class="stable-lesson">
-                            <p><strong>💡 学べること:</strong> 920円でも回収率307%。この程度の配当を高確率で的中させるのが理想的。</p>
+                            <p><strong>💡 学べること:</strong> 860円でも回収率287%。この程度の配当を高確率で的中させるのが理想的。</p>
                         </div>
                     </div>
 
                     <div class="stable-case-card">
                         <div class="stable-case-header">
-                            <h4>🏇 川崎9R</h4>
-                            <p class="stable-payout">590円</p>
-                            <p style="margin: 0; opacity: 0.9;">2025年12月1日</p>
+                            <h4>🏇 川崎11R</h4>
+                            <p class="stable-payout">730円</p>
+                            <p style="margin: 0; opacity: 0.9;">2025年11月17日</p>
                         </div>
                         <div class="stable-case-body">
                             <div class="stable-detail">
@@ -1060,19 +1058,19 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">買い目</span>
-                                <span class="stable-detail-value">2 → 3</span>
+                                <span class="stable-detail-value">2点</span>
                             </div>
                             <div class="stable-detail">
                                 <span class="stable-detail-label">投資額</span>
-                                <span class="stable-detail-value">300円</span>
+                                <span class="stable-detail-value">200円</span>
                             </div>
                             <div class="stable-detail">
-                                <span class="stable-detail-label">回収率</span>
-                                <span class="stable-detail-value">197%</span>
+                                <span class="stable-detail-label">回収率（シミュレーション）</span>
+                                <span class="stable-detail-value">365%</span>
                             </div>
                         </div>
                         <div class="stable-lesson">
-                            <p><strong>💡 学べること:</strong> 590円でも回収率197%。控除率25%を大幅に超えている。これが「期待値プラスの馬券」。</p>
+                            <p><strong>💡 学べること:</strong> 730円でも回収率365%。控除率25%を大幅に超えている。これが「期待値プラスの馬券」。</p>
                         </div>
                     </div>
                 </div>
@@ -2481,7 +2479,7 @@ const description = "南関競馬で長期的に勝つための配当理論。�
                             order: 2
                         },
                         {
-                            label: '回収率 (%)',
+                            label: '回収率 (%・シミュレーション)',
                             data: [200.2, 194.7, 206.1, 174.7],
                             backgroundColor: 'rgba(16, 185, 129, 0.7)',
                             borderColor: 'rgba(16, 185, 129, 1)',
