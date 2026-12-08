@@ -222,6 +222,11 @@ jobs:
         working-directory: astro-site
         run: npm run test:pricing-tiers && npm run test:acquisition && npm run test:copy && npm run test:free-live-board
 
+      # 結果判定（的中判定）の規則と、実績の全レースの判定・LIVE の判定の一致（2026-12-08 MK 指示の監査・docs/BET_POINT_LOGIC.md）
+      - name: 結果判定（本命・対抗の入れ替わり・抑え・不要馬・同着・実績と LIVE の一致）
+        working-directory: astro-site
+        run: npm run test:result-judgment
+
       - name: Verify prune 後の SSR 成果物に実行時データが残っている
         working-directory: astro-site
         run: npm run check:ssr-runtime-data

@@ -60,30 +60,58 @@ jobs:
             fi
           }
 
+          # 馬単・三連複を同じ対象日で取り込む（中央の import-results-jra.yml と同型・2026-12-08）。
+          # 結果の訂正（keiba-data-shared の再投入）で馬単だけ取り込み直し、三連複が訂正前の結果のまま残っていた
+          # （2026-07-27 川崎: 最初の結果ファイルで 6R が欠け 7〜12R が 1 つずつずれていた）。
+          # 三連複の取込失敗は致命（step を失敗させ、馬単だけ landing させない）。
+          import_sanrenpuku_day() {
+            local d="$1" out codes code slug
+            out=$(node scripts/checkSharedNankanResults.mjs --date "$d" --venues OOI,FUN,KAW,URA)
+            codes=$(printf '%s\n' "$out" | sed -n 's/^FOUND_CODES=//p')
+            for code in $codes; do
+              case "$code" in
+                OOI) slug=ooi ;;
+                FUN) slug=funabashi ;;
+                KAW) slug=kawasaki ;;
+                URA) slug=urawa ;;
+                *)   echo "⏭️  Unknown venue code: $code"; continue ;;
+              esac
+              if [ -f "src/data/predictions/${d}-${slug}.json" ]; then
+                node scripts/importResultsSanrenpuku.js --date "$d" --venue "$slug" --venueCode "$code"
+              else
+                echo "⏭️  prediction file not found: ${d}-${slug}.json"
+              fi
+            done
+          }
+          import_nankan_day() {
+            npm run import:results -- --date "$1"
+            import_sanrenpuku_day "$1"
+          }
+
           # 優先順位: 手動入力 > repository_dispatch payload > 今日の日付
           if [ -n "$MANUAL_DATE" ]; then
             # 手動実行時の入力
             NORMALIZED_DATE=$(normalize_date "$MANUAL_DATE")
             echo "📅 Manual import for: $NORMALIZED_DATE"
-            npm run import:results -- --date "$NORMALIZED_DATE"
+            import_nankan_day "$NORMALIZED_DATE"
           elif [ -n "$DATES_JSON" ] && [ "$DATES_JSON" != "null" ]; then
             # repository_dispatch（複数日付）
             echo "📅 Importing results for multiple dates"
             while IFS= read -r DATE; do
               NORMALIZED_DATE=$(normalize_date "$DATE")
               echo "━━━ Processing: $DATE → $NORMALIZED_DATE ━━━"
-              npm run import:results -- --date "$NORMALIZED_DATE"
+              import_nankan_day "$NORMALIZED_DATE"
             done < <(echo "$DATES_JSON" | jq -r '.[]')
           elif [ -n "$DATE_SINGLE" ] && [ "$DATE_SINGLE" != "null" ]; then
             # repository_dispatch（単一日付）
             NORMALIZED_DATE=$(normalize_date "$DATE_SINGLE")
             echo "📅 Importing results for single date: $DATE_SINGLE → $NORMALIZED_DATE"
-            npm run import:results -- --date "$NORMALIZED_DATE"
+            import_nankan_day "$NORMALIZED_DATE"
           else
             # デフォルト：今日の日付（JST）
             TODAY=$(TZ=Asia/Tokyo date +%Y-%m-%d)
             echo "📅 Importing for today (JST): $TODAY"
-            npm run import:results -- --date "$TODAY"
+            import_nankan_day "$TODAY"
           fi
 
       - name: Validate archive format (MANDATORY)
@@ -101,8 +129,8 @@ jobs:
       - name: Check for changes
         id: git-check
         run: |
-          # archiveResults.jsonの変更をステージング
-          git add src/data/archiveResults.json
+          # archiveResults.json（馬単）+ archiveSanrenpukuResults.json（三連複）の変更をステージング
+          git add src/data/archiveResults.json src/data/archiveSanrenpukuResults.json
           # ステージされた変更があるかチェック
           git diff --staged --exit-code || echo "changed=true" >> $GITHUB_OUTPUT
 
@@ -132,7 +160,8 @@ jobs:
 
           # 変更ファイルを退避（コミット前にバックアップ）
           cp src/data/archiveResults.json /tmp/archiveResults.json.backup
-          echo "📦 Backed up archiveResults.json"
+          cp src/data/archiveSanrenpukuResults.json /tmp/archiveSanrenpukuResults.json.backup
+          echo "📦 Backed up archiveResults.json + archiveSanrenpukuResults.json"
 
           # Retry logic: reset → restore → commit → push（最大5回リトライ）
           MAX_RETRIES=5
@@ -150,9 +179,10 @@ jobs:
 
             # 2. 退避ファイルを復元
             cp /tmp/archiveResults.json.backup src/data/archiveResults.json
+            cp /tmp/archiveSanrenpukuResults.json.backup src/data/archiveSanrenpukuResults.json
 
             # 3. ステージング＆コミット
-            git add src/data/archiveResults.json
+            git add src/data/archiveResults.json src/data/archiveSanrenpukuResults.json
             if git diff --staged --quiet; then
               echo "⏭️  No changes after sync (remote already has latest)"
               SUCCESS=true

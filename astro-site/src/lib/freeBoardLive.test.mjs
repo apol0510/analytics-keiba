@@ -28,7 +28,10 @@ test('parseRaceListTimes: 変更欄を優先・日付違いは null', () => {
 test('judgeHit: importResults と同じ判定・買い目が無ければ判定しない', () => {
   assert.equal(judgeHit(['3↔5.7'], { first: 7, second: 3 }), true);
   assert.equal(judgeHit(['3→5.7'], { first: 7, second: 3 }), false, '一方向の裏目は外れ');
-  assert.equal(judgeHit(['3↔5(抑え7)'], { first: 3, second: 7 }), false, '抑えは対象外');
+  assert.equal(judgeHit(['3↔5(抑え7)'], { first: 3, second: 7 }), true, '抑えも実績と同じく的中（2026-11-06 MK）');
+  assert.equal(judgeHit(['3↔5(抑え7)'], { first: 7, second: 3 }), true, '抑え→軸の裏も的中');
+  assert.equal(judgeHit(['3→5(抑え7)'], { first: 7, second: 3 }), false, '一方向は抑えでも裏は外れ');
+  assert.equal(judgeHit(['3↔5(抑え7)'], { first: 5, second: 7 }), false, '軸を含まない組は外れ');
   assert.equal(judgeHit([], { first: 7, second: 3 }), null);
   assert.equal(judgeHit(['3↔5'], null), null);
 });
