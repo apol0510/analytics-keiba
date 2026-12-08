@@ -54,3 +54,12 @@ test('PointsCard: JS で作る行（時間帯・キャンペーン・履歴）�
     assert.ok(!new RegExp(`(^|[\\s,{}])\\.${cls}(?![\\w-])`).test(css.replace(/:global\([^)]*\)/g, '')), `${cls} must not be scoped`);
   }
 });
+
+test("blog/course/urawa-1300m・urawa-1400m: 大きな目次をスクロール中に本文へ重ねない（sticky にしない）", () => {
+  for (const name of ["urawa-1300m", "urawa-1400m"]) {
+    const css = read(`src/pages/blog/course/${name}.astro`);
+    const block = css.match(/\n    \.table-of-contents \{[^}]*\}/);
+    assert.ok(block, name);
+    assert.ok(!/position:\s*sticky/.test(block[0]), name);
+  }
+});
