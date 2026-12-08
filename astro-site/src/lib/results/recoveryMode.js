@@ -100,6 +100,18 @@ export function umatanRecovery(entries, mode = RECOVERY_MODE, { allPeriods = fal
 /** 実績の年・月のカードの回収率（カードのほかの数値と同じ日の範囲・2026-04-15 より前の南関も数える）。数えられなければ null */
 export const archiveCardRecovery = (entries, mode = RECOVERY_MODE) => umatanRecovery(entries, mode, { allPeriods: true });
 
+/**
+ * 実績の月ページの日別カード「月間累積回収率」（MK 2026-12-08 確定）。
+ * 月初からその開催日までの日を umatanRecovery と同じ方式で数える（払戻合計 ÷ 購入金額合計。日別の率の平均にしない）。
+ * 各日の想定点数はその日の払戻だけで決まるので、後の開催日の結果を足しても、それより前の日の値は変わらない。
+ * @param entriesAsc 同じ月の日を古い順に並べたもの
+ * @returns entriesAsc と同じ並びの配列（数えられない日は null）。最後の要素 = umatanRecovery(entriesAsc)（ページ上部の月間回収率）
+ */
+export function umatanCumulativeRecovery(entriesAsc, mode = RECOVERY_MODE) {
+  const list = Array.isArray(entriesAsc) ? entriesAsc : [];
+  return list.map((_, i) => umatanRecovery(list.slice(0, i + 1), mode));
+}
+
 /** 1 日分（archive の 1 エントリ） */
 export const umatanDayRecovery = (entry, mode = RECOVERY_MODE) => (entry ? umatanRecovery([entry], mode) : null);
 

@@ -90,8 +90,18 @@ const days = dayKeys.map((d) => {
   return { day: d, dd, hitRate, hitRaces: (dd.races || []).filter((r) => r.hit) };
 });
 
-// 月間回収率（ページ上部と日別カードの両方に同じ値を出す・MK 2026-12-08）。三連複は SANRENPUKU_RECOVERY_SHOWN（lib/results/recoveryMode.js）が true のときだけ
+// 月間回収率。三連複は SANRENPUKU_RECOVERY_SHOWN（lib/results/recoveryMode.js）が true のときだけ
 const mRecovery = SANRENPUKU_RECOVERY_SHOWN && mInvested > 0 ? Math.round((mPayout / mInvested) * 100) : null;
+// 日別カードの月間累積回収率（月初からその開催日までの払戻合計 ÷ 購入金額合計・上の月間回収率と同じ式・MK 2026-12-08）。最新の日 = 上の月間回収率
+const cumulativeRateByDay = {};
+{
+  let cPayout = 0, cInvested = 0;
+  for (const { day, dd } of [...days].reverse()) {
+    cPayout += dd.totalPayout || 0;
+    cInvested += investedOfDay(dd);
+    cumulativeRateByDay[day] = SANRENPUKU_RECOVERY_SHOWN && cInvested > 0 ? Math.round((cPayout / cInvested) * 100) : null;
+  }
+}
 const mHitRate = mRaces > 0 ? Math.round((mHits / mRaces) * 100) : 0;
 
 const pageTitle = `${monthLabel} 南関競馬 三連複 的中実績`;
@@ -136,7 +146,7 @@ const jsonLd = {
                 </div>
                 <div class="day-summary">
                     <div class="summary-item">📊 的中率: <span class="summary-value">{hitRate}%</span></div>
-                    {mRecovery != null && <div class="summary-item">📈 月間回収率※: <span class="summary-value">{mRecovery}%</span></div>}
+                    {cumulativeRateByDay[day] != null && <div class="summary-item">📈 月間累積回収率※: <span class="summary-value">{cumulativeRateByDay[day]}%</span></div>}
                 </div>
                 {hitRaces.length > 0 ? (
                     <div class="races-grid">

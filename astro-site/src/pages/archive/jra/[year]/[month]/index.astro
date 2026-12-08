@@ -4,7 +4,7 @@ import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { sortRacesByVenueAndNumber } from '../../../../../utils/sortRaces.js';
-import { umatanRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
+import { umatanRecovery, umatanCumulativeRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
 
 export const prerender = false;
 import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
@@ -14,6 +14,7 @@ setPublicCdnCache(Astro);
 const { year, month } = Astro.params;
 
 const archivePath = join(process.cwd(), 'src', 'data', 'archiveResultsJra.json');
+const cumulativeRateByDate: Record<string, string | null> = {};
 let monthData: any[] = [];
 let monthStats = {
   totalDays: 0,
@@ -46,6 +47,9 @@ try {
     // 回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
     const rec = umatanRecovery(monthData);
     monthStats.returnRate = rec ? rec.percent1 : null;
+    // 日別カードの月間累積回収率（月初からその開催日まで・MK 2026-12-08）。最新の日 = 上部の月間回収率
+    const asc = [...monthData].reverse();
+    umatanCumulativeRecovery(asc).forEach((r: any, i: number) => { cumulativeRateByDate[asc[i].date] = r ? r.percent1 : null; });
   }
 } catch (error) {
   console.error('Error loading archive:', error);
@@ -114,6 +118,7 @@ const pageDescription = monthData.length > 0
             const hitRaces = sortRacesByVenueAndNumber(dayData.races || [], dayData.venues)
               .filter((race: any) => race.isHit);
             const dayBetPoints = umatanDayPointsShown(dayData);
+            const cumulativeRate = cumulativeRateByDate[dayData.date] ?? null;
 
             return (
               <section class="day-section">
@@ -129,9 +134,9 @@ const pageDescription = monthData.length > 0
                   <div class="summary-item">
                     📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
                   </div>
-                  {monthStats.returnRate != null && (
+                  {cumulativeRate != null && (
                   <div class="summary-item">
-                    📈 月間回収率: <span class={`summary-value ${parseFloat(monthStats.returnRate) >= 100 ? 'profit' : 'loss'}`}>{monthStats.returnRate}%</span>
+                    📈 月間累積回収率: <span class={`summary-value ${parseFloat(cumulativeRate) >= 100 ? 'profit' : 'loss'}`}>{cumulativeRate}%</span>
                   </div>
                   )}
                   {dayBetPoints != null && (
