@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import BeginnerCourseLink from '../../../components/BeginnerCourseLink.astro';
 
 const title = "浦和競馬場2000m完全攻略ガイド長距離戦";
 const description = "浦和競馬場2000m長距離レースの馬番別・人気別成績を徹底分析。2番枠15.6%最高勝率、1・2番人気の高信頼度と4・8番枠の連対率特性。スタミナが問われる浦和最長距離戦攻略法を詳しく解説。";
@@ -645,35 +646,7 @@ const description = "浦和競馬場2000m長距離レースの馬番別・人気
       </section>
 
       <!-- 初心者講座へのリンク（内部リンク強化） -->
-      <section class="beginner-course-link">
-        <h2>📚 初心者講座で基礎から学ぶ</h2>
-        <p class="section-intro">コース特性を理解した上で、南関競馬の基礎から実戦まで体系的に学びませんか？</p>
-
-        <div class="course-grid">
-          <a href="/beginner/lesson-02/" class="course-card">
-            <div class="card-number">Step 2</div>
-            <h3>南関の特徴</h3>
-            <p>4場それぞれの特性と、なぜデータ分析が重要かを学ぶ</p>
-          </a>
-
-          <a href="/beginner/lesson-06/" class="course-card featured">
-            <div class="card-number">Step 6</div>
-            <div class="featured-badge">おすすめ</div>
-            <h3>コース別の最初の一手</h3>
-            <p>場と距離で変わる鉄板戦略を、実データで完全マスター</p>
-          </a>
-
-          <a href="/beginner/lesson-07/" class="course-card">
-            <div class="card-number">Step 7</div>
-            <h3>実戦チェックリスト</h3>
-            <p>購入前・レース中・結果分析の3段階で継続的に勝つ</p>
-          </a>
-        </div>
-
-        <div class="course-footer">
-          <a href="/beginner/" class="all-lessons-link">全7ステップの初心者講座を見る →</a>
-        </div>
-      </section>
+      <BeginnerCourseLink />
 
       <!-- 予想・プランCTA -->
       <section class="prediction-cta-section">
@@ -2203,131 +2176,5 @@ const description = "浦和競馬場2000m長距離レースの馬番別・人気
       }
     }
 
-    /* 初心者講座へのリンク（内部リンク強化） */
-    .beginner-course-link {
-      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-      border-radius: 16px;
-      padding: 2.5rem;
-      margin: 3rem 0;
-    }
-
-    .beginner-course-link h2 {
-      color: #0c4a6e;
-      font-size: 1.8rem;
-      margin-bottom: 1rem;
-      text-align: center;
-    }
-
-    .beginner-course-link .section-intro {
-      text-align: center;
-      color: #475569;
-      font-size: 1.05rem;
-      margin-bottom: 2rem;
-    }
-
-    .course-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1.5rem;
-      margin: 2rem 0;
-    }
-
-    .course-card {
-      background: white;
-      border: 2px solid #e5e7eb;
-      border-radius: 12px;
-      padding: 1.5rem;
-      text-decoration: none;
-      transition: all 0.3s ease;
-      position: relative;
-    }
-
-    .course-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-      border-color: #3b82f6;
-    }
-
-    .course-card.featured {
-      border-color: #f59e0b;
-      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-    }
-
-    .course-card.featured:hover {
-      border-color: #d97706;
-    }
-
-    .card-number {
-      display: inline-block;
-      background: #3b82f6;
-      color: white;
-      padding: 0.4rem 0.8rem;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 0.9rem;
-      margin-bottom: 1rem;
-    }
-
-    .course-card.featured .card-number {
-      background: #f59e0b;
-    }
-
-    .featured-badge {
-      position: absolute;
-      top: 1rem;
-      right: 1rem;
-      background: #dc2626;
-      color: white;
-      padding: 0.3rem 0.6rem;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: bold;
-    }
-
-    .course-card h3 {
-      color: #1e293b;
-      font-size: 1.1rem;
-      margin: 0.5rem 0;
-    }
-
-    .course-card p {
-      color: #64748b;
-      font-size: 0.9rem;
-      line-height: 1.6;
-      margin: 0;
-    }
-
-    .course-footer {
-      text-align: center;
-      margin-top: 2rem;
-      padding-top: 2rem;
-      border-top: 2px solid #bae6fd;
-    }
-
-    .all-lessons-link {
-      display: inline-block;
-      background: #3b82f6;
-      color: white;
-      padding: 1rem 2rem;
-      border-radius: 8px;
-      text-decoration: none;
-      font-weight: bold;
-      transition: all 0.3s ease;
-    }
-
-    .all-lessons-link:hover {
-      background: #2563eb;
-      transform: scale(1.05);
-    }
-
-    @media (max-width: 768px) {
-      .course-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .beginner-course-link {
-        padding: 1.5rem;
-      }
-    }
   </style>
 </BaseLayout>
