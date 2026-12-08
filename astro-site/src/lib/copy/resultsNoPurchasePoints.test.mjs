@@ -59,7 +59,7 @@ test('公開の実績ページの購入点数は 7/31 版のとおり記録さ�
   }
 });
 
-// 日別サマリーの構成（月間回収率・合計配当なし）は archiveDayCardMonthlyRecovery.test.mjs（MK 2026-12-08）
+// 日別サマリーの構成（月間累積回収率・合計配当なし）は archiveDayCardCumulativeRecovery.test.mjs（MK 2026-12-08 確定）
 
 test('実績ページの見出しは的中記録が主役（自己評価の説明文を置かない・復元仕様 §8.1 MK 2026-12-07）', () => {
   for (const p of ['src/pages/archive/nankan/index.astro', 'src/pages/archive/jra/index.astro']) {

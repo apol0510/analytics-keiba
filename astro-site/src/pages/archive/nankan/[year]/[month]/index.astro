@@ -3,7 +3,7 @@ import RecoveryFooter from '../../../../../components/RecoveryFooter.astro';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { umatanRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
+import { umatanRecovery, umatanCumulativeRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
 import { buildMergedMonthData, dayKeyToInt, isCurrentBasisEntry } from '../../../../../lib/archiveMonthlyView.js';
 
 export const prerender = false;
@@ -59,6 +59,10 @@ const hitRate = totalRaces > 0 ? Math.round((totalHitRaces / totalRaces) * 100) 
 // 回収率・購入点数は表示方式（lib/results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
 const recoveryMonth = umatanRecovery(days.map((k) => monthData[k]));
 const recoveryRateMonth = recoveryMonth ? recoveryMonth.percent : null;
+// 日別カードの月間累積回収率（月初からその開催日まで・MK 2026-12-08）。最新の日 = 上部の月間回収率
+const daysAsc = [...days].reverse();
+const cumulativeList = umatanCumulativeRecovery(daysAsc.map((k) => monthData[k]));
+const cumulativeRateByDay: Record<string, number | null> = Object.fromEntries(daysAsc.map((k, i) => [k, cumulativeList[i] ? cumulativeList[i].percent : null]));
 const hasData = days.length > 0;
 // この月に旧集計基準（2026-04-14以前、または snapshot 由来の旧判定日）が含まれるか（参考実績の注記用）。
 const monthHasLegacyDays = days.some(dayKey => !isCurrentBasisEntry(year, month, dayKey, monthData[dayKey]));
@@ -120,6 +124,7 @@ const pageDescription = hasData
           const dayNum = dayKeyToInt(dayKey);
           const dayHitRate = dayData.totalRaces > 0 ? Math.round((dayData.hitRaces / dayData.totalRaces) * 100) : 0;
           const totalBetPoints = umatanDayPointsShown(dayData) ?? 0;
+          const cumulativeRate = cumulativeRateByDay[dayKey];
           return (
             <div class="day-section">
               <div class="day-header">
@@ -131,9 +136,9 @@ const pageDescription = hasData
                 <div class="summary-item">
                   📊 的中率: <span class="summary-value">{dayHitRate}%</span>
                 </div>
-                {recoveryRateMonth != null && (
+                {cumulativeRate != null && (
                   <div class="summary-item">
-                    📈 月間回収率: <span class="summary-value">{recoveryRateMonth}%</span>
+                    📈 月間累積回収率: <span class="summary-value">{cumulativeRate}%</span>
                   </div>
                 )}
                 {totalBetPoints > 0 && (
