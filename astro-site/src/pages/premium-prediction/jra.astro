@@ -11,10 +11,8 @@ import { join } from 'path';
 import { sortHorsesByRole } from '../../utils/sortHorsesByRole.js';
 import { generateAdvancedMetrics } from '../../utils/featureScores.js';
 import { isMainRace, generateRaceUmatanLines, countPointsFromUmatanLine } from '../../utils/mainRaceBetting.js';
-// 表示専用: 保存 bettingLines.umatan 末尾の内部保険「(抑え…)」/「（抑え…）」を表示文字列からのみ除去する。
-// 保存値・アーカイブ判定(checkUmatanHit)・点数計算(countPointsFromUmatanLine)は不変（保存文字列は加工しない）。
-// 区切り記号(-/↔/⇔/→)・軸・本線相手は保持。抑え表記が無い買い目はそのまま返す。
-const stripOsaeForDisplay = (s) => String(s).replace(/[(（]抑え[^)）]*[)）]/g, '');
+// 馬単の買い目は本線の行＋「抑え」の行で出す（実績の的中は本線＋抑え・MK 2026-12-08）。保存文字列は加工しない
+import { umatanDisplayRows } from '../../lib/results/umatanOsaeDisplay.js';
 import { enrichHorse, generateMinorHorseComment, formatRecentVenue, parseSexAge, parseDistanceMeters } from '../../lib/horseEnrichment.js';
 import { getDisplayComputerIndex, getHorseAiIndex, isOsaeCandidate, isIneligibleHorse, sortOsaeCandidates } from '../../lib/shared-prediction-logic.js';
 import { injectHorseHistoriesIntoVenues } from '../../lib/loadHorseHistoriesJra.js';
@@ -667,15 +665,15 @@ const totalAnalyzedRaces = (venues || []).reduce((sum, v) => sum + (v.prediction
                     // 保存 bettingLines.umatan（正本）をそのまま表示。軸の役割・馬名はラベル用に allHorses から復元。
                     // メインレースは正本生成時点で一方向「本命→相手5頭」5点で保存されるため、表示側で加工しない。
                     const markOf = (role) => role === '本命' ? '◎' : role === '対抗' ? '○' : role === '単穴' ? '▲' : role === '連下最上位' ? '△' : '';
-                    const lines = umatanLines.map((lineStr) => {
-                      const axisNum = parseInt(String(lineStr).match(/^(\d+)/)?.[1] ?? '', 10);
+                    const lines = umatanDisplayRows(umatanLines).map((row) => {
+                      if (row.type === 'osae') return { osae: true, numbers: row.numbers.join('.') };
+                      const axisNum = parseInt(String(row.line).match(/^(\d+)/)?.[1] ?? '', 10);
                       const axisHorse = allHorses.find(h => Number(h.horseNumber ?? h.number) === axisNum);
                       const role = axisHorse?.role || '';
                       return {
                         mark: markOf(role),
                         name: axisHorse?.horseName ?? axisHorse?.name ?? '',
-                        numbers: stripOsaeForDisplay(lineStr),
-                        points: countPointsFromUmatanLine(lineStr) || 0,
+                        numbers: row.text,
                         role,
                       };
                     });
@@ -729,7 +727,14 @@ const totalAnalyzedRaces = (venues || []).reduce((sum, v) => sum + (v.prediction
 
                           {/* プロ会員向け完全買い目（bet-item 形式 / nankan 統一） */}
                           <div class="bet-list pro-user-only hidden">
-                            {lines.map((ln) => (
+                            {lines.map((ln) => ln.osae ? (
+                              <div class="bet-item bet-item-osae">
+                                <span class="bet-type">抑え</span>
+                                <div class="bet-horses">
+                                  <span class="bet-numbers">{ln.numbers}</span>
+                                </div>
+                              </div>
+                            ) : (
                               <div class="bet-item">
                                 <span class="bet-type">馬単</span>
                                 <div class="bet-horses">

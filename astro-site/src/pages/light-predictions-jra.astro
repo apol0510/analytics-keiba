@@ -22,6 +22,7 @@ import RaceAccordionClickClose from '../components/RaceAccordionClickClose.astro
 import AccessControl from '../components/AccessControl.astro';
 import { processRaceData, normalizeHorseData, validateDataIntegrity, getHorseConfidenceFromMark, getPredictionDataWithStrategies, calculateProgressBarConfidence } from '../lib/shared-prediction-logic.js';
 import { convertToYesterdayResultsJra, getLatestDayDataJra } from '../lib/archive-utils.js';
+import { umatanOsaeNumbers } from '../lib/results/umatanOsaeDisplay.js';
 import { PLAN_ACCESS } from '../lib/race-config.js';
 import RaceHorseSection from '../components/RaceHorseSection.astro';
 import { pickLatestJraPrediction, adaptNewToLegacy } from '../lib/adaptLatestPrediction.js';
@@ -172,6 +173,8 @@ function parseMainUmatanForDisplay(bettingLines, horses) {
         axisName: axisHorse?.name ?? axisHorse?.horseName ?? '',
         axisLabel: '本命',
         opponents,
+        // 抑え（実績の的中は本線＋抑え・MK 2026-12-08）。画面に「抑え」の行で出す
+        osae: umatanOsaeNumbers(mainLine),
         scoreDiff: null,
     };
 }
@@ -449,6 +452,21 @@ const latestResult = getLatestDayDataJra();
                                                         ))}
                                                     </span>
                                                 </div>
+                                                {oneLineBets.osae.length > 0 && (
+                                                    <>
+                                                        <div class="formula-label formula-osae-label">抑え</div>
+                                                        <div class="formula-content">
+                                                            <span class="opponents-list">
+                                                                {oneLineBets.osae.map((num, idx) => (
+                                                                    <>
+                                                                        <span class="opponent-number">{num}</span>
+                                                                        {idx < oneLineBets.osae.length - 1 && <span class="opponent-dot">.</span>}
+                                                                    </>
+                                                                ))}
+                                                            </span>
+                                                        </div>
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                     )}
@@ -876,6 +894,7 @@ const latestResult = getLatestDayDataJra();
     }
     .formula-label { color: #cbd5e1; font-size: 0.95rem; font-weight: 700; }
     .axis-switch-note { color: #fbbf24; font-size: 0.85rem; margin-left: 6px; }
+    .formula-osae-label { margin-top: 14px; }
     .formula-horse-name { color: #fff; font-size: 1.15rem; font-weight: 800; }
     .formula-content {
         display: flex;
