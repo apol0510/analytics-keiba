@@ -46,12 +46,14 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     });
   </script>
   <style>
+    /* サイト全体の暗い配色に合わせる（MK 2026-12-09 指摘） */
     .pst { min-height: 60vh; display: grid; place-items: center; padding: 32px 16px; }
-    .pst-card { width: min(100%, 440px); background: #fff; border-radius: 20px; padding: 28px 22px; text-align: center; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
+    .pst [hidden] { display: none !important; }
+    .pst-card { box-sizing: border-box; width: min(100%, 440px); background: linear-gradient(160deg, rgba(245, 158, 11, 0.16), rgba(30, 41, 59, 0.92) 65%); border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 20px; padding: 28px 22px; text-align: center; box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45); }
     .pst-coin { width: 60px; height: 60px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: #b45309; background: radial-gradient(circle at 35% 30%, #fff7d6, #fcd34d 60%, #f59e0b); }
-    .pst h1 { font-size: 20px; margin: 0 0 10px; color: #0f172a; }
-    .pst p { font-size: 14.5px; line-height: 1.7; color: #334155; }
-    .pst-btn, .pst-go { display: block; width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 15px; font-size: 16px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #f59e0b, #ea580c); cursor: pointer; text-decoration: none; }
+    .pst h1 { font-size: 20px; margin: 0 0 10px; color: #f8fafc; }
+    .pst p { font-size: 14.5px; line-height: 1.7; color: #cbd5e1; }
+    .pst-btn, .pst-go { display: block; box-sizing: border-box; width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 15px; font-size: 16px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #f59e0b, #ea580c); cursor: pointer; text-decoration: none; box-shadow: 0 8px 18px rgba(234, 88, 12, 0.3); }
     .pst-btn:disabled { opacity: .6; }
     .pst-msg { min-height: 1.2em; }
   </style>

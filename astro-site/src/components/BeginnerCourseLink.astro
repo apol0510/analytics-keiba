@@ -1,0 +1,129 @@
+---
+/**
+ * BeginnerCourseLink — 暗い配色のコース攻略ページに置く「初心者講座で基礎から学ぶ」の案内。
+ * 以前は各ページに明るい水色の箱を直書きしていて、暗いページで浮いていた（MK 2026-12-09 指摘）。
+ */
+---
+<section class="bcl">
+  <h2 class="bcl-title">📚 初心者講座で基礎から学ぶ</h2>
+  <p class="bcl-intro">コース特性を理解した上で、南関競馬の基礎から実戦まで体系的に学びませんか？</p>
+
+  <div class="bcl-grid">
+    <a href="/beginner/lesson-02/" class="bcl-card">
+      <span class="bcl-step">Step 2</span>
+      <span class="bcl-name">南関の特徴</span>
+      <span class="bcl-desc">4場それぞれの特性と、なぜデータ分析が重要かを学ぶ</span>
+    </a>
+    <a href="/beginner/lesson-06/" class="bcl-card bcl-featured">
+      <span class="bcl-step">Step 6</span>
+      <span class="bcl-badge">おすすめ</span>
+      <span class="bcl-name">コース別の最初の一手</span>
+      <span class="bcl-desc">場と距離で変わる鉄板戦略を、実データで完全マスター</span>
+    </a>
+    <a href="/beginner/lesson-07/" class="bcl-card">
+      <span class="bcl-step">Step 7</span>
+      <span class="bcl-name">実戦チェックリスト</span>
+      <span class="bcl-desc">購入前・レース中・結果分析の3段階で継続的に勝つ</span>
+    </a>
+  </div>
+
+  <div class="bcl-footer">
+    <a href="/beginner/" class="bcl-all">全7ステップの初心者講座を見る →</a>
+  </div>
+</section>
+
+<style>
+  .bcl {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.85) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 16px;
+    padding: 2.25rem 1.75rem;
+    margin: 3rem 0;
+    color: #e2e8f0;
+  }
+  .bcl-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.6rem;
+    text-align: center;
+    color: #f1f5f9;
+    border: none;
+  }
+  .bcl-intro {
+    margin: 0 0 1.75rem;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 1.02rem;
+    line-height: 1.7;
+  }
+  .bcl-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .bcl-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    text-decoration: none;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .bcl-card:hover {
+    transform: translateY(-3px);
+    border-color: #3b82f6;
+    box-shadow: 0 10px 24px rgba(59, 130, 246, 0.18);
+  }
+  .bcl-featured {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.7) 100%);
+    border-color: rgba(245, 158, 11, 0.7);
+  }
+  .bcl-featured:hover { border-color: #f59e0b; box-shadow: 0 10px 24px rgba(245, 158, 11, 0.18); }
+  .bcl-step {
+    align-self: flex-start;
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    background: #3b82f6;
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .bcl-featured .bcl-step { background: #f59e0b; }
+  .bcl-badge {
+    position: absolute;
+    top: 0.9rem;
+    right: 0.9rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 4px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .bcl-name { color: #f1f5f9; font-size: 1.08rem; font-weight: 700; }
+  .bcl-desc { color: #94a3b8; font-size: 0.9rem; line-height: 1.6; }
+  .bcl-footer {
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+    text-align: center;
+  }
+  .bcl-all {
+    display: inline-block;
+    padding: 0.8rem 1.9rem;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 8px 20px rgba(59, 130, 246, 0.25);
+  }
+  .bcl-all:hover { filter: brightness(1.08); }
+  @media (max-width: 768px) {
+    .bcl { padding: 1.5rem 1.1rem; }
+    .bcl-title { font-size: 1.35rem; }
+  }
+</style>
