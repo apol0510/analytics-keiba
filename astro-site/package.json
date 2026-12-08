@@ -71,7 +71,7 @@
     "test:contact-autofill": "node src/lib/contact-autofill.test.js && node src/lib/contact-forms.guard.test.js",
     "test:acquisition": "node --test src/lib/acquisition/*.test.mjs",
     "test:free-live-board": "node --test src/lib/freeLiveBoard.test.mjs src/lib/freeBoardLive.test.mjs",
-    "test:result-judgment": "node --test src/lib/results/resultJudgment.test.mjs src/lib/results/payoutHit.test.mjs",
+    "test:result-judgment": "node --test src/lib/results/resultJudgment.test.mjs src/lib/results/payoutHit.test.mjs src/lib/results/umatanOsaeDisplay.test.mjs",
     "test:ai-bet-points": "node --test src/lib/results/aiBetPoints.test.mjs",
     "test:marketing-stats": "node --test src/lib/marketing/fixedMarketingStats.test.mjs",
     "test:recovery-methods": "node --test src/lib/predictions/freezeStartedRaces.test.mjs src/lib/results/legacySimulation.test.mjs src/lib/results/simulatedRecoveryV2.test.mjs src/lib/results/simulatedRateDisplay.test.mjs src/lib/results/payoutHit.test.mjs src/lib/results/recoveryMode.test.mjs src/lib/results/recoveryDisplay.test.mjs",

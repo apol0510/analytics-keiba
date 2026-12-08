@@ -26,8 +26,8 @@ import { getMainRaceNumber } from '../utils/mainRaceBetting.js';
 import { racePointsShown, umatanDayRecovery, umatanDayPointsShown } from './results/recoveryMode.js';
 
 /**
- * bettingLine 文字列から表示用の「抑え」括弧を除去する。
- * premium-prediction/{jra,nankan}.astro の stripOsaeForDisplay と同一仕様。
+ * bettingLine 文字列から表示用の「抑え」括弧を除去する（無料公開の実績は抑えを伏せる・2026-11-06 MK）。
+ * 会員ページは抑えを「抑え」の行で出す（results/umatanOsaeDisplay.js・MK 2026-12-08）。
  */
 export function stripOsae(line) {
   return String(line ?? '').replace(/[(（]抑え[^)）]*[)）]/g, '').trim();

@@ -19,6 +19,7 @@ import AccessControl from '../components/AccessControl.astro';
 import ProgressBarConfidence from '../components/ProgressBarConfidence.astro';
 import { processRaceData, normalizeHorseData, getRoleDisplayConfig, validateDataIntegrity, getHorseConfidenceFromMark, calculateMarkBasedConfidence, convertToStarRating, getRecommendationStars, generateStandardizedBets, calculateScoreBasedStats, getPredictionDataWithStrategies, calculateProgressBarConfidence } from '../lib/shared-prediction-logic.js';
 import { convertToYesterdayResults, getLatestDayData, convertToSanrenpukuYesterdayResults, getLatestSanrenpukuDayData } from '../lib/archive-utils.js';
+import { umatanOsaeNumbers } from '../lib/results/umatanOsaeDisplay.js';
 import { getRaceTier, PLAN_ACCESS } from '../lib/race-config.js';
 import archiveSanrenpukuResults from '../data/archiveSanrenpukuResults.json';
 import { pickLatestAndAdapt } from '../lib/adaptLatestPrediction.js';
@@ -190,6 +191,8 @@ function parseMainUmatanForDisplay(bettingLines, horses) {
         axisName: axisHorse?.name ?? axisHorse?.horseName ?? '',
         axisLabel: '本命',
         opponents,
+        // 抑え（実績の的中は本線＋抑え・MK 2026-12-08）。画面に「抑え」の行で出す
+        osae: umatanOsaeNumbers(mainLine),
         scoreDiff: null,
     };
 }
@@ -793,6 +796,21 @@ function parseMainUmatanForDisplay(bettingLines, horses) {
                                                     ))}
                                                 </span>
                                             </div>
+                                            {oneLineBets.osae.length > 0 && (
+                                                <>
+                                                    <div class="formula-label formula-osae-label">抑え</div>
+                                                    <div class="formula-content">
+                                                        <span class="opponents-list">
+                                                            {oneLineBets.osae.map((num, idx) => (
+                                                                <>
+                                                                    <span class="opponent-number">{num}</span>
+                                                                    {idx < oneLineBets.osae.length - 1 && <span class="opponent-dot">.</span>}
+                                                                </>
+                                                            ))}
+                                                        </span>
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                 );
@@ -2369,6 +2387,10 @@ function parseMainUmatanForDisplay(bettingLines, horses) {
         color: #f59e0b;
         margin-left: 8px;
         font-weight: 600;
+    }
+
+    .formula-osae-label {
+        margin-top: 20px;
     }
 
     .formula-horse-name {

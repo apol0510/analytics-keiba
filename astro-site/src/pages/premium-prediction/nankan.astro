@@ -23,10 +23,8 @@ import { convertToSanrenpukuYesterdayResults, getLatestSanrenpukuDayData } from 
 import { pickLatestNankanVenuesAndAdapt } from '../../lib/adaptLatestPrediction.js';
 import { getDisplayRecentRacesForNankan } from '../../lib/getDisplayRecentRacesForNankan.js';
 import { generateRaceUmatanLines, countPointsFromUmatanLine } from '../../utils/mainRaceBetting.js';
-// 表示専用: 保存 bettingLines.umatan 末尾の内部保険「(抑え…)」/「（抑え…）」を表示文字列からのみ除去する。
-// 保存値・アーカイブ判定(checkUmatanHit)・点数計算(countPointsFromUmatanLine)は不変（保存文字列は加工しない）。
-// 区切り記号(-/↔/⇔/→)・軸・本線相手は保持。抑え表記が無い買い目はそのまま返す。
-const stripOsaeForDisplay = (s) => String(s).replace(/[(（]抑え[^)）]*[)）]/g, '');
+// 馬単の買い目は本線の行＋「抑え」の行で出す（実績の的中は本線＋抑え・MK 2026-12-08）。保存文字列は加工しない
+import { umatanDisplayRows } from '../../lib/results/umatanOsaeDisplay.js';
 import { generateMinorHorseComment } from '../../lib/horseEnrichment.js';
 import { buildRaceSanrenpuku, formatSanrenpukuLine } from '../../utils/sanrenpukuBetting.js';
 import { loadFeatureScores, getHorseFeatures, venueCodeFromName } from '../../lib/loadFeatureScores.js';
@@ -556,11 +554,8 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
             const umatanLines = Array.isArray(raceData.bettingLines?.umatan) && raceData.bettingLines.umatan.length > 0
                 ? raceData.bettingLines.umatan
                 : generateRaceUmatanLines(raceData.allHorses || [], !!raceData.isMainRace);
-            // 保存文字列をそのまま表示。メインは正本生成時点で一方向「本命→相手5頭」5点で保存される。
-            const umatanBets = umatanLines.map((line) => ({
-                numbers: stripOsaeForDisplay(line),
-                points: countPointsFromUmatanLine(line) || 0,
-            }));
+            // 保存文字列の本線を行ごとに、抑えを「抑え」の行で表示。メインは正本生成時点で一方向「本命→相手5頭」で保存される。
+            const umatanBets = umatanDisplayRows(umatanLines);
 
             // 三連複買い目（絞り込み / 通常本命軸 / 通常対抗軸）
             const sanrenpukuBuilt = buildRaceSanrenpuku(raceData.allHorses || []);
@@ -1001,10 +996,15 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                         </div>
 
                                         <div class="bet-list">
-                                            {umatanBets.map((bet) => (
+                                            {umatanBets.map((bet) => bet.type === 'osae' ? (
+                                                <div class="bet-item bet-item-osae">
+                                                    <span class="bet-type">抑え</span>
+                                                    <span class="bet-horses">{bet.numbers.join('.')}</span>
+                                                </div>
+                                            ) : (
                                                 <div class="bet-item">
                                                     <span class="bet-type">馬単</span>
-                                                    <span class="bet-horses">{bet.numbers}</span>
+                                                    <span class="bet-horses">{bet.text}</span>
                                                 </div>
                                             ))}
                                         </div>
