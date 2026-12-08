@@ -3,7 +3,7 @@ import RecoveryFooter from '../../../../../components/RecoveryFooter.astro';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { umatanRecovery, umatanDayRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
+import { umatanRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
 import { buildMergedMonthData, dayKeyToInt, isCurrentBasisEntry } from '../../../../../lib/archiveMonthlyView.js';
 
 export const prerender = false;
@@ -120,9 +120,6 @@ const pageDescription = hasData
           const dayNum = dayKeyToInt(dayKey);
           const dayHitRate = dayData.totalRaces > 0 ? Math.round((dayData.hitRaces / dayData.totalRaces) * 100) : 0;
           const totalBetPoints = umatanDayPointsShown(dayData) ?? 0;
-          const dayRecovery = umatanDayRecovery(dayData);
-          const hasInvestment = dayRecovery != null;
-          const recoveryRate = dayRecovery ? dayRecovery.percent : null;
           return (
             <div class="day-section">
               <div class="day-header">
@@ -134,9 +131,9 @@ const pageDescription = hasData
                 <div class="summary-item">
                   📊 的中率: <span class="summary-value">{dayHitRate}%</span>
                 </div>
-                {hasInvestment && (
+                {recoveryRateMonth != null && (
                   <div class="summary-item">
-                    📈 回収率: <span class="summary-value">{recoveryRate}%</span>
+                    📈 月間回収率: <span class="summary-value">{recoveryRateMonth}%</span>
                   </div>
                 )}
                 {totalBetPoints > 0 && (
@@ -144,9 +141,6 @@ const pageDescription = hasData
                     🎯 合計購入点数: <span class="summary-value">{totalBetPoints}点</span>
                   </div>
                 )}
-                <div class="summary-item">
-                  💰 合計配当: <span class="summary-value">¥{dayData.totalPayout.toLocaleString()}</span>
-                </div>
               </div>
 
               <div class="races-grid">

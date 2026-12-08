@@ -87,17 +87,10 @@ const days = dayKeys.map((d) => {
   mPayout += dd.totalPayout || 0;
   mInvested += investedOfDay(dd);
   const hitRate = dd.totalRaces > 0 ? Math.round((dd.hitRaces / dd.totalRaces) * 100) : 0;
-  // 日次回収率: データに recoveryRate があれば採用、無ければ betPoints ベースで逆算
-  let dayRecovery = dd.recoveryRate;
-  if (dayRecovery === undefined || dayRecovery === null) {
-    const invest = (dd.totalBetPoints || 0) * 100;
-    dayRecovery = invest > 0 ? Math.round((dd.totalPayout / invest) * 100) : 0;
-  }
-  // 三連複の回収率は SANRENPUKU_RECOVERY_SHOWN（lib/results/recoveryMode.js・MK の回答待ち）が true のときだけ
-  if (!SANRENPUKU_RECOVERY_SHOWN) dayRecovery = null;
-  return { day: d, dd, hitRate, dayRecovery, hitRaces: (dd.races || []).filter((r) => r.hit) };
+  return { day: d, dd, hitRate, hitRaces: (dd.races || []).filter((r) => r.hit) };
 });
 
+// 月間回収率（ページ上部と日別カードの両方に同じ値を出す・MK 2026-12-08）。三連複は SANRENPUKU_RECOVERY_SHOWN（lib/results/recoveryMode.js）が true のときだけ
 const mRecovery = SANRENPUKU_RECOVERY_SHOWN && mInvested > 0 ? Math.round((mPayout / mInvested) * 100) : null;
 const mHitRate = mRaces > 0 ? Math.round((mHits / mRaces) * 100) : 0;
 
@@ -133,7 +126,7 @@ const jsonLd = {
             </div>
         </div>
 
-        {days.map(({ day, dd, hitRate, dayRecovery, hitRaces }) => (
+        {days.map(({ day, dd, hitRate, hitRaces }) => (
             <div class="day-section">
                 <div class="day-header">
                     <h3 class="day-title">
@@ -143,8 +136,7 @@ const jsonLd = {
                 </div>
                 <div class="day-summary">
                     <div class="summary-item">📊 的中率: <span class="summary-value">{hitRate}%</span></div>
-                    {dayRecovery != null && <div class="summary-item">📈 回収率※: <span class="summary-value">{dayRecovery}%</span></div>}
-                    <div class="summary-item">💰 合計配当: <span class="summary-value">¥{(dd.totalPayout || 0).toLocaleString()}</span></div>
+                    {mRecovery != null && <div class="summary-item">📈 月間回収率※: <span class="summary-value">{mRecovery}%</span></div>}
                 </div>
                 {hitRaces.length > 0 ? (
                     <div class="races-grid">
