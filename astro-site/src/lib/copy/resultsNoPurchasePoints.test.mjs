@@ -59,13 +59,7 @@ test('公開の実績ページの購入点数は 7/31 版のとおり記録さ�
   }
 });
 
-test('archive の日別サマリーは 7/31 版の並び（的中率 → 合計配当）', () => {
-  for (const p of ['src/pages/archive/nankan/[year]/[month]/index.astro', 'src/pages/archive/jra/[year]/[month]/index.astro']) {
-    const s = stripComments(read(p));
-    const block = s.slice(s.indexOf('<div class="day-summary">'));
-    assert.ok(block.indexOf('的中率') > 0 && block.indexOf('的中率') < block.indexOf('合計配当'), `${p}: 7/31 版の並び`);
-  }
-});
+// 日別サマリーの構成（月間回収率・合計配当なし）は archiveDayCardMonthlyRecovery.test.mjs（MK 2026-12-08）
 
 test('実績ページの見出しは的中記録が主役（自己評価の説明文を置かない・復元仕様 §8.1 MK 2026-12-07）', () => {
   for (const p of ['src/pages/archive/nankan/index.astro', 'src/pages/archive/jra/index.astro']) {

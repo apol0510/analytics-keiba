@@ -4,7 +4,7 @@ import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { sortRacesByVenueAndNumber } from '../../../../../utils/sortRaces.js';
-import { umatanRecovery, umatanDayRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
+import { umatanRecovery, umatanDayPointsShown } from '../../../../../lib/results/recoveryMode.js';
 
 export const prerender = false;
 import { setPublicCdnCache } from '../../../../../lib/cdnCache.mjs';
@@ -114,7 +114,6 @@ const pageDescription = monthData.length > 0
             const hitRaces = sortRacesByVenueAndNumber(dayData.races || [], dayData.venues)
               .filter((race: any) => race.isHit);
             const dayBetPoints = umatanDayPointsShown(dayData);
-            const dayReturnRate = umatanDayRecovery(dayData)?.rate ?? null;
 
             return (
               <section class="day-section">
@@ -130,9 +129,9 @@ const pageDescription = monthData.length > 0
                   <div class="summary-item">
                     📊 的中率: <span class="summary-value">{dayData.hitRate}%</span>
                   </div>
-                  {dayReturnRate != null && (
+                  {monthStats.returnRate != null && (
                   <div class="summary-item">
-                    📈 回収率: <span class={`summary-value ${dayReturnRate >= 100 ? 'profit' : 'loss'}`}>{dayReturnRate}%</span>
+                    📈 月間回収率: <span class={`summary-value ${parseFloat(monthStats.returnRate) >= 100 ? 'profit' : 'loss'}`}>{monthStats.returnRate}%</span>
                   </div>
                   )}
                   {dayBetPoints != null && (
@@ -140,9 +139,6 @@ const pageDescription = monthData.length > 0
                     🎫 合計購入点数: <span class="summary-value">{dayBetPoints.toLocaleString()}点</span>
                   </div>
                   )}
-                  <div class="summary-item">
-                    💰 合計配当: <span class="summary-value profit">¥{dayData.totalPayout.toLocaleString()}</span>
-                  </div>
                 </div>
 
                 <div class="races-grid">
