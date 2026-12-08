@@ -304,7 +304,7 @@ function saveArchive(date, venue, raceResults, venues = []) {
   //   例: 12レース → 60点・6,000円 / 36レース → 180点・18,000円。
   //   DP・目標回収率(165%等)・上限(200%等)は使用しない。
   //   買い目そのもの（双方向2段＋抑え表記）と保存形式は不変。投資点数は5点固定を維持する。
-  //   的中判定は 2026-07 仕様で「公開本線のみ（抑え除外）」へ変更済み（checkUmatanHit）。
+  //   的中判定は本線＋抑え（checkUmatanHitWithOsae・2026-11-06 MK）、同着は確定払戻表（payoutHit.js の settleUmatanRace）。
   //   （旧・4段階可変点数方式 6/8/10/12 は廃止）詳細: BET_POINT_LOGIC.md 参照
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   const BET_POINTS_PER_RACE = 5;

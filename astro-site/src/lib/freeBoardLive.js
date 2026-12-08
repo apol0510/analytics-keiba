@@ -9,7 +9,7 @@
  * 🛑 同着・読めないページは判定しない（hit を作らない）。アクセス拒否を受けたら 1 時間読まない（回避しない）。
  * 読むのはページの閲覧があるときだけ。1 回に成績 2 ページまで・間隔 1.5 秒・ロックで全体 1 分に 1 回。
  */
-import { checkUmatanHit } from './results/umatanHit.js';
+import { checkUmatanHitWithOsae } from './results/umatanHit.js';
 
 const BASE = 'https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo';
 const USER_AGENT = 'analytics-keiba-free-board/1.0 (low-rate; sequential; one request per 1.5s or slower)';
@@ -62,11 +62,15 @@ export function parseRaceListTimes(html, date) {
   return times.size ? times : null;
 }
 
-/** 公開本線との照合。買い目が無ければ null（判定しない） */
+/**
+ * 買い目行との照合。実績（importResults.js）と同じ規則: 本線＋括弧内の抑えを相手に数え、↔ は表裏・→ は軸→相手だけ
+ * （2026-11-06 MK・docs/BET_POINT_LOGIC.md）。2026-12-08 までは本線だけで照合していたため、抑えで当たったレースは
+ * 夜の実績取込まで ✅ が付かなかった。買い目が無ければ null（判定しない）
+ */
 export function judgeHit(lines, top2) {
   if (!Array.isArray(lines) || lines.length === 0 || !top2) return null;
   const result = { results: [{ number: top2.first }, { number: top2.second }] };
-  return lines.some((line) => checkUmatanHit(line, result));
+  return lines.some((line) => checkUmatanHitWithOsae(line, result));
 }
 
 async function getPage(url, fetchImpl) {
