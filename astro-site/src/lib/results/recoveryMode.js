@@ -112,6 +112,29 @@ export function umatanCumulativeRecovery(entriesAsc, mode = RECOVERY_MODE) {
   return list.map((_, i) => umatanRecovery(list.slice(0, i + 1), mode));
 }
 
+/**
+ * トップ・予想ページ・実績ショーケースの最新開催日の「月間累積回収率」（MK 2026-12-09・実績の月ページの日別カードと同じ方式）。
+ * archive 配列から、date と同じ月の月初〜date の日を集めて umatanRecovery で数える（並び順は問わない）。
+ * 実績の月ページの同じ日のカード（最新日なら上部の月間回収率）と同じ値になる。
+ * @param archiveArray archiveResults.json / archiveResultsJra.json の中身
+ * @param date 'YYYY-MM-DD'（その開催日）
+ */
+export function umatanMonthToDateRecovery(archiveArray, date, mode = RECOVERY_MODE) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const ym = date.slice(0, 7);
+  const days = (Array.isArray(archiveArray) ? archiveArray : []).filter(
+    (e) => typeof e?.date === 'string' && e.date.slice(0, 7) === ym && e.date <= date,
+  );
+  return umatanRecovery(days, mode);
+}
+
+/** 月間累積回収率の表示値。実績の月ページと同じ桁（南関は整数・中央は小数 1 桁）。数えられなければ null */
+export function monthToDatePercentShown(archiveArray, date, category, mode = RECOVERY_MODE) {
+  const r = umatanMonthToDateRecovery(archiveArray, date, mode);
+  if (!r) return null;
+  return category === 'jra' ? r.percent1 : r.percent;
+}
+
 /** 1 日分（archive の 1 エントリ） */
 export const umatanDayRecovery = (entry, mode = RECOVERY_MODE) => (entry ? umatanRecovery([entry], mode) : null);
 

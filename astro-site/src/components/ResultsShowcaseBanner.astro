@@ -18,7 +18,7 @@ let view: any = null;
 try {
   const p = join(process.cwd(), 'src', 'data', ARCHIVE_FILE);
   if (existsSync(p)) {
-    view = buildLatestShowcase(JSON.parse(readFileSync(p, 'utf-8')));
+    view = buildLatestShowcase(JSON.parse(readFileSync(p, 'utf-8')), { category });
   }
 } catch (e) {
   console.error('[ResultsShowcaseBanner] load error:', e);
@@ -49,7 +49,7 @@ const teaserMain = view?.venueGroups?.map((g: any) => g.mainRace).find(Boolean) 
         <span class="scb-stat">的中 <b>{view.hitRaces}/{view.totalRaces}</b></span>
         {view.recoveryRate != null && (
           <span class={`scb-stat ${Number(view.recoveryRate) >= 100 ? 'profit' : ''}`}>
-            回収率 <b>{view.recoveryRate}%</b>
+            月間累積回収率 <b>{view.recoveryRate}%</b>
           </span>
         )}
         {teaserMain && teaserMain.isHit && teaserMain.payout && (

@@ -7,7 +7,7 @@ import archiveResults from '../data/archiveResults.json';
 import archiveResultsJra from '../data/archiveResultsJra.json';
 import archiveSanrenpukuResults from '../data/archiveSanrenpukuResults.json';
 import archiveSanrenpukuResultsJra from '../data/archiveSanrenpukuResultsJra.json';
-import { umatanDayRecovery, umatanDayPointsShown, SANRENPUKU_RECOVERY_SHOWN } from './results/recoveryMode.js';
+import { monthToDatePercentShown, umatanDayPointsShown, SANRENPUKU_RECOVERY_SHOWN } from './results/recoveryMode.js';
 
 /**
  * archiveResults.jsonから最新日のデータを取得
@@ -44,7 +44,8 @@ export function convertToYesterdayResults() {
 
     // 回収率・購入点数は表示方式（results/recoveryMode.js・MK の回答待ち）に従う。出さない方式では null
     //   7/31 版の returnRate（1 レース 5 点）は配信の買い目の点数と合わないので使わない
-    const recoveryRate = umatanDayRecovery(latestData)?.rate ?? null;
+    // 回収率は月間累積回収率（月初からこの開催日まで・実績の月ページの同じ日のカードと同じ値・MK 2026-12-09）
+    const recoveryRate = monthToDatePercentShown(archiveResults, latestData.date, 'nankan');
     const totalBetPoints = umatanDayPointsShown(latestData);
 
     const hitRate = latestData.totalRaces > 0 ? Math.round((latestData.hitRaces / latestData.totalRaces) * 100) : 0;
@@ -99,7 +100,8 @@ export function convertToYesterdayResultsJra() {
     const races = Array.isArray(latestData.races) ? latestData.races : [];
 
     // 回収率・購入点数は表示方式（results/recoveryMode.js）に従う。出さない方式では null
-    const recoveryRate = umatanDayRecovery(latestData)?.rate ?? null;
+    // 月間累積回収率（月初からこの開催日まで・MK 2026-12-09）
+    const recoveryRate = monthToDatePercentShown(archiveResultsJra, latestData.date, 'jra');
     const totalBetPoints = umatanDayPointsShown(latestData);
 
     const hitRate = latestData.totalRaces > 0 ? Math.round((latestData.hitRaces / latestData.totalRaces) * 100) : 0;

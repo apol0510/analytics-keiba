@@ -202,14 +202,15 @@ test('回収率の色分けは 7/31 版のとおり（100% 以上を profit・�
   }
 });
 
-test('ショーケース・「昨日の結果」の回収率と購入点数は表示方式（recoveryMode.js）の値と一致する（既定は出さない）', async () => {
+test('ショーケース・「昨日の結果」の回収率は月間累積回収率・購入点数は表示方式（recoveryMode.js）の値と一致する（既定は出さない）', async () => {
   const { buildShowcaseDay } = await import('../resultsShowcase.js');
-  const { umatanDayRecovery, umatanDayPointsShown, RECOVERY_MODE, RECOVERY_MODES } = await import('./recoveryMode.js');
-  for (const f of ['src/data/archiveResults.json', 'src/data/archiveResultsJra.json']) {
-    for (const day of JSON.parse(read(f)).slice(0, 10)) {
-      const sd = buildShowcaseDay(day);
+  const { monthToDatePercentShown, umatanDayPointsShown, RECOVERY_MODE, RECOVERY_MODES } = await import('./recoveryMode.js');
+  for (const [f, category] of [['src/data/archiveResults.json', 'nankan'], ['src/data/archiveResultsJra.json', 'jra']]) {
+    const archive = JSON.parse(read(f));
+    for (const day of archive.slice(0, 10)) {
+      const sd = buildShowcaseDay(day, { archive, category });
       if (!sd) continue;
-      assert.equal(sd.recoveryRate, umatanDayRecovery(day)?.rate ?? null, `${f} ${day.date}: 回収率`);
+      assert.equal(sd.recoveryRate, monthToDatePercentShown(archive, day.date, category), `${f} ${day.date}: 月間累積回収率`);
       assert.equal(sd.totalBetPoints, umatanDayPointsShown(day), `${f} ${day.date}: 購入点数`);
       if (RECOVERY_MODE === RECOVERY_MODES.HIDDEN) {
         assert.equal(sd.recoveryRate, null);
@@ -219,7 +220,7 @@ test('ショーケース・「昨日の結果」の回収率と購入点数は�
   }
   const utils = read('src/lib/archive-utils.js');
   const yesterday = utils.slice(utils.indexOf('export function convertToYesterdayResults('), utils.indexOf('export function getLatestSanrenpukuDayData('));
-  assert.equal((yesterday.match(/umatanDayRecovery\(latestData\)\?\.rate \?\? null/g) || []).length, 2, '南関・中央の両方で表示方式の値を使う');
+  assert.equal((yesterday.match(/monthToDatePercentShown\(archiveResults(Jra)?, latestData\.date, '(nankan|jra)'\)/g) || []).length, 2, '南関・中央の両方で月間累積回収率を使う');
 });
 
 test('メインレースの「馬単 N点」は表示方式が点数を出すときだけ（記録の 5 点を出さない・固定値を書かない）', () => {
