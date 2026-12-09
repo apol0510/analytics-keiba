@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { umatanRecovery, umatanDayRecovery, archiveCardRecovery } from '../src/lib/results/recoveryMode.js';
+import { umatanRecovery, umatanMonthToDateRecovery, archiveCardRecovery } from '../src/lib/results/recoveryMode.js';
 import { buildMergedMonthData, splitMonthByBasis } from '../src/lib/archiveMonthlyView.js';
 import { deliveredRecovery } from '../src/lib/results/deliveredRecovery.js';
 import { flattenArchive, periodRecovery } from '../src/lib/results/periodRecovery.js';
@@ -32,10 +32,10 @@ export function expectedValues(inputs = loadInputs(path.join(ROOT, 'src/data')))
       nankan: umatanRecovery(inputs.nankanEntries), jra: umatanRecovery(inputs.jraEntries),
       all: umatanRecovery(sum(inputs.nankanEntries, inputs.jraEntries)),
     },
-    // 無料予想の実績バナーは最新の開催日の 1 日分
+    // トップ・無料予想の実績バナー・ショーケースは最新の開催日の月間累積回収率（月初からその日まで・MK 2026-12-09）
     days: [inputs.nankanEntries, inputs.jraEntries].map((list) => {
       const last = [...list].filter((e) => e?.date).sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
-      return last ? umatanDayRecovery(last) : null;
+      return last ? umatanMonthToDateRecovery(list, last.date) : null;
     }).filter(Boolean),
     lesson: periodRecovery(entries, { from: '2025-10-01', to: '2025-12-31' }),
     lessonVenues: ['大井', '川崎', '船橋', '浦和'].map((venue) => periodRecovery(entries, { from: '2025-10-01', to: '2025-12-31', venue })).filter(Boolean),

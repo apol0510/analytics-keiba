@@ -71,7 +71,9 @@ test('トップの「昨日の的中結果」は 7/31 版のとおり的中数/�
     assert.ok(src.includes(`{${v}.recoveryRate != null && (`), `${v}: 回収率は出すときだけ`);
   }
   assert.match(src, /umatanDayPointsShown\(latestResult\)/);
-  assert.match(src, /recoveryRate: umatanDayRecovery\(latestResult\)\?\.rate \?\? null/);
+  // MK 2026-12-09: 回収率は月間累積回収率（月初からこの開催日まで・実績の月ページの同じ日のカードと同じ値）
+  assert.match(src, /recoveryRate: monthToDatePercentShown\(archiveResults, latestResult\.date, 'nankan'\)/);
+  assert.match(src, /recoveryRate: monthToDatePercentShown\(archiveResultsJra, latestJraResult\.date, 'jra'\)/);
   assert.match(src, /hitCount: latestResult\.hitRaces/, '的中数はアーカイブの記録値');
   assert.match(src, /totalCount: latestResult\.totalRaces/, 'レース数はアーカイブの記録値');
   assert.ok(!/racePurchasedPoints/.test(src), 'レースごとの購入点数（7/31 版に無い）');

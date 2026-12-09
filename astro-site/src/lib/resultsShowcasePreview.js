@@ -51,7 +51,7 @@ export function formatShowcaseDate(date) {
 export function buildShowcasePreview(archiveArray, category) {
   if (!SHOWCASE_CATEGORIES.includes(category)) return null;
 
-  const view = buildLatestShowcase(archiveArray);
+  const view = buildLatestShowcase(archiveArray, { category });
   if (!view) return null;
 
   // 的中したレースだけ（JRA の 1 日 3 会場開催も全会場ぶん）。

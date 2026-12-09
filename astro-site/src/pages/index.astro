@@ -1,7 +1,7 @@
 ---
 import RecoveryFooter from '../components/RecoveryFooter.astro';
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../lib/marketing/siteHitRate.js';
-import { umatanDayRecovery, umatanDayPointsShown, racePointsShown } from '../lib/results/recoveryMode.js';
+import { monthToDatePercentShown, umatanDayPointsShown, racePointsShown } from '../lib/results/recoveryMode.js';
 import { OWN_INDEX_FACTORS } from '../utils/ownIndex.js';
 // 静的プリレンダリング: output:'server' 下では prerender 無印 = SSR(毎回 ~1秒) になるため
 // 明示的に true にして CDN 静的配信（TTFB 短縮・hover 先読みを有効化）。
@@ -49,7 +49,8 @@ const yesterdayResults = latestResult ? (() => {
         hitRate: latestResult.totalRaces > 0 ? Math.round((latestResult.hitRaces / latestResult.totalRaces) * 100) : 0,
         totalPayout: latestResult.totalPayout,
         totalBetPoints,
-        recoveryRate: umatanDayRecovery(latestResult)?.rate ?? null,
+        // 月間累積回収率（月初からこの開催日まで・実績の月ページの同じ日のカードと同じ値・MK 2026-12-09）
+        recoveryRate: monthToDatePercentShown(archiveResults, latestResult.date, 'nankan'),
         results: races.map(race => ({
             raceNumber: race.raceNumber,
             result: (race.isHit ?? race.hit) ? 'win' : 'lose',
@@ -84,7 +85,7 @@ const yesterdayJraResults = latestJraResult ? (() => {
         hitRate: latestJraResult.totalRaces > 0 ? Math.round((latestJraResult.hitRaces / latestJraResult.totalRaces) * 100) : 0,
         totalPayout: latestJraResult.totalPayout,
         totalBetPoints,
-        recoveryRate: umatanDayRecovery(latestJraResult)?.rate ?? null,
+        recoveryRate: monthToDatePercentShown(archiveResultsJra, latestJraResult.date, 'jra'),
     };
 })() : null;
 
@@ -382,7 +383,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                             </div>
                             {yesterdayResults.recoveryRate != null && (
                             <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
+                                <span style="color: #94a3b8; font-size: 0.9rem;">📈 月間累積回収率:</span>
                                 <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayResults.recoveryRate}%</span>
                             </div>
                             )}
@@ -458,7 +459,7 @@ const raceTitle = `${formattedDate} ${track} ${enhancedRaceInfo?.raceNumber || '
                                 </div>
                                 {yesterdayJraResults.recoveryRate != null && (
                                 <div style="background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px 25px;">
-                                    <span style="color: #94a3b8; font-size: 0.9rem;">📈 回収率:</span>
+                                    <span style="color: #94a3b8; font-size: 0.9rem;">📈 月間累積回収率:</span>
                                     <span style="color: #a78bfa; font-weight: bold; font-size: 1.1rem; margin-left: 8px;">{yesterdayJraResults.recoveryRate}%</span>
                                 </div>
                                 )}

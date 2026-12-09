@@ -23,7 +23,7 @@
 
 import { checkUmatanHit } from './results/umatanHit.js';
 import { getMainRaceNumber } from '../utils/mainRaceBetting.js';
-import { racePointsShown, umatanDayRecovery, umatanDayPointsShown } from './results/recoveryMode.js';
+import { racePointsShown, monthToDatePercentShown, umatanDayPointsShown } from './results/recoveryMode.js';
 
 /**
  * bettingLine 文字列から表示用の「抑え」括弧を除去する（無料公開の実績は抑えを伏せる・2026-11-06 MK）。
@@ -112,8 +112,9 @@ function buildMainRace(race) {
  * アーカイブ1日分エントリ → ショーケース1日ビュー。
  * 会場別にグルーピングし、各会場のメインレース（会場別レース数で判定）と
  * 全レースの ✅/✗ を返す。
+ * recoveryRate は月間累積回収率（月初からこの開催日まで・MK 2026-12-09）。archive（同じ月の日を含む配列）と category を渡す。
  */
-export function buildShowcaseDay(dayEntry) {
+export function buildShowcaseDay(dayEntry, { archive = [dayEntry], category = 'nankan' } = {}) {
   if (!dayEntry || !Array.isArray(dayEntry.races)) return null;
 
   const venues =
@@ -163,7 +164,7 @@ export function buildShowcaseDay(dayEntry) {
     hitRaces: Number(dayEntry.hitRaces) || dayEntry.races.filter((r) => r.isHit).length,
     totalBetPoints: umatanDayPointsShown(dayEntry),
     hitRate: dayEntry.hitRate ?? null,
-    recoveryRate: umatanDayRecovery(dayEntry)?.rate ?? null,
+    recoveryRate: monthToDatePercentShown(archive, dayEntry.date, category),
     totalPayout: Number(dayEntry.totalPayout) || 0,
     verifiedAt: dayEntry.verifiedAt ?? null,
     venueGroups,
@@ -174,7 +175,7 @@ export function buildShowcaseDay(dayEntry) {
  * アーカイブ配列（日付降順・index 0 が最新日）から最新日のショーケースビューを返す。
  * データが無ければ null。
  */
-export function buildLatestShowcase(archiveArray) {
+export function buildLatestShowcase(archiveArray, { category = 'nankan' } = {}) {
   if (!Array.isArray(archiveArray) || archiveArray.length === 0) return null;
-  return buildShowcaseDay(archiveArray[0]);
+  return buildShowcaseDay(archiveArray[0], { archive: archiveArray, category });
 }

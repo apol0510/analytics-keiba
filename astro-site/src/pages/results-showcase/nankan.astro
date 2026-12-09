@@ -19,7 +19,7 @@ let view: any = null;
 try {
   if (existsSync(archivePath)) {
     const arr = JSON.parse(readFileSync(archivePath, 'utf-8'));
-    view = buildLatestShowcase(arr);
+    view = buildLatestShowcase(arr, { category: 'nankan' });
   }
 } catch (error) {
   console.error('[results-showcase] load error:', error);
@@ -36,7 +36,7 @@ const pageTitle = view
   ? `有料版 買い目実績【${CATEGORY_LABEL}】${dateLabel}`
   : `有料版 買い目実績【${CATEGORY_LABEL}】`;
 const pageDescription = view
-  ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}${view.recoveryRate != null ? `・回収率${view.recoveryRate}%` : ''}。毎日自動更新。`
+  ? `${dateLabel} ${view.venueLabel} 有料会員に配信したメインレースの買い目と結果。的中${view.hitRaces}/${view.totalRaces}${view.recoveryRate != null ? `・月間累積回収率${view.recoveryRate}%` : ''}。毎日自動更新。`
   : `${CATEGORY_LABEL}の有料版で配信したメインレース買い目の結果を毎日公開。`;
 ---
 
@@ -92,7 +92,7 @@ const pageDescription = view
                 <div class={`sc-stat-value ${Number(view.recoveryRate) >= 100 ? 'profit' : ''}`}>
                   {view.recoveryRate}%
                 </div>
-                <div class="sc-stat-label">回収率</div>
+                <div class="sc-stat-label">月間累積回収率</div>
               </div>
             )}
           </div>
