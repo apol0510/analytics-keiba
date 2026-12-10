@@ -3,7 +3,7 @@
   "repo": "analytics-keiba",
   "month": "2026-12",
   "currency": "JPY",
-  "generatedAt": "2026-12-09T00:46:50.162Z",
+  "generatedAt": "2026-12-10T00:55:17.694Z",
   "target_jpy": 1000000,
   "gross_jpy": 0,
   "refunds_jpy": 0,
@@ -37,24 +37,24 @@
   "achieved": false,
   "sustained_months": 0,
   "data_quality": [
-    "月途中の速報値（2026-12-09 まで）— 月末の確定値ではない",
+    "月途中の速報値（2026-12-10 まで）— 月末の確定値ではない",
     "銀行振込: 返金は記録が無く差し引いていない"
   ],
   "next_tasks": [],
   "partial": true,
-  "period_end": "2026-12-09",
+  "period_end": "2026-12-10",
   "subscriptions": {
     "definition": "docs/decisions.md 2026-11-24",
     "new_subscriptions": 0,
     "new_reactivations": 0,
     "renewals_due": 1,
     "renewed": 0,
-    "churned": 0,
-    "renewal_pending": 1,
-    "retention_rate": null,
-    "churn_rate": null,
+    "churned": 1,
+    "renewal_pending": 0,
+    "retention_rate": 0,
+    "churn_rate": 1,
     "active_at_start": 4,
-    "churn_rate_of_start_active": 0,
+    "churn_rate_of_start_active": 0.25,
     "active_at_end": 3,
     "mrr_jpy": 12940,
     "by_provider": {
@@ -72,7 +72,7 @@
         "new_subscriptions": 0,
         "renewals_due": 1,
         "renewed": 0,
-        "churned": 0,
+        "churned": 1,
         "active_at_end": 1,
         "mrr_jpy": 4980
       },
@@ -88,7 +88,6 @@
     },
     "data_quality": [
       "月途中の速報値 — 継続・解約・MRR は集計時点まで",
-      "更新日から 7 日以内で支払いを確認中の購読 1 件は継続・解約のどちらにも数えていない",
       "再開は同じ会員 ID の過去の購読（決済会社をまたいで）で判定 — 会員 ID の無い購読は新規に数える",
       "PayPal: 入金 3 件（T0002/RP=3）・購読 ID 2 件・AK の Plan 2 件・支払い済み 2 件"
     ]
