@@ -13,6 +13,8 @@ import { formatJst } from '../../src/lib/datetime/jstTimestamp.js';
 // 入力の検査・HTML の無害化・送信回数の上限（2026-11-19・KAO 5cd50962）
 import { normalizePremiumContactInput, escapeHtml } from '../../src/lib/contact/contactForm.js';
 import { checkContactRateLimit, createBlobsRateStore, clientIp, rateLimitedResponse } from '../../src/lib/contact/contactRateLimit.js';
+// 問い合わせの控えを AI SALES ENGINE へ（ASE-029・失敗してもお客様の送信は止めない）
+import { sendAseInquiryCopy } from '../../src/lib/contact/aseInquiryCopy.js';
 
 /**
  * email から Airtable Customers の会員種別（プラン）を引く。fail-open:
@@ -302,6 +304,17 @@ exports.handler = async (event, context) => {
       console.error('SendGrid user email error:', errorText);
       throw new Error(`Failed to send user email: ${userResponse.status}`);
     }
+
+    // 控えを ASE の受け口へ 1 通（運営への通知の後・約 3 秒で打ち切り・例外は投げない）
+    await sendAseInquiryCopy({
+      apiKey: SENDGRID_API_KEY,
+      from: FROM_EMAIL,  // この Function の送信元と同じ（keiba.link の DKIM）
+      email,
+      name,
+      topic: subject,
+      message,
+      form: 'premium',
+    });
 
     // 件数を後から数えられるように残す（個人情報は出さない・フォームの種類だけ）
     console.log('[premium-plus-contact] accepted', { formType });
