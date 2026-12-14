@@ -281,7 +281,7 @@
 | E2E の環境の事情 | この worktree では astro dev が途中のページ要求に応答しなくなり（harness の `astro dev timeout`）3 回中断。同じ 4 ファイルを origin/main の別 worktree へ置くと 80/0（origin/main 単体も 58/0 × 3）→ 変更ではなく dev サーバーの環境要因 |
 | ④ GA4（**設定済み 2026-11-02**）| property 517256438・データストリーム `analytics-keiba`（G-BTDCZE1B13）→ Google タグ → 除外する参照のリスト。**変更前は空**。2026-08-01〜11-01 のセッション参照元で実際の決済戻りは `checkout.stripe.com / referral` 59 セッション・`paypal.com / referral` 11 セッション（`www.paypal.com`・中立ホスト `checkout.tirol.link`（302 で参照元を残す）は 0）→ 「参照ドメインが次を含む」`checkout.stripe.com`・`paypal.com` の 2 行を保存し、再表示で保存を確認。feeder のドメインは入れていない |
 | ④ 計測結果の確認 | 除外は**設定後の新しいセッションだけ**に効く。次の PayPal 実購入の後、トラフィック獲得（セッションの参照元 / メディア）に `paypal.com / referral` が増えず、`purchase` が元の流入元に付くことを見る。GA4 の自動読取りは service account の Viewer 付与待ち（KAO 未達「AK・KI の GA4 実データ取得」・MK の GA4 管理画面操作）で、付与されるまでは画面で確認 |
-| ④ 不変 | GA4 の `purchase` 54 件・¥202,920（2026-10-05〜11-01・全件 Direct）は実決済 7 件・¥105,880 と不一致 → 別課題として維持（ローカル E2E のテスト purchase 混入の疑い・KAO 未達 `580258cf`）。売上の正本は `docs/measurements/revenue-*.json` |
+| ④ 解消（2026-12-14） | GA4 の `purchase` 54 件・¥202,920（2026-10-05〜11-01）の内訳は hostName=`localhost` 53 件（2026-10-22 のローカル E2E）と `analytics.keiba.link` 1 件（10-10・¥4,980）。本番ホスト以外の begin_checkout / purchase は #890（2026-11-11 `isProductionHost`）から送らず、11-02〜12-13 の purchase は全件 `analytics.keiba.link`（3 件）。実決済との差は、GA4 が数えない銀行振込（10 月 3 件）と、ブラウザで送る計測が届かない分（10 月はカード・PayPal 4 件に対し 1 件、11 月は新規・再開 4 件に対し 3 件）。GA4 の purchase は hostName=`analytics.keiba.link` で絞って読む。売上の正本は `docs/measurements/revenue-*.json` |
 | Paddle | 本番切替時に実際の戻り参照元を確認して同じリストへ追加（受付は閉のまま）|
 | 対象外 | ① 銀行振込の後日振込（MK 採用決定前は実装しない）／③ Stripe 既存会員（何もしない）／旧 Stripe の完了画面（実際にログインリンクを送るので文言は正しい）|
 | rollback | revert（文言とテストだけ）。GA4 は除外する参照のリストから 2 行を削除（変更前は空）|
@@ -327,7 +327,7 @@
 | test | `postPurchaseLanding.test.mjs` 9 件・`subscriptionReturnToken.test.mjs` +6 件（月額 3・年額で申込→支払い→戻り先→印→ログイン→1 回で消える・権限なしは従来・Redis 障害でも止めない）・既存の期待値更新。test:billing 235・test:auth-session 838・test:analytics 43・check:safety・build pass |
 | 実ブラウザ E2E | `npm run e2e:paypal-post-purchase`（偽の外部＋実 Function＋astro dev＋ヘッドレス Chrome・本物の外部へは出ない）**58/58 PASS を 3 回連続**: 未ログイン（全会場スマホ・中央版 PC・南関版スマホ・年額 PC）→ 完了表示 → ログイン画面（案内つき）→ **別ブラウザコンテキスト（メールアプリ内ブラウザ相当）**でリンク → 利用画面（両会場は 2 ボタンが見えて押せる・中央を開ける／会場版はサーバー gate 通過）・印は 1 回で消える／ログイン済み Light 会員（全会場 PC・南関版スマホ）→ 戻り先から追加クリックなしで利用画面／未払いは遷移しない・権限も印も無し／URL だけ（別ブラウザ）は 401 の案内・再決済を促さない／購入なしの通常ログインは `/dashboard/` のまま／ダイアログ 0・知らない検索式 0・外部通信 0 |
 | 本番（2026-10-22 16:1x JST・`10423dcf` production deploy ready・main Safety Check success）| ヘッドレス Chrome で JS 実行後の DOM: URL だけの戻り先 → 「お申し込み状況はログイン後にご確認ください」＋ログイン（自動で移らない）／`/login/?from=paypal` → 「お申し込みありがとうございます」＋案内文／通常の `/login/` は案内なし（hidden）。API: `paypal-subscription-confirm` 未ログイン 401・`/dashboard/?from=purchase` 200・`/dashboard/` 200・`verify-magic-link` token なし 400・`/premium-prediction/jra/` 未ログイン 302。`ga-disable` は localhost 判定の中だけ（本番ホストでは立たない）。本番で会員セッションは作れない設計のため、購入者の戻り先 → 利用画面の到達は実ブラウザ E2E（58/58）で代替し、次の実購入で確認する |
-| 残り | ① 次の PayPal 実購入で戻り先 → 利用画面への到達（scheduled-checks `paypal-monthly-first-purchase-2026` の監視・本番セッションは作らない）② GA4 のテスト purchase（hostname=localhost）の件数確認と集計からの除外（KAO 未達 `580258cf`）|
+| 残り | ① 次の PayPal 実購入で戻り先 → 利用画面への到達（scheduled-checks `paypal-monthly-first-purchase-2026` の監視・本番セッションは作らない）（② GA4 のテスト purchase は 2026-12-14 に確認済み: localhost 53 件はすべて 10-22・#890 以降は送られていない）|
 | rollback | revert（印は 24 時間で消える・権限には影響しない）|
 
 # 🔎 静的 SEO 記事 37 本のサイトマップ・旧 URL・canonical と feeder UTM の計測（2026-10-22 / **PR 作成・人の merge 待ち**）
