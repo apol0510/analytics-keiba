@@ -405,7 +405,7 @@
   schedule = "20 11 * * *"   # 毎日 20:20 JST（配信 19:00 の後に見る）
 
 [functions."cron-sendgrid-weekly"]
-  schedule = "0 3 * * *"     # 毎日 12:00 JST（枠が無ければ何もしない）
+  schedule = "5 * * * *"     # 毎時 5 分（枠が無ければ何もしない。元々の会員の list を段階的に作るため）
 
 [functions."cron-points-daily"]
   schedule = "30 15 * * *"   # 毎日 0:30 JST（期限切れのコード・失効・毎月の継続・キャンペーン・失効の通知）
