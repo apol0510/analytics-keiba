@@ -3,11 +3,11 @@
   "repo": "analytics-keiba",
   "month": "2026-12",
   "currency": "JPY",
-  "generatedAt": "2026-12-14T00:58:51.967Z",
+  "generatedAt": "2026-12-15T00:53:45.184Z",
   "target_jpy": 1000000,
-  "gross_jpy": 4980,
+  "gross_jpy": 7960,
   "refunds_jpy": 0,
-  "net_jpy": 4980,
+  "net_jpy": 7960,
   "by_channel": {
     "bank_transfer": {
       "gross_jpy": 4980,
@@ -28,31 +28,31 @@
       "payments": 0
     },
     "paddle": {
-      "gross_jpy": 0,
+      "gross_jpy": 2980,
       "refunds_jpy": 0,
-      "net_jpy": 0,
-      "payments": 0
+      "net_jpy": 2980,
+      "payments": 1
     }
   },
   "achieved": false,
   "sustained_months": 0,
   "data_quality": [
-    "月途中の速報値（2026-12-14 まで）— 月末の確定値ではない",
+    "月途中の速報値（2026-12-15 まで）— 月末の確定値ではない",
     "銀行振込: 返金は記録が無く差し引いていない"
   ],
   "next_tasks": [],
   "partial": true,
-  "period_end": "2026-12-14",
+  "period_end": "2026-12-15",
   "subscriptions": {
     "definition": "docs/decisions.md 2026-11-24",
     "new_subscriptions": 0,
     "new_reactivations": 0,
-    "renewals_due": 1,
-    "renewed": 0,
+    "renewals_due": 2,
+    "renewed": 1,
     "churned": 1,
     "renewal_pending": 0,
-    "retention_rate": 0,
-    "churn_rate": 1,
+    "retention_rate": 0.5,
+    "churn_rate": 0.5,
     "active_at_start": 4,
     "churn_rate_of_start_active": 0.25,
     "active_at_end": 3,
@@ -61,8 +61,8 @@
       "paddle": {
         "measured": true,
         "new_subscriptions": 0,
-        "renewals_due": 0,
-        "renewed": 0,
+        "renewals_due": 1,
+        "renewed": 1,
         "churned": 0,
         "active_at_end": 2,
         "mrr_jpy": 7960
