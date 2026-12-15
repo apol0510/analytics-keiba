@@ -65,6 +65,20 @@ URL で確実に判別できるからである。イベントを増やすと同�
 | 発火点 | `openBankModal()` の呼び出し後 | 申込 API の成功分岐（成功画面の表示 / `result.success`）|
 | パラメータ | `plan`, `plan_type` | `plan`, `plan_type` |
 
+### 申込開始と申込成功の間の段（2026-12-16 追加）
+
+| イベント | 意味 | 発火点 |
+|---|---|---|
+| `bank_info_copy` | 振込先をコピーした（振込に進む意思がある）| 申込モーダル（`#bankModal`）の `.copy-button`。モーダルを開くたびに 1 回 |
+| `bank_report_submit` | 入力検査を通って報告を送信した（**受理の前**）| `#bankTransferForm` の `submit` |
+
+パラメータは `plan` / `plan_type` だけ（コピーした文字・入力値・エラー本文は読まない）。どちらも申込成功ではない。
+入力を始めた段は GA4 の拡張計測 `form_start`（Page path `/pricing/`）で見る。
+
+読み方: `application_start` → `bank_info_copy` が少ない = 振込先を見ただけで離れた。
+`bank_info_copy` → `application_submitted` が少ない = 振込の後に報告へ戻っていない。
+`bank_report_submit` − `application_submitted` = 送信したが受理されなかった数。
+
 ### `sign_up`（無料会員登録の完了 / 2026-09-29 追加）
 
 | | `sign_up`（GA4 推奨イベント）|
