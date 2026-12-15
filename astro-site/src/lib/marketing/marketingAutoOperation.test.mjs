@@ -259,6 +259,16 @@ test('配信停止は SendGrid のタグに任せる（自前リンクを作ら�
   assert.match(r.html, /<%asm_group_unsubscribe_raw_url%>/);
 });
 
+test('Weekly の CTA に utm を付ける（GA4 で Email として数える・文面と配信停止は変えない）', () => {
+  const c = buildWeeklyContent({ dateKey: '2026-10-07', showcase: SHOWCASE });
+  const r = renderWeekly(c.step);
+  const q = 'utm_source=ak_mail&utm_medium=email&utm_campaign=ak_weekly';
+  assert.ok(r.text.includes(`${c.step.ctaUrl}?${q}`), 'text の CTA に utm が無い');
+  assert.ok(r.html.includes(`href="${c.step.ctaUrl}?${q.replace(/&/g, '&amp;')}"`), 'html の CTA に utm が無い');
+  assert.equal(c.step.ctaUrl.includes('utm_'), false, '品質基準が見る step の URL は素のまま');
+  assert.match(r.html, /<a href="<%asm_group_unsubscribe_raw_url%>">/, '配信停止は変えない');
+});
+
 // ── 定期実行の配線（ソースで固定）─────────────────────────────
 
 const WATCH_SRC = readFileSync(new URL('../../../netlify/functions/cron-sendgrid-selection-watch.js', import.meta.url), 'utf8');
