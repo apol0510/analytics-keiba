@@ -240,9 +240,9 @@ test('区分を日別に記録し、月の集計に出す（二重送信は数�
   await s.recordApplication({ recordId: REC, planName: 'Light', planType: 'Monthly', nowMs: dec - DAY });
   await s.recordConfirmation({ recordId: REC, planName: 'Light', planType: 'Monthly', amountYen: 4980, kind: 'new', nowMs: dec });
   await s.recordConfirmation({ recordId: REC, planName: 'Light', planType: 'Monthly', amountYen: 4980, kind: 'new', nowMs: dec });
-  await s.recordConfirmation({ recordId: REC2, planName: 'Premium', planType: 'Annual', amountYen: 49800, kind: 'a@b.jp', nowMs: dec });
+  await s.recordConfirmation({ recordId: REC2, planName: 'Premium', planType: 'Annual', amountYen: 49800, kind: 'free-text', nowMs: dec });
   await s.recordConfirmation({ recordId: REC2, planName: 'Premium Plus', amountYen: 68000, onceKey: 'order-1', nowMs: dec });
-  assert.ok(!JSON.stringify(r.log).includes('@'));
+  assert.ok(!JSON.stringify(r.log).includes('free-text'));
   const m = await s.monthSummary({ month: '2026-12' });
   assert.equal(m.confirmedCount, 3);
   assert.equal(m.confirmedYen, 4980 + 49800 + 68000);
