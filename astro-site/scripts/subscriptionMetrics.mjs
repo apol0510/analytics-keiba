@@ -179,6 +179,7 @@ export function computeSubscriptionMetrics({ subs, period, nowMs = Date.now(), p
     firstByMember.set(s.member, Math.min(firstByMember.get(s.member) ?? Infinity, s.firstPaidMs));
   }
   let newCount = 0;
+  const newByDay = {}; // 新しい契約の初回の支払い（JST の日付 → 件数・再開を含む）
   let reactivations = 0;
   let due = 0;
   let renewed = 0;
@@ -196,6 +197,8 @@ export function computeSubscriptionMetrics({ subs, period, nowMs = Date.now(), p
     if (!bp?.measured) continue;
     if (inMonth(s.firstPaidMs)) {
       newCount += 1;
+      const day = new Date(s.firstPaidMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      newByDay[day] = (newByDay[day] || 0) + 1;
       bp.new_subscriptions += 1;
       if (s.member && firstByMember.get(s.member) < s.firstPaidMs) reactivations += 1;
     }
@@ -228,6 +231,7 @@ export function computeSubscriptionMetrics({ subs, period, nowMs = Date.now(), p
     definition: 'docs/decisions.md 2026-11-24',
     new_subscriptions: newCount,
     new_reactivations: reactivations,
+    new_by_day: newByDay,
     renewals_due: due,
     renewed,
     churned,
