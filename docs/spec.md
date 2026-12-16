@@ -298,7 +298,7 @@ Light 月払いのリマインド（下の節）と**同じ考え方・同じ送
 
 | 項目 | 内容 |
 |---|---|
-| 対象 | プラン Premium・PlanType Annual・**PaymentMethod = Bank Transfer**・PaidAt あり。PayPal の年額定期課金・Stripe（自動更新）・PaymentMethod が空 / 不明は送らない（fail closed）。Premium 年払い・買い切りの振込報告が入金確認待ち（RequestedPlan / RequestedPlanType あり・PaymentConfirmed なし）・test / pending / 停止・強制ログアウト・退会申請・配信停止・メール不正も除外 |
+| 対象 | プラン Premium・PlanType Annual・**PaymentMethod = Bank Transfer**・PaidAt あり。PayPal の年額定期課金・Stripe（自動更新）・PaymentMethod が空 / 不明は送らない（fail closed）。会場別の年払い（`VenueAccess` = jra / nankan・MKD-0001）と `VenueAccess` が未知の値は、本文の料金（¥49,800・中央＋南関）が契約と違うため送らない。Premium 年払い・買い切りの振込報告が入金確認待ち（RequestedPlan / RequestedPlanType あり・PaymentConfirmed なし）・test / pending / 停止・強制ログアウト・退会申請・配信停止・メール不正も除外 |
 | 時期 | **期限の 1〜7 日前（PRE）だけ**。月払いと同じ窓（年払い専用の日数は定めが無いため月払いに合わせた）。失効後は送らない。周期（有効期限）ごとに 1 回 |
 | 送らない | 更新（有効期限が変わった）・申込済み・PayPal 年額 / 他プランへの変更の後（送信直前に読み直して判定）／ provider suppression・EmailBlacklist・配信停止・横断 24 時間上限 |
 | 本文 | /pricing/ の **Premium 年払い ¥49,800／年・中央＋南関**、「銀行振込で申し込む」から再度お振込みで延長、銀行振込の手順（①お振込み → ②報告フォーム → ③入金確認後ご利用開始）だけ。割引・特典・月額・カード（PayPal）は書かない。ボタンは `/login/?next=/pricing/` |
