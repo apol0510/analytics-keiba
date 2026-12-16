@@ -159,7 +159,7 @@
 > 販売導線は**銀行振込の Premium 年払い（¥49,800／Light 会員 ¥44,820）・買い切り（¥78,000）だけ**（金額・権利・販売条件は従来どおり）。
 > 再開は MK の次回明示決定でのみ（コードの `MONTHLY_SALES_OPEN`。env では開かない）。サーバー側 `stripe-create-checkout` は 410 `monthly_sales_ended`。
 > **既存の月額契約者**の支払い済み権利・Webhook 反映・退会・カード変更は従来どおり（下表は既存契約の仕様として残す）。
-> 月額を案内する更新リマインド（Light / Premium 月払い）は月払いが閉じている間は実送信しない。（2026-10-20 PR: 「月払いが閉じている」は Stripe ではなく**実際に開いている月額の経路**で判定する＝2026-10-15〜 PayPal の定期課金。本文の支払い方法は「クレジットカード・毎月自動更新・決済代行：PayPal」。MK の確認＝その PR の merge）既存の有料 Light 会員の銀行振込更新は維持（新規ではないため）。
+> 月額を案内する更新リマインド（Premium 月払い）は月払いが閉じている間は実送信しない（Light のリマインドは 2026-12-16 から年払いの乗り換え特典〔銀行振込〕を案内し、この判定の対象外）。（2026-10-20 PR: 「月払いが閉じている」は Stripe ではなく**実際に開いている月額の経路**で判定する＝2026-10-15〜 PayPal の定期課金。本文の支払い方法は「クレジットカード・毎月自動更新・決済代行：PayPal」。MK の確認＝その PR の merge）既存の有料 Light 会員の銀行振込更新は維持（新規ではないため）。
 > 根拠 `decisions.md` 2026-10-11。
 
 > **月額は PayPal の定期課金（2026-10-15 MK 決定）**: 月額（Premium ¥4,980・中央版 ¥2,980・南関版 ¥2,980）は **PayPal の定期課金**で受け付ける（Stripe の新規月払いは停止のまま）。年払い・買い切りは銀行振込を維持・銀行振込の 1 ヶ月プランは停止のまま。権利・期限・即時退会は本節の月額の仕様をそのまま適用（PaymentMethod=PayPal）。受ける決済会社は `cardSales.ACTIVE_SUBSCRIPTION_PROVIDER`、本番の受付は `SUBSCRIPTION_SALES_OPEN`（PR だけで開く）。実装の正本 `astro-site/docs/CARD_PAYMENT_PROVIDERS.md` §3.5。根拠 `decisions.md` 2026-10-15（追記）。
@@ -316,7 +316,7 @@ Light 月払いのリマインド（下の節）と**同じ考え方・同じ送
 |---|---|
 | 対象 | **実際に Light 月払いを支払った人だけ**: プラン Light（旧 Standard 含む）かつ PlanType=Monthly かつ **PaidAt あり**。無料付与だけの人・Status test/pending/suspended/inactive/banned/disabled・ForceLogout・退会申請・配信停止・`PremiumConvertedAt` あり・メール不正は対象外。2026-09-29 実測 **9 名**（有効 4・失効 30 日以内 3・30 日超 2）|
 | 送る時期（JST 暦日）| **期限前**: 有効期限の 1〜7 日前 / **失効後**: 有効期限の 3〜30 日後。周期（＝有効期限の日付）× 段ごとに 1 回。窓の外は送らない |
-| 本文の導線（2 つに分ける）| ① Light をそのまま続ける（期限前）/ Light を再開する（失効後）② Premium 年額 **¥44,820**（Light 会員の乗り換え特典・通常 ¥49,800）。どちらも `https://analytics.keiba.link/login/?next=/pricing/`。失効後の通には特典の最終日（有効期限 + 30 日）と翌日から通常価格であることを書く |
+| 本文の導線（2026-12-16 に今の料金ページへ合わせた）| ボタンは Premium 年払いの乗り換え特典 **¥44,820**（Light 会員さま限定・通常 ¥49,800・銀行振込）だけ＝`https://analytics.keiba.link/login/?next=/pricing/`。Light の継続・再開は 1 行で返信で受ける（ログイン中の Light 会員の料金ページは上位プランだけを表示する）。料金ページに無い Premium 月額・カード払いは案内しない。失効後の通には特典の最終日（有効期限 + 30 日）を書く |
 | 二重送信防止・冪等性 | 会員 × 周期 × 段で 1 つの DeliveryKey。送る前に Redis で予約（SET NX）。予約の結果が分からなければ送らない。配信行（CampaignDeliveries・CampaignType `light-renewal:v1`・EmailType campaign・StepNumber 1=期限前/2=失効後）が sent なら送らない。送信失敗時は配信行を failed にして予約を外す（翌日再試行）|
 | 更新・乗り換え後の停止 | 送信直前に Customers を読み直し、有効期限が変わった（更新）・Premium に変わった・`PremiumConvertedAt` がある・対象外になった場合は送らない |
 | 配信停止・バウンス・suppression | 送信直前に `verifyBeforeSend`（provider suppression・EmailBlacklist（HARD/SOFT）・配信停止・停止アカウント・キャンペーン横断 24 時間）。provider suppression を読めなければ 1 通も送らない。配信停止リンクと List-Unsubscribe を必ず付ける |

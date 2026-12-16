@@ -1,12 +1,11 @@
 /**
  * lightRenewalEmail.js — Light 月払い 期限前・失効後リマインドの本文（純粋）
  *
- * 2026-10-02 MK 確定（Light 新規募集停止・Stripe 月額への再編）:
- *   - **主な案内は「Light と同じ ¥4,980/月で、中央＋南関の全レースが見られる Premium への変更」**（ボタンはこれだけ）
- *   - 年払い（Light 会員の乗り換え特典 ¥44,820・期限あり）は補助の案内
- *   - Light の更新・再開は**権利として残すが勧めない**（本文に 1 行だけ・ボタンは付けない）
- * ボタンは `/login/?next=/pricing/`（ログイン後に会員向け表示の料金ページへ）。
- * ⚠️ 月額の申込経路（PayPal の定期課金 / Stripe）が開いていない間は送らない（cron が `monthlySalesChannel` で dry-run に落とす）。
+ * 2026-12-16: 今の料金ページ（2026-07-31 版・MK 2026-12-07 決定）に合わせた。
+ *   - **主な案内は Premium 年払いの乗り換え特典 ¥44,820（Light 会員さま限定・通常 ¥49,800・銀行振込）**（ボタンはこれだけ）。
+ *     料金ページに無くなった「Premium 月額 ¥4,980（カード）」は案内しない
+ *   - Light の継続・再開は返信で受ける（ログイン中の Light 会員の料金ページは上位プランだけを表示し、Light のカードは出ない）
+ * ボタンは `/login/?next=/pricing/`（ログイン後に乗り換え特典の価格が表示される料金ページへ）。
  *
  * 本文に書くのは spec にある事実だけ（価格・期限・手続き方法）。煽らない。
  * 配信停止リンクは本文に書かない（共通シェルのフッターが付ける）。
@@ -15,15 +14,11 @@ import { renderMarketingHtml, renderMarketingText, renderCta, escapeHtml, withEm
 import {
   STAGE, SWITCH_PRICE_YEN, REGULAR_PREMIUM_ANNUAL_YEN, LIGHT_MONTHLY_YEN, switchDeadlineFor, addDays, LIGHT_RENEWAL_CAMPAIGN_ID,
 } from './lightRenewalPolicy.js';
-import { planById } from '../../billing/stripePlans.js';
-import { ACTIVE_SUBSCRIPTION_PROVIDER } from '../../billing/cardSales.js';
-import { MONTHLY_PROVIDER_LABEL } from '../../billing/monthlySalesChannel.js';
 
-/** 月額の決済代行（/pricing/ の注記「決済代行：PayPal」と同じ。月額を受け付けている決済会社） */
-const PROVIDER_LABEL = MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER];
-
-/** Premium 月額。金額の正本は stripePlans.js（PayPal の Plan も同額）*/
-const PREMIUM_MONTHLY_YEN = planById('premium').amountYen;
+/** Light を 1 年（12 回）続けた場合の合計・乗り換え特典との差・月額換算（/pricing/ の FAQ と同じ計算） */
+const LIGHT_YEAR_YEN = LIGHT_MONTHLY_YEN * 12;
+const SAVING_YEN = LIGHT_YEAR_YEN - SWITCH_PRICE_YEN;
+const MONTHLY_EQUIVALENT_YEN = SWITCH_PRICE_YEN / 12;
 
 export const LIGHT_RENEWAL_CTA_URL = 'https://analytics.keiba.link/login/?next=/pricing/';
 
@@ -36,47 +31,45 @@ const md = (ymd) => { const [, m, d] = String(ymd).split('-').map(Number); retur
 
 /** 件名 */
 export function subjectFor({ stage, cycle }) {
-  if (stage === STAGE.PRE) return `Light プランの有効期限が近づいています（${md(cycle)}まで）— 同じ ${yen(PREMIUM_MONTHLY_YEN)}/月で Premium に変更できます`;
-  return `Light プランの有効期限が終了しました — 同じ ${yen(PREMIUM_MONTHLY_YEN)}/月で Premium をご利用いただけます`;
+  if (stage === STAGE.PRE) return `Light の期限は${md(cycle)}まで｜全レースの買い目が見られる Premium へ、会員さま限定 ${yen(SWITCH_PRICE_YEN)}/年`;
+  return `${md(switchDeadlineFor(cycle))}まで｜全レースの買い目が見られる Premium を、会員さま限定 ${yen(SWITCH_PRICE_YEN)}/年で`;
 }
 
 /** 本文の材料（HTML / text で共通）*/
 export function contentFor({ stage, cycle, name }) {
+  const pre = stage === STAGE.PRE;
   const deadline = switchDeadlineFor(cycle);
   const salutation = name ? `${String(name).trim()} 様` : 'Light プランをご利用のお客様へ';
   const premium = {
-    title: `Premium へ変更する（${yen(PREMIUM_MONTHLY_YEN)}／月・中央＋南関の全レース）`,
-    cta: 'Premium へ変更する手続きへ',
-    detail: `Light と同じ ${yen(PREMIUM_MONTHLY_YEN)} で、メインレースだけでなく中央・南関の全レース（1R〜12R）の買い目をご覧いただけます。お支払いはクレジットカード（毎月自動更新・決済代行：${PROVIDER_LABEL}）で、決済後すぐにご利用いただけます。`,
+    title: `Premium 年払い 会員さま限定 ${yen(SWITCH_PRICE_YEN)}／年（通常 ${yen(REGULAR_PREMIUM_ANNUAL_YEN)}）`,
+    cta: '乗り換え特典価格で Premium にする',
+    detail: `月額換算 ${yen(MONTHLY_EQUIVALENT_YEN)}。Light を 1 年続けた場合（${yen(LIGHT_YEAR_YEN)}）より ${yen(SAVING_YEN)} お得に、中央・南関の全レース（1R〜12R）の買い目をご覧いただけます。お支払いは銀行振込です。`,
   };
-  const annual = stage === STAGE.PRE
-    ? `年払いをご希望の場合は、Light 会員の乗り換え特典として Premium 年額を ${yen(SWITCH_PRICE_YEN)}（通常 ${yen(REGULAR_PREMIUM_ANNUAL_YEN)}・銀行振込）でお申し込みいただけます。`
-    : `年払いをご希望の場合は、${jpDate(deadline)} まで Light 会員の乗り換え特典として Premium 年額を ${yen(SWITCH_PRICE_YEN)}（通常 ${yen(REGULAR_PREMIUM_ANNUAL_YEN)}・銀行振込）でお申し込みいただけます。${jpDate(addDays(deadline, 1))} 以降は通常の価格になります。`;
-  const lightLine = stage === STAGE.PRE
-    ? `Light（${yen(LIGHT_MONTHLY_YEN)}／30日・メインレースのみ）の更新も、料金ページ下部の「銀行振込」からお手続きいただけます。`
-    : `Light（${yen(LIGHT_MONTHLY_YEN)}／30日・メインレースのみ）の再開も、料金ページ下部の「銀行振込」からお手続きいただけます。`;
-  const body = stage === STAGE.PRE
-    ? [
-      'いつも KEIBA Analytics の Light プランをご利用いただき、ありがとうございます。',
-      `ご利用中の Light プラン（月払い）の有効期限は ${jpDate(cycle)} です。期限を過ぎると、メインレースの馬単買い目など Light 向けの内容をご覧いただけなくなります。`,
-      `Light と同じ ${yen(PREMIUM_MONTHLY_YEN)}/月で、中央＋南関の全レースの買い目が見られる Premium へ変更できます。`,
-    ].join('\n')
-    : [
-      'KEIBA Analytics の Light プランをご利用いただき、ありがとうございました。',
-      `Light プラン（月払い）の有効期限は ${jpDate(cycle)} で終了しました。`,
-      `Light と同じ ${yen(PREMIUM_MONTHLY_YEN)}/月で、中央＋南関の全レースの買い目が見られる Premium をご利用いただけます。`,
-    ].join('\n');
+  const deadlineLine = pre ? '' : `乗り換え特典の価格でお申し込みいただけるのは ${jpDate(deadline)} までです。`;
+  const lightLine = pre
+    ? `Light（${yen(LIGHT_MONTHLY_YEN)}／30日・メインレースの買い目）の継続は、このメールへのご返信で承ります。`
+    : `Light（${yen(LIGHT_MONTHLY_YEN)}／30日・メインレースの買い目）の再開は、このメールへのご返信で承ります。`;
+  const body = [
+    pre
+      ? 'いつも KEIBA Analytics の Light プランをご利用いただき、ありがとうございます。'
+      : 'KEIBA Analytics の Light プランをご利用いただき、ありがとうございました。',
+    pre
+      ? `ご利用中の Light プランの有効期限は ${jpDate(cycle)} です。`
+      : `Light プランの有効期限は ${jpDate(cycle)} で終了しました。`,
+    'Premium なら、メインレースに加えて、1R から最終レースまで、中央・南関の全レースの馬単の買い目をご覧いただけます。',
+    'メインの前のレースでも、最終レースでも、的中を狙えます。',
+  ].join('\n');
   return {
     salutation,
-    headline: stage === STAGE.PRE ? 'Light プランの有効期限のお知らせ' : 'Light プランの有効期限終了のお知らせ',
-    preheader: stage === STAGE.PRE
-      ? `有効期限は ${jpDate(cycle)} です。同じ ${yen(PREMIUM_MONTHLY_YEN)}/月で中央＋南関の全レースが見られる Premium へ変更できます。`
-      : `同じ ${yen(PREMIUM_MONTHLY_YEN)}/月で中央＋南関の全レースが見られる Premium をご利用いただけます。`,
+    headline: '全レースの買い目が見られる Premium へ',
+    preheader: pre
+      ? `1R から最終レースまで、中央・南関の全レース。Light 会員さま限定の乗り換え特典 ${yen(SWITCH_PRICE_YEN)}/年（月額換算 ${yen(MONTHLY_EQUIVALENT_YEN)}）。`
+      : `乗り換え特典 ${yen(SWITCH_PRICE_YEN)}/年（月額換算 ${yen(MONTHLY_EQUIVALENT_YEN)}）は ${jpDate(deadline)} まで。`,
     body,
     premium,
-    annual,
+    deadlineLine,
     lightLine,
-    ctaNote: 'ボタンを押すとログイン画面が開きます。ログイン後に料金ページが表示され、会員向けの表示でお申し込みいただけます。',
+    ctaNote: 'ログインすると、乗り換え特典の価格が表示された料金ページが開きます。',
     footerNote: 'このメールは Light プラン（月払い）をご契約いただいた方へお送りしています。',
     deadline,
   };
@@ -93,7 +86,7 @@ export function renderLightRenewalEmail({ stage, cycle, name }) {
   const c = contentFor({ stage, cycle, name });
   const premiumCta = { label: c.premium.cta, url: LIGHT_RENEWAL_CTA_URL };
 
-  // 共通シェルの CTA は 1 つ。ボタンは「Premium へ変更」だけ（Light 更新・年払いは本文の補足）
+  // 共通シェルの CTA は 1 つ。ボタンは Premium への乗り換えだけ（Light の継続は本文の補足）
   const baseHtml = renderMarketingHtml({
     salutation: c.salutation, headline: c.headline, preheader: c.preheader, body: c.body,
     cta: premiumCta, ctaNote: c.ctaNote, footerNote: c.footerNote, utmCampaign: LIGHT_RENEWAL_CAMPAIGN_ID,
@@ -101,8 +94,8 @@ export function renderLightRenewalEmail({ stage, cycle, name }) {
   const button = renderCta(premiumCta, LIGHT_RENEWAL_CAMPAIGN_ID);
   const block = [
     optionHeading(c.premium.title), optionDetail(c.premium.detail), button,
-    optionDetail(c.annual), optionDetail(c.lightLine),
-  ].join('\n');
+    c.deadlineLine && optionDetail(c.deadlineLine), optionDetail(c.lightLine),
+  ].filter(Boolean).join('\n');
   const html = baseHtml.replace(button, block);
 
   const text = renderMarketingText({
@@ -110,7 +103,7 @@ export function renderLightRenewalEmail({ stage, cycle, name }) {
     body: [
       c.body, '',
       c.premium.title, c.premium.detail, `${c.premium.cta}:`, withEmailUtm(LIGHT_RENEWAL_CTA_URL, LIGHT_RENEWAL_CAMPAIGN_ID), '',
-      c.annual, c.lightLine,
+      ...[c.deadlineLine, c.lightLine].filter(Boolean),
     ].join('\n'),
     ctaNote: c.ctaNote, footerNote: c.footerNote,
   });
