@@ -572,7 +572,8 @@ test('取得一覧の部品は Preview / Premium で同じ（違いは mode・CT
 test('サイトマップ: 会員限定の取得画面とプレビュー詳細は載せない・プレビュー一覧は載せる', async () => {
   const { isSitemapExcluded } = await import('../seo/sitemapPolicy.mjs');
   for (const p of ['/predictions/', '/predictions/view/', '/predictions/history/', '/free-prediction/view/']) assert.equal(isSitemapExcluded(`https://analytics.keiba.link${p}`), true, p);
-  for (const p of ['/free-prediction/jra/', '/free-prediction/nankan/', '/free-prediction/all/', '/free/jra/']) assert.equal(isSitemapExcluded(`https://analytics.keiba.link${p}`), false, p);
+  // /free-prediction/all/・/free/jra/ は 7/31 版の復元で 301 になった（常に転送するページは seoTechnical.test.mjs が検査）
+  for (const p of ['/free-prediction/', '/free-prediction/jra/', '/free-prediction/nankan/']) assert.equal(isSitemapExcluded(`https://analytics.keiba.link${p}`), false, p);
 });
 
 test('Premium 導線 CTA は同じスタイル（明るい紫）・通常の取得 CTA（青）・取得済み（緑）と分ける', () => {

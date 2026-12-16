@@ -1,4 +1,5 @@
 ---
+import { buildOrganizationSchema, buildWebSiteSchema } from '../lib/seo/organizationSchema.mjs';
 import { publicJsSrc } from '../lib/assets/publicJsVersion.mjs';
 import '../styles/global.css';
 import BankApplicationEmailLock from '../components/BankApplicationEmailLock.astro';
@@ -111,15 +112,8 @@ const fullTitle = pageTitle
     {image && <meta property="twitter:image" content={new URL(image, Astro.site)} />}
 
     <!-- 構造化データ -->
-    <script type="application/ld+json" set:html={JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      "name": SITE_BRAND,
-      "alternateName": SITE_BRAND_JA,
-      "description": description,
-      "url": "https://analytics.keiba.link",
-      "inLanguage": "ja-JP"
-    })} />
+    <script type="application/ld+json" set:html={JSON.stringify(buildWebSiteSchema(description))} />
+    <script type="application/ld+json" set:html={JSON.stringify(buildOrganizationSchema())} />
     
     <!-- Tailwind CSS CDN削除（CORSエラー回避） -->
     
