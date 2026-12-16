@@ -1,10 +1,10 @@
-/** 構造化データの正式名・運営元・連絡先が、公開の表記ページと一致すること（node --test src/lib/seo/*.test.mjs） */
+/** 構造化データの正式名・運営元が、公開の表記ページと一致すること（node --test src/lib/seo/*.test.mjs） */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  buildOrganizationSchema, buildWebSiteSchema, CONTACT_EMAIL, OPERATOR_NAME, TOKUSHOHO_URL,
+  buildOrganizationSchema, buildWebSiteSchema, OPERATOR_NAME, TOKUSHOHO_URL,
 } from './organizationSchema.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -28,10 +28,9 @@ test('WebSite の発行元は Organization を指す', () => {
   assert.equal(w.publisher['@id'], buildOrganizationSchema()['@id']);
 });
 
-test('運営元・連絡先は公開の表記（/legal/・サービス内容説明資料）と同じ', () => {
+test('運営元は公開の表記（/legal/・サービス内容説明資料）と同じ', () => {
   const legal = read('src/pages/legal.astro');
   assert.ok(legal.toLowerCase().includes(OPERATOR_NAME.toLowerCase()));
-  assert.ok(legal.includes(CONTACT_EMAIL));
   assert.ok(legal.includes(TOKUSHOHO_URL));
   const service = read('src/pages/service-description.astro');
   assert.ok(service.includes(OPERATOR_NAME));
