@@ -3,7 +3,7 @@
   "repo": "analytics-keiba",
   "month": "2026-11",
   "currency": "JPY",
-  "generatedAt": "2026-12-01T21:50:37.749Z",
+  "generatedAt": "2026-12-18T08:10:24.804Z",
   "target_jpy": 1000000,
   "gross_jpy": 14920,
   "refunds_jpy": 0,
@@ -44,6 +44,11 @@
     "definition": "docs/decisions.md 2026-11-24",
     "new_subscriptions": 3,
     "new_reactivations": 1,
+    "new_by_day": {
+      "2026-11-15": 1,
+      "2026-11-19": 1,
+      "2026-11-02": 1
+    },
     "renewals_due": 4,
     "renewed": 1,
     "churned": 3,
@@ -87,5 +92,44 @@
       "再開は同じ会員 ID の過去の購読（決済会社をまたいで）で判定 — 会員 ID の無い購読は新規に数える",
       "PayPal: 入金 3 件（T0002/RP=3）・購読 ID 2 件・AK の Plan 2 件・支払い済み 2 件"
     ]
-  }
+  },
+  "bank_contracts": {
+    "reported": 0,
+    "confirmed": 0,
+    "new": 0,
+    "reactivated": 0,
+    "renewed": 0,
+    "plan_changed": 0,
+    "addon": 0,
+    "unclassified": 0,
+    "confirmed_by_plan": {},
+    "new_by_plan": {}
+  },
+  "contracts_daily": [
+    {
+      "day": "2026-11-02",
+      "bank_reported": 0,
+      "bank_confirmed": 0,
+      "bank_new": 0,
+      "bank_unclassified": 0,
+      "card_new": 1
+    },
+    {
+      "day": "2026-11-15",
+      "bank_reported": 0,
+      "bank_confirmed": 0,
+      "bank_new": 0,
+      "bank_unclassified": 0,
+      "card_new": 1
+    },
+    {
+      "day": "2026-11-19",
+      "bank_reported": 0,
+      "bank_confirmed": 0,
+      "bank_new": 0,
+      "bank_unclassified": 0,
+      "card_new": 1
+    }
+  ],
+  "card_new_measured": true
 }
