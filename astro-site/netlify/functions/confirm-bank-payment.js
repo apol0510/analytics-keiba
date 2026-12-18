@@ -47,6 +47,7 @@ import {
 import { readReopenCoupon } from '../../src/lib/premiumPlus/premiumPlusReopenCoupon.js';
 import { recordPlusPurchase } from '../../src/lib/premiumPlus/premiumPlusFunnelServer.js';
 import { recordPaymentConfirmation } from '../../src/lib/payments/paymentFunnelServer.js';
+import { contractKind } from '../../src/lib/payments/paymentFunnel.js';
 import { buildV2ConfirmationFields } from '../../src/lib/payments/promotionV2.js';
 import { parseGatesFromEnv, shouldConfirmUseV2 } from '../../src/lib/payments/paymentEmailState.js';
 import {
@@ -332,6 +333,8 @@ exports.handler = async (event) => {
       planType: fields['RequestedPlanType'],
       // 月間売上（KAO D-158）: 申込時のサーバー確定値。承認 PATCH でクリアされる前に読んだ値を使う
       amountYen: fields['RequestedAmount'],
+      // 新規・再開・更新・プラン変更の区分。`fields` は昇格 PATCH 前に読んだ値（元のプランと期限が残っている）
+      kind: contractKind({ requestedPlan: fields['RequestedPlan'], before: fields, nowMs: confirmedAt.getTime() }),
       env: process.env,
       nowMs: Date.now(),
     });
