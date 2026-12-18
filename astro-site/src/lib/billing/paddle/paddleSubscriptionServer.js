@@ -22,6 +22,7 @@ import { resolveCheckoutRecord } from '../paypal/paypalSubscriptionServer.js';
 import { markPostPurchase, destinationForPlan } from '../paypal/postPurchaseLanding.js';
 import { paddleApi, shouldDelegatePaddle, postSignedIntent } from './paddleApi.js';
 import { decideCampaignForCheckout } from '../subscriptionCampaign.js';
+import { notifyPaddlePastDueOnce } from './paddleDunningMail.js';
 import { memberKey as paypalMemberKey } from '../paypal/paypalSubscriptionCore.js';
 import { keyMode, PADDLE_API, checkoutUrlMatchesOrigin, isTransactionId } from './paddleCore.js';
 import {
@@ -258,10 +259,11 @@ export async function decidePaddleSubscriptionEvent({ api, parsed, txn = null })
  * 購読の写し 1 件を Customers へ反映する（中立サイトの指示・Sandbox の Webhook 共通・冪等）。
  * @returns {{ ok: boolean, action: 'write'|'skip'|'conflict'|'busy', reason: string, recordId?: string, result: string, retry?: boolean }}
  */
-export async function applyPaddleSubscription({ env, apply, redis, notify = async () => {}, fetchImpl, now = new Date() }) {
+export async function applyPaddleSubscription({ env, apply, redis, notify = async () => {}, fetchImpl, now = new Date(), sendDunning }) {
   const sub = apply?.subscription;
   if (!sub || !isPaddleSubscriptionId(sub.id)) return { ok: false, action: 'skip', reason: 'invalid_subscription', result: 'skip_invalid_subscription' };
   if (!redis) return { ok: false, action: 'busy', reason: 'redis_missing', result: 'redis_missing', retry: true };
+  let pastDueEmail = null;
   const out = await withSubscriptionLock(redis, sub.id, async () => {
     if (!sub.recordId) {
       await notify('subscription_conflict', { provider: PROVIDER, reason: 'no_record', paymentId: sub.id });
@@ -284,6 +286,9 @@ export async function applyPaddleSubscription({ env, apply, redis, notify = asyn
     const ownedSubId = await readOwnedSubId(redis, sub.recordId);
     const otherSubscriptionLive = Boolean(ownedSubId && ownedSubId !== sub.id) && hasLivePaddleFields(fields, now);
     const withdrawalMarked = Boolean(await redis(['GET', withdrawalMarkKey(sub.id)]));
+    // 更新の支払い失敗（past_due）: この会員の今の Paddle 購読なら、お支払い方法の更新のご案内を送る（ロックの外で 1 回だけ）
+    pastDueEmail = sub.status === 'past_due' && !withdrawalMarked && (!ownedSubId || ownedSubId === sub.id)
+      && String(fields.PaymentMethod || '').trim().toLowerCase() === 'paddle' ? String(fields.Email || '') : null;
     const decision = decidePaddleSubscriptionSync({ fields, sub, ownedSubId, otherSubscriptionLive, withdrawalMarked, now });
     if (decision.action === 'skip') return { ok: true, action: 'skip', reason: decision.reason, recordId: sub.recordId };
     if (decision.action === 'conflict') {
@@ -308,7 +313,13 @@ export async function applyPaddleSubscription({ env, apply, redis, notify = asyn
       : out.action === 'conflict' ? 'needs_support' : null;
     if (r) { try { await redis(['SET', txnResultKey(apply.transactionId), r, 'EX', String(MARK_TTL_SECONDS)]); } catch { /* 表示用・best-effort */ } }
   }
-  return { ...out, result: `${out.action}_${out.reason}`, ...(out.action === 'busy' ? { retry: true } : {}) };
+  let dunning = null;
+  if (pastDueEmail !== null && out?.action !== 'busy') {
+    try {
+      dunning = await notifyPaddlePastDueOnce({ env, redis, sub, email: pastDueEmail, notify, ...(sendDunning ? { send: sendDunning } : {}) });
+    } catch { dunning = 'send_failed'; /* 案内の失敗で反映を止めない */ }
+  }
+  return { ...out, result: `${out.action}_${out.reason}`, ...(dunning ? { dunning } : {}), ...(out.action === 'busy' ? { retry: true } : {}) };
 }
 
 /**

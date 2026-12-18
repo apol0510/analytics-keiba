@@ -702,3 +702,103 @@ test('特別価格 安全策: 中立サイトが古い（campaignApplied を返�
   assert.equal(r.price.campaign, false);
   assert.equal(r.price.firstYen, 2980);
 });
+
+// ───────────────────────────────── 更新の支払い失敗（past_due）→ お支払い方法の更新のご案内（1 期間 1 通）
+import { notifyPaddlePastDueOnce, dunningMarkKey, buildPaddleDunningHtml, DUNNING_SUBJECT, PADDLE_CUSTOMER_PORTAL_URL } from './paddleDunningMail.js';
+
+async function pastDueWorld() {
+  const w = world();
+  const { subscriptionId: txn } = await checkout(w);
+  const sid = w.pay(txn);
+  await w.handle(w.event('transaction.completed', { id: txn }));
+  const sent = [];
+  w.sendOk = true;
+  w.mail = async (env, email) => { if (!w.sendOk) throw new Error('sendgrid_down'); sent.push(email); };
+  w.apply = (s = sid) => applyPaddleSubscription({ env: ENV, apply: { kind: 'subscription', provider: 'paddle', subscription: snapshotPaddleSubscription(w.subs[s]) }, redis: w.redisCmd, notify: w.notify, fetchImpl: w.fetch, now: NOW, sendDunning: w.mail });
+  return { w, sid, sent };
+}
+
+test('past_due: 本人へ 1 通だけ案内・重複通知で再送しない・期限は延ばさない・管理者へも 1 回', async () => {
+  const { w, sid, sent } = await pastDueWorld();
+  const before = w.f()['有効期限'];
+  w.renew(sid, { ok: false });
+  const r = await w.apply();
+  assert.equal(r.result, 'skip_status_past_due');
+  assert.equal(r.dunning, 'sent');
+  assert.deepEqual(sent, ['a+card-e2e@example.com']);
+  assert.equal(w.f()['有効期限'], before, '支払い失敗では延ばさない');
+  for (let i = 0; i < 3; i++) assert.equal((await w.apply()).dunning, 'already_sent');
+  const [x, y] = await Promise.all([w.apply(), w.apply()]);
+  assert.ok([x.dunning, y.dunning].every((d) => d === 'already_sent'));
+  assert.equal(sent.length, 1, '同じ請求期間で 2 通目を送らない');
+  assert.equal(w.notes.filter(([k]) => k === 'subscription_past_due').length, 1);
+  assert.ok(w.redis.has(dunningMarkKey(sid, w.subs[sid].current_billing_period.starts_at)));
+});
+
+test('past_due: 送信失敗は印を戻して次の通知で送り直す・反映は止めない', async () => {
+  const { w, sid, sent } = await pastDueWorld();
+  w.renew(sid, { ok: false });
+  w.sendOk = false;
+  const r = await w.apply();
+  assert.equal(r.dunning, 'send_failed');
+  assert.equal(r.result, 'skip_status_past_due');
+  assert.equal(w.notes.filter(([k]) => k === 'subscription_past_due').length, 0);
+  w.sendOk = true;
+  assert.equal((await w.apply()).dunning, 'sent');
+  assert.equal(sent.length, 1);
+});
+
+test('past_due: 回復（active）では送らない・次の期間でまた失敗したら 1 通', async () => {
+  const { w, sid, sent } = await pastDueWorld();
+  w.renew(sid, { ok: false });
+  await w.apply();
+  w.subs[sid].status = 'active';
+  const ok = await w.apply();
+  assert.equal(ok.dunning, undefined);
+  assert.equal(ok.result, 'write_renewed');
+  w.renew(sid, { ok: false });
+  assert.equal((await w.apply()).dunning, 'sent');
+  assert.equal(sent.length, 2, '請求期間ごとに 1 通');
+});
+
+test('past_due: 退会済み・別の購読・Paddle 会員でない・メールなしには送らない', async () => {
+  // 退会の印がある
+  let { w, sid, sent } = await pastDueWorld();
+  w.renew(sid, { ok: false });
+  w.redis.set(withdrawalMarkKey(sid), '1');
+  assert.equal((await w.apply()).dunning, undefined);
+  assert.equal(sent.length, 0);
+  // 会員の今の購読が別
+  ({ w, sid, sent } = await pastDueWorld());
+  w.renew(sid, { ok: false });
+  w.redis.set(memberKey(REC), 'sub_other000000000000000000');
+  assert.equal((await w.apply()).dunning, undefined);
+  // PaymentMethod が Paddle ではない（銀行振込へ切り替えた等）
+  ({ w, sid, sent } = await pastDueWorld());
+  w.renew(sid, { ok: false });
+  w.f().PaymentMethod = 'Bank Transfer';
+  assert.equal((await w.apply()).dunning, undefined);
+  // メールアドレスなし
+  ({ w, sid, sent } = await pastDueWorld());
+  w.renew(sid, { ok: false });
+  w.f().Email = '';
+  assert.equal((await w.apply()).dunning, 'no_email');
+  assert.equal(sent.length, 0);
+});
+
+test('past_due: SendGrid の鍵がない環境（テスト・preview）では送らず印も付けない', async () => {
+  const st = new Map();
+  const redis = async ([cmd, key]) => { if (cmd === 'SET') { st.set(key, 1); return 'OK'; } return null; };
+  const r = await notifyPaddlePastDueOnce({ env: {}, redis, sub: { id: 'sub_x', periodStartsAt: '2026-12-01T00:00:00Z' }, email: 'a@example.com' });
+  assert.equal(r, 'mail_disabled');
+  assert.equal(st.size, 0);
+});
+
+test('案内の本文: 固定のカスタマーポータルへのリンク・一時 URL を載せない・件名', () => {
+  const html = buildPaddleDunningHtml();
+  assert.ok(html.includes(`href="${PADDLE_CUSTOMER_PORTAL_URL}"`));
+  assert.match(PADDLE_CUSTOMER_PORTAL_URL, /^https:\/\/customer-portal\.paddle\.com\/cpl_[a-z0-9]+$/);
+  assert.ok(!/authenticate|token=|_ptxn/.test(html));
+  assert.ok(html.includes('お支払い方法を更新する'));
+  assert.equal(DUNNING_SUBJECT, '【KEIBA Analytics】お支払い方法のご確認をお願いします');
+});
