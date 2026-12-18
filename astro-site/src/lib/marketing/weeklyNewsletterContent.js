@@ -17,6 +17,10 @@
  */
 
 import { isWeeklyMaterialFresh } from './weeklyNewsletterPlan.js';
+import { withEmailUtm } from './marketingEmailShell.js';
+
+/** GA4 で Weekly 経由の訪問・購入を Email として数えるための campaign（文面・リンク先のページは変えない） */
+export const WEEKLY_UTM_CAMPAIGN = 'ak_weekly';
 
 export const WEEKLY_CTA = Object.freeze({
   url: 'https://analytics.keiba.link/results-showcase/nankan/',
@@ -100,13 +104,14 @@ export function buildWeeklyContent({ dateKey, showcase } = {}) {
 
 /** 文面 → SendGrid へ渡す形（本文はそのまま・停止リンクは SendGrid に任せる） */
 export function renderWeekly(step) {
+  const ctaUrl = withEmailUtm(step.ctaUrl, WEEKLY_UTM_CAMPAIGN);
   const text = [
     step.headline, '', step.body, '',
     `■ ${step.benefitTitle}`,
     ...step.benefitItems.map((i) => `・${i}`),
     '',
     `▼ ${step.ctaLabel}`,
-    step.ctaUrl,
+    ctaUrl,
     step.ctaNote,
     '',
     '配信停止はこちら: <%asm_group_unsubscribe_raw_url%>',
@@ -117,7 +122,7 @@ export function renderWeekly(step) {
     ...step.body.split('\n').map((l) => (l ? `<p>${esc(l)}</p>` : '')),
     `<p><strong>${esc(step.benefitTitle)}</strong></p>`,
     '<ul>', ...step.benefitItems.map((i) => `<li>${esc(i)}</li>`), '</ul>',
-    `<p><a href="${esc(step.ctaUrl)}">${esc(step.ctaLabel)}</a></p>`,
+    `<p><a href="${esc(ctaUrl)}">${esc(step.ctaLabel)}</a></p>`,
     `<p>${esc(step.ctaNote)}</p>`,
     '<p><a href="<%asm_group_unsubscribe_raw_url%>">配信停止</a></p>',
   ].filter(Boolean).join('\n');
