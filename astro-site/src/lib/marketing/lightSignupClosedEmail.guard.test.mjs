@@ -3,7 +3,7 @@
  *
  * - 新規・無料向けメールで Light を募集しない（Light を案内する文面の campaign は送信計画を作らない）
  * - 旧 Premium 月額の銀行振込・旧価格の CTA を出さない
- * - 既存の有料 Light 会員の更新権は残すが、主導線は同額の Premium ¥4,980（中央＋南関）
+ * - 有料 Light 会員の更新メールの主導線は Premium 年払いの乗り換え特典 ¥44,820（2026-12-16・今の料金ページと同じ）
  * - Premium 会員に同じプランの購入 CTA を出さない／会場限定 Premium に三連複を売らない
  * - Stripe live 決済が無効な間は、Stripe 月額を案内するメールを実送信しない
  */
@@ -17,7 +17,6 @@ import { LIGHT_SIGNUP_CLOSED_CAMPAIGNS, isLightSignupClosedCampaign } from './li
 import { RETIRED_SEQUENCE_STEPS, retiredStepsFor } from './retiredSequenceSteps.js';
 import { buildCampaignPlan } from './campaignSend.js';
 import { checkStripeLiveSales, gateModeOnStripeSales } from '../billing/stripeSalesGate.js';
-import { planById } from '../billing/stripePlans.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (rel) => readFileSync(`${ROOT}${rel}`, 'utf8');
@@ -136,7 +135,7 @@ test('Stripe live 決済が無効な間は live 送信を dry-run に落とす�
   assert.equal(gateModeOnStripeSales('off', { open: true }), 'off', '広げる方向に変えない');
   assert.equal(gateModeOnStripeSales('dry-run', { open: true }), 'dry-run');
 
-  for (const f of ['netlify/functions/cron-premium-renewal-reminder.js', 'netlify/functions/cron-light-renewal-reminder.js']) {
+  for (const f of ['netlify/functions/cron-premium-renewal-reminder.js']) {
     const s = read(f);
     assert.match(s, /gateModeOnStripeSales\(resolveMode\(process\.env\), sales\)/, f);
     // 2026-10-20: 経路判定（PayPal 定期課金 / Stripe）は monthlySalesChannel に集約。Stripe の判定はその中で checkStripeLiveSales を使う
@@ -147,13 +146,12 @@ test('Stripe live 決済が無効な間は live 送信を dry-run に落とす�
   }
 });
 
-test('有料 Light 会員の更新メール: 主導線は同額 Premium ¥4,980（中央＋南関）・Light 更新は残すが CTA にしない', () => {
+test('有料 Light 会員の更新メール: 主導線は Premium 年払いの乗り換え特典 ¥44,820・Light の継続はボタンにしない', () => {
   const s = read('src/lib/marketing/lightRenewal/lightRenewalEmail.js');
-  assert.equal(planById('premium').amountYen, 4980);
-  assert.match(s, /planById\('premium'\)\.amountYen/);
-  assert.match(s, /Premium へ変更する手続きへ/);
+  assert.match(s, /SWITCH_PRICE_YEN/);
+  assert.match(s, /cta: '乗り換え特典価格で Premium にする'/);
   assert.match(s, /\/login\/\?next=\/pricing\//);
-  assert.equal(/Light を続ける|Lightを続ける|Light のままご利用/.test(s), false);
+  assert.equal(/planById|Light を続ける手続き|Light のままご利用/.test(s), false);
 });
 
 test('Premium 更新メール: 3 プラン（中央版・南関版・Premium）を案内し、Light を案内しない', async () => {
