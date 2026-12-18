@@ -7,6 +7,7 @@
  * 有効期限が近づきましたらメールでお知らせいたします」の実装）。
  *   - 対象: プラン Premium・PlanType Annual・**PaymentMethod が Bank Transfer**・PaidAt あり（実際に入金確認された人）
  *     PayPal の年額定期課金（自動更新）・Stripe・PaymentMethod 不明は送らない（fail closed）
+ *     会場別の年払い（VenueAccess = jra / nankan・MK 2026-12-10 MKD-0001）は料金が違うので、¥49,800 の本文を送らない
  *   - 時期: 期限の 1〜7 日前（PRE）だけ。Premium 月払いと同じ窓（年払い専用の日数は spec / decisions に定めが無い）。
  *     失効後（POST）は送らない（MK 決定は「期限前の案内」）
  *   - 周期（有効期限）ごとに 1 回。更新（有効期限が延びた）・プラン変更・更新の申込済み（入金確認待ち）の後は送らない
@@ -15,7 +16,7 @@
  * 時期・周期・送信直前の再判定の考え方は Light / Premium 月払いと同じ（共通の日付関数を再利用する）。
  */
 import { createHash } from 'node:crypto';
-import { normalizePlan } from '../../auth/planNormalization.js';
+import { normalizePlan, normalizeVenueAccess } from '../../auth/planNormalization.js';
 import {
   STAGE, STEP_NUMBER, PRE_WINDOW, EXCLUDED_STATUSES, REGULAR_PREMIUM_ANNUAL_YEN, jstDate, parseCycle, daysBetween,
 } from '../lightRenewal/lightRenewalPolicy.js';
@@ -42,6 +43,8 @@ export const SKIP = Object.freeze({
   /** PaymentMethod が空・不明。銀行振込と確かめられない会員へは送らない（fail closed） */
   PAYMENT_METHOD_UNKNOWN: 'payment_method_unknown',
   NOT_PAID: 'not_paid',
+  /** 会場別の年払い（中央のみ・南関のみ）と VenueAccess が読めない会員。本文の料金・会場が契約と違うため送らない */
+  VENUE_ONLY: 'venue_only',
   /** Premium 年払い・買い切りの振込報告を受けて入金確認待ち（RequestedPlan / RequestedPlanType あり・PaymentConfirmed なし）。もう手続き済み */
   RENEWAL_APPLIED: 'renewal_applied',
   EXCLUDED_STATUS: 'excluded_status',
@@ -57,6 +60,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
 const isTrue = (v) => v === true || String(v).trim().toLowerCase() === 'true';
 const lower = (v) => String(v || '').trim().toLowerCase();
+/** 両会場の契約か（VenueAccess 空 = 両会場。片方だけ・未知の値は false = fail closed） */
+const isAllVenues = (v) => isBlank(v) || (normalizeVenueAccess(v) || []).length === 2;
 
 /**
  * 更新（Premium の年払い・買い切り）の振込報告が済んで入金確認待ちか。承認で Requested* は空に戻る（bankPaymentFlow）。
@@ -77,6 +82,7 @@ export function isPaidPremiumAnnualBankTransfer(fields = {}) {
   if (['stripe', 'paypal', 'paddle'].includes(lower(f.PaymentMethod))) return { ok: false, reason: SKIP.AUTO_RENEW };
   if (lower(f.PaymentMethod) !== 'bank transfer') return { ok: false, reason: SKIP.PAYMENT_METHOD_UNKNOWN };
   if (isBlank(f.PaidAt)) return { ok: false, reason: SKIP.NOT_PAID };
+  if (!isAllVenues(f.VenueAccess)) return { ok: false, reason: SKIP.VENUE_ONLY };
   if (isRenewalApplied(f)) return { ok: false, reason: SKIP.RENEWAL_APPLIED };
   if (EXCLUDED_STATUSES.includes(lower(f.Status))) return { ok: false, reason: SKIP.EXCLUDED_STATUS };
   if (isTrue(f.ForceLogout)) return { ok: false, reason: SKIP.FORCE_LOGOUT };
