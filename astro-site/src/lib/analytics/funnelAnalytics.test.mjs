@@ -478,3 +478,66 @@ test('premiumStep: closed vocabulary, per-step event names, no PII, campaign gro
   assert.equal(AkFunnel.setCampaignGroup('evil'), false);
   assert.deepEqual(sent.filter((e) => e.kind === 'set').map((e) => e.params), [{ ak_cmp_group: 'holdout' }]);
 });
+
+/** document のイベントを拾える window（load() の document は何もしない）*/
+function loadWithDocument() {
+  const sent = [];
+  const handlers = {};
+  const win = {
+    location: { hostname: 'analytics.keiba.link' },
+    openBankModal: () => {},
+    gtag: (kind, name, params) => { sent.push({ kind, name, params }); },
+    document: { addEventListener: (type, fn) => { (handlers[type] ||= []).push(fn); } },
+  };
+  new Function('window', 'setInterval', 'clearInterval', SRC)(win, () => 0, () => {});
+  const fire = (type, target) => (handlers[type] || []).forEach((fn) => fn({ target }));
+  const copyButton = (inModal = true) => ({
+    textContent: '8307337',
+    closest: (sel) => (sel === '.copy-button' || (sel === '#bankModal' && inModal) ? {} : null),
+  });
+  return { win, sent, fire, copyButton };
+}
+
+test('振込モーダル: コピーは開くたびに 1 回だけ・プランの閉じた語彙だけを送る', () => {
+  const { win, sent, fire, copyButton } = loadWithDocument();
+  win.openBankModal('Light', 4980, 'monthly');
+  fire('click', copyButton());
+  fire('click', copyButton());
+  const copies = sent.filter((e) => e.name === 'bank_info_copy');
+  assert.deepEqual(copies, [{ kind: 'event', name: 'bank_info_copy', params: { plan: 'Light', plan_type: 'Monthly' } }]);
+  win.openBankModal('Premium Annual', 49800, 'annual');
+  fire('click', copyButton());
+  assert.deepEqual(sent.filter((e) => e.name === 'bank_info_copy')[1].params, { plan: 'Premium', plan_type: 'Annual' });
+});
+
+test('振込モーダル: モーダルの外のコピー・モーダルを開く前・別のフォームの送信は数えない', () => {
+  const { win, sent, fire, copyButton } = loadWithDocument();
+  fire('click', copyButton());
+  fire('submit', { id: 'bankTransferForm' });
+  assert.equal(sent.length, 0);
+  win.openBankModal('Light', 4980, 'monthly');
+  fire('click', copyButton(false));
+  fire('submit', { id: 'contactForm' });
+  assert.deepEqual(sent.map((e) => e.name), ['application_start']);
+});
+
+test('振込モーダル: 報告の送信は申込成功に数えない（受理は application_submitted だけ）', () => {
+  const { win, sent, fire } = loadWithDocument();
+  win.openBankModal('Light', 4980, 'monthly');
+  fire('submit', { id: 'bankTransferForm' });
+  assert.deepEqual(sent.map((e) => e.name), ['application_start', 'bank_report_submit']);
+  assert.deepEqual(Object.keys(sent[1].params).sort(), ['plan', 'plan_type']);
+  assert.equal(win.AkFunnel.bankTransferStep('someone@example.com'), null);
+});
+
+test('配線: 申込フォームを持つ全ページが #bankModal・.copy-button・#bankTransferForm を使う', async () => {
+  const { readdirSync } = await import('node:fs');
+  const root = fileURLToPath(new URL('../../pages/', import.meta.url));
+  const pages = readdirSync(root, { recursive: true }).filter((f) => String(f).endsWith('.astro'))
+    .map((f) => [f, readFileSync(root + f, 'utf8')]).filter(([, s]) => s.includes('id="bankTransferForm"'));
+  assert.ok(pages.length >= 13, `申込フォームのページ数: ${pages.length}`);
+  for (const [f, s] of pages) {
+    assert.match(s, /id="bankModal"/, f);
+    assert.match(s, /class="copy-button"/, f);
+  }
+});
