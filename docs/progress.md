@@ -215,7 +215,7 @@
 | 変更なし | 固定表示 126% / 62%、買い目、的中判定、実績データ |
 | 残り | MK の Deploy Preview 確認と merge、本番確認 |
 
-# 🔎 検索と AI モードの集客改善（2026-11-05 MK 指示・PR 中）
+# 🔎 検索と AI モードの集客改善（2026-11-05 MK 指示・#864 は測定済み）
 
 | 項目 | 状態 |
 |---|---|
@@ -223,7 +223,7 @@
 | 完了（2026-11-27） | 南関 4 場の横断比較ページ `/course/compare/`（29 コース記事の表から・数字は `src/lib/seo/nankanCourseCompare.mjs` と記事の一致を test で固定）、ハブ・各場・ブログ一覧・29 記事からの内部リンク、コース記事と一覧の「【2025年最新版】」を削除 |
 | 完了（2026-11-28） | 構造化データの出力漏れを修正: `BaseLayout` に `<slot name="head" />` が無く、ページの `slot="head"`（比較ページ・4 場・コース記事 17 本の Article / BreadcrumbList / FAQPage）が本番で捨てられていた。slot を追加し、canonical・og を二重に出していた 2 記事は BaseLayout の props へ移した（`src/lib/seo/baseLayoutHeadSlot.test.mjs`） |
 | 未完了 | about での名称の似た別サービスの説明（事実を MK に確認してから） |
-| 測定 | `docs/measurements/AI_SEARCH_2026_11.md`。評価期間 2026-11-06〜12-03 |
+| 測定（2026-12-19） | 評価期間 2026-11-06〜12-03 は 949 → 704 クリック・7.6 → 11.9 位。Google の 11 月コアアップデートと重なり、title の効果は判定できない。title と Organization は #976 で #864 より前の形に戻っている。`docs/measurements/AI_SEARCH_2026_11.md` |
 
 # 🔴 管理者専用 Function と管理画面が認証なしで公開されていた（2026-11-05 発見・#862 で本番停止）
 
