@@ -17,11 +17,6 @@ import { renderLightRenewalEmail, LIGHT_RENEWAL_CTA_URL } from './lightRenewalEm
 import { runLightRenewal, resolveMode, MODE } from './lightRenewalRunner.js';
 import { summarizeLightRenewalOutcomes } from './lightRenewalReport.js';
 import { clearProviderSuppressionCache } from '../providerSuppression.js';
-import { MONTHLY_PROVIDER_LABEL } from '../../billing/monthlySalesChannel.js';
-import { ACTIVE_SUBSCRIPTION_PROVIDER } from '../../billing/cardSales.js';
-/** 月額の決済代行名は受付先（ACTIVE）の名前（2026-10-15 PayPal → 2026-11-02 MK 確定で Paddle）*/
-const PROVIDER = MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER];
-
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const NOW = Date.parse('2026-10-01T03:00:00Z'); // JST 2026-10-01 12:00
@@ -107,35 +102,41 @@ test('送信直前に更新・乗り換え・プラン変更を検知したら�
 });
 
 // ── 本文 ─────────────────────────────────────────────────
-test('期限前: 主な案内は同額の Premium ¥4,980/月（ボタンはこれだけ）・Light 更新は 1 行の補足（2026-10-02 MK 確定）', () => {
+test('期限前: 主な案内は Premium 年払いの乗り換え特典 ¥44,820（ボタンはこれだけ）・Light の継続は返信で受ける（2026-12-16）', () => {
   const m = renderLightRenewalEmail({ stage: STAGE.PRE, cycle: '2026-10-05', name: 'テスト' });
   assert.equal(LIGHT_RENEWAL_CTA_URL, 'https://analytics.keiba.link/login/?next=/pricing/');
-  assert.match(m.subject, /有効期限が近づいています（10月5日まで）— 同じ ¥4,980\/月で Premium に変更できます/);
-  assert.match(m.html, /Premium へ変更する手続きへ/);
-  assert.match(m.text, /中央＋南関の全レース/);
-  // ボタン（リンク）は 1 つだけ＝Premium への変更。HTML・text とも utm（ak_mail / email / light-renewal）付き（#893）
+  assert.match(m.subject, /Light の期限は10月5日まで.*会員さま限定 ¥44,820\/年/);
+  assert.match(m.text, /Premium 年払い 会員さま限定 ¥44,820／年（通常 ¥49,800）/);
+  assert.match(m.text, /月額換算 ¥3,735。Light を 1 年続けた場合（¥59,760）より ¥14,940 お得/);
+  assert.match(m.text, /お支払いは銀行振込です/);
+  // ボタン（リンク）は 1 つだけ＝Premium への乗り換え。HTML・text とも utm（ak_mail / email / light-renewal）付き（#893）
   const tagged = 'https://analytics.keiba.link/login/?next=%2Fpricing%2F&utm_source=ak_mail&utm_medium=email&utm_campaign=light-renewal';
   assert.equal(m.html.split(`href="${tagged.replace(/&/g, '&amp;')}"`).length - 1, 1);
-  assert.equal((m.html.match(/href="https:\/\/analytics\.keiba\.link\//g) || []).length, 1, 'AK へのリンクは Premium への変更だけ');
-  assert.ok(m.text.includes(`Premium へ変更する手続きへ:\n${tagged}`));
-  // Light の更新は権利として 1 行だけ（勧める文言・ボタンは無い）
-  assert.match(m.text, /Light（¥4,980／30日・メインレースのみ）の更新も、料金ページ下部の「銀行振込」から/);
-  assert.equal(/Light を続ける|Light をそのまま続ける|Light を続ける手続き/.test(m.html + m.text), false, 'Light 継続を勧めている');
-  // 年払いの乗り換え特典は補助として残る
-  assert.match(m.text, /乗り換え特典として Premium 年額を ¥44,820（通常 ¥49,800・銀行振込）/);
+  assert.equal((m.html.match(/href="https:\/\/analytics\.keiba\.link\//g) || []).length, 1, 'AK へのリンクは Premium への乗り換えだけ');
+  assert.ok(m.text.includes(`乗り換え特典価格で Premium にする:\n${tagged}`));
+  assert.match(m.text, /Light（¥4,980／30日・メインレースの買い目）の継続は、このメールへのご返信で承ります。/);
   assert.ok(m.html.includes('{{unsubscribeUrl}}'), '配信停止の印（共通シェル）');
-  assert.ok(m.text.indexOf('Premium へ変更する') < m.text.indexOf('Light（¥4,980'), 'Premium の案内が先');
+  assert.ok(m.text.indexOf('Premium 年払い') < m.text.indexOf('Light（¥4,980'), 'Premium の案内が先');
 });
 
-test('失効後: 同額の Premium を主に案内し、年払い特典の期限日（失効後 30 日）・翌日から通常価格を書く', () => {
+test('失効後: 乗り換え特典で申し込める最終日（失効後 30 日）を件名と本文に書く', () => {
   const m = renderLightRenewalEmail({ stage: STAGE.POST, cycle: '2026-09-25' });
-  assert.match(m.subject, /有効期限が終了しました — 同じ ¥4,980\/月で Premium をご利用いただけます/);
-  assert.match(m.html, /Premium へ変更する手続きへ/);
-  assert.match(m.text, /2026年10月25日 まで Light 会員の乗り換え特典として Premium 年額を ¥44,820（通常 ¥49,800・銀行振込）/);
-  assert.match(m.text, /2026年10月26日 以降は通常の価格/);
-  assert.match(m.text, /再開も、料金ページ下部の「銀行振込」から/);
-  assert.equal(/Light を再開する手続き/.test(m.html), false, 'Light 再開のボタンが残っている');
+  assert.match(m.subject, /10月25日まで.*会員さま限定 ¥44,820\/年/);
+  assert.match(m.text, /Light プランの有効期限は 2026年9月25日 で終了しました。/);
+  assert.match(m.text, /お申し込みいただけるのは 2026年10月25日 までです。/);
+  assert.match(m.text, /再開は、このメールへのご返信で承ります。/);
   assert.ok(m.text.replace(/\s/g, '').length >= 180, '本文 180 字以上');
+});
+
+test('案内する価格は料金ページの Light 会員向け表示にあるものだけ（料金ページに無い Premium 月額・カード払いを案内しない）', () => {
+  const page = readFileSync(`${ROOT}src/pages/pricing.astro`, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const shown = new Set((page.match(/¥\d[\d,]*/g) || []));
+  for (const [stage, cycle] of [[STAGE.PRE, '2026-10-05'], [STAGE.POST, '2026-09-25']]) {
+    const m = renderLightRenewalEmail({ stage, cycle, name: 'テスト' });
+    const all = `${m.subject}\n${m.text}\n${m.html}`;
+    for (const price of all.match(/¥\d[\d,]*/g)) assert.ok(shown.has(price), `${stage}: 料金ページに無い価格 ${price}`);
+    assert.equal(/クレジットカード|自動更新|決済代行|¥4,980\/月|Stripe|PayPal|Paddle/.test(all), false, stage);
+  }
 });
 
 // ── 実行（偽の fetch / Redis・ネットワークに出ない）────────
@@ -304,12 +305,4 @@ test('既存の自動化のゲートを開けない（cron-marketing-automation 
     }
   }
   assert.match(readFileSync(`${ROOT}netlify/functions/cron-light-renewal-reminder.js`, 'utf8'), /schedule: '0 1 \* \* \*'/);
-});
-
-test('案内文の支払い方法は実際の月額の経路（クレジットカード・毎月自動更新・決済代行：PayPal）。Stripe を書かない（2026-10-20）', () => {
-  for (const [stage, cycle] of [[STAGE.PRE, '2026-10-05'], [STAGE.POST, '2026-09-25']]) {
-    const m = renderLightRenewalEmail({ stage, cycle, name: 'テスト' });
-    assert.ok(m.text.includes(`お支払いはクレジットカード（毎月自動更新・決済代行：${PROVIDER}）で、決済後すぐにご利用いただけます。`));
-    assert.equal(/Stripe/.test(m.text + m.html + m.subject), false);
-  }
 });
