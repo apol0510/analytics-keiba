@@ -37,8 +37,9 @@ import { createProspectStore } from '../../src/lib/marketing/prospectStore.js';
 import { classifyEvent, PROSPECT_STATE } from '../../src/lib/marketing/prospectPolicy.js';
 import { planProspectEventUpdates } from '../../src/lib/marketing/prospectPipeline.js';
 import {
-  applySelectionExit, createSelectionExitClient,
+  applySelectionExit, createSelectionExitClient, isSelectionFinished,
 } from '../../src/lib/marketing/sendgridSelectionExit.js';
+import { WEEKLY_AUDIENCE_STORE, applyWeeklyAudienceAdd } from '../../src/lib/marketing/weeklyAudience.js';
 import { applyProspectEventBatch } from '../../src/lib/marketing/prospectEventBatch.js';
 
 config();
@@ -189,9 +190,14 @@ export default async (req) => {
     // 翌日の号には入らない。**新しい cron は作らない**（この webhook の中で完結）。
     // ⚠️ 触るのは `ak-prospect-select-start-N` だけ。KI / KMA の資産には触れない。
     // ⚠️ 失敗しても **200 を返す**（SendGrid に再送させない。次のイベントで回収できる）。
+    // 選別が終わった後は外す list が無い。反応した人を週 2 回の配信の宛先へ足すだけ（2026-12-20・MKD-0137）。
     let selectionExit = { enabled: false, reason: 'not_attempted', criticalFailure: false };
     try {
-      selectionExit = await applySelectionExit({
+      if (isSelectionFinished(process.env, receivedAtMs)) selectionExit = await applyWeeklyAudienceAdd({
+        changes: prospect.changes,
+        getStore: async () => (await import('@netlify/blobs')).getStore({ name: WEEKLY_AUDIENCE_STORE, consistency: 'strong' }),
+      });
+      else selectionExit = await applySelectionExit({
         changes: prospect.changes,
         client: createSelectionExitClient({ apiKey: process.env.SENDGRID_API_KEY }),
         deadlineAtMs: receivedAtMs + SELECTION_EXIT_DEADLINE_MS,

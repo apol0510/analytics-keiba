@@ -1,3 +1,15 @@
+# 2026-12-20 — 週 2 回の配信（AK Weekly）を Email API で送る（MK 承認・MKD-0137）
+
+- 事実: SendGrid の Marketing プラン（月 15 ドル）の用途は AK Weekly（週 2 回・約 760 人）と KI の連絡先の保存だけだった。本体のプランは月 10 万通で、12 月の見込みは約 8 万通（Weekly の約 6,000 通を含む）
+- 決定: 宛先・文面・曜日・時刻・回数・差出人・配信停止は同じまま、送り方を Single Send から Email API の予約送信に替える。宛先は SendGrid の list `ak-drm-engaged` から Netlify Blobs `ak-weekly-audience` へ移す（2026-12-20 に 847 人を移した）
+- 置き換える決定: 2026-09-18「prospect 選別配信を SendGrid Marketing Campaigns へ移す」のうち、選別後の週 2 回の配信の送り方。選別そのものは 2026-09-30 に終わっている。「自前 queue / dispatcher を作らない」は変えない
+- Build vs Buy: 配るのは引き続き SendGrid。AK が持つのは宛先の一覧と「その日の枠を取ったか」の記録だけ
+- 二重送信の防止: 枠の名前を Redis の `HSETNX` で先に取る。届いたか分からない失敗では送り直さない
+- 照合: 送る直前に bounce・苦情・無効・全体停止・配信停止 group 34108 を外す。どれか 1 つでも読めなければ送らない。一時的な受信拒否（blocks）は Single Send と同じく外さない
+- 選別の終了後（`SENDGRID_SELECTION_ENDS_AT` の後）は、webhook・毎日の点検・管理画面も Marketing API を使わない
+- Marketing プランの解約: 新しい送り方で 1 回届くことを確かめてから、改めて MK に聞く
+- 戻し方: この PR の revert で Single Send に戻る（解約するまで）。**送った当日の 12:00 より前に戻さない**（同じ号が 2 回届く）
+
 # 2026-12-16 — 銀行振込の入金を「新規有料」に数える（区分の定義・KAO 0f2a263f）
 
 - 事実: 新規の契約を数える計測は GA4 の `purchase` とカードの定期課金（`subscriptions`）だけだった。公開の料金ページは 12-07 から銀行振込だけなので、振込で契約が取れても「新規 0」と出る（12 月は振込の入金 1 件・4,980 円）

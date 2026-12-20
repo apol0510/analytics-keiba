@@ -917,7 +917,7 @@ export const handler = async (event) => {
   const now = Date.now();
 
   try {
-    if (action === 'mailOverview') return await handleMailOverview();
+    if (action === 'mailOverview') return await handleMailOverview(event);
     // 元々の会員へのメール再開 A/B/C 比較用。**読み取り専用**（GET / Redis 読み取りコマンドだけ・件数だけ）
     if (action === NATIVE_AUDIT_ACTION) return await handleNativeMailAudit({ KEY, BASE, now, req, SECRET });
     if (action === 'campaigns') return handleCampaigns();
@@ -985,12 +985,13 @@ export const handler = async (event) => {
  * 持ち込ませない guard がある）ので、**この API から返す**。
  * 数の作り方は `marketingOverview.js` に 1 つだけ置き、移行用 API と割れないようにする。
  */
-async function handleMailOverview() {
+async function handleMailOverview(event) {
   const apiKey = process.env.SENDGRID_API_KEY;
   if (!apiKey) return json(503, { ok: false, reason: 'provider_key_missing', sideEffects: 'none' });
   try {
     const { collectMarketingOverview } = await import('../../src/lib/marketing/marketingOverview.js');
-    const overview = await collectMarketingOverview({ apiKey, redisCmd: makeRedisCmd(process.env), env: process.env });
+    const { openAudienceStore } = await import('../../src/lib/marketing/weeklyAudience.js');
+    const overview = await collectMarketingOverview({ apiKey, redisCmd: makeRedisCmd(process.env), env: process.env, audienceStore: await openAudienceStore(event) });
     return json(200, {
       mode: 'mail-overview', ok: true, sideEffects: 'none', ...overview,
       notice: '読み取りのみ。アドレスは含みません。',

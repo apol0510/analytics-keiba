@@ -1,5 +1,8 @@
 # prospect 選別配信を SendGrid Marketing Campaigns へ移す（2026-09-18 MK 確定）
 
+> **【終了 2026-09-30】** 選別は終わった。その後の週 2 回の配信は 2026-12-20 から Email API で送る
+> （[`MARKETING_PLATFORM.md`](./MARKETING_PLATFORM.md)「週 2 回の一斉配信」・MKD-0137）。以下は選別のときの記録。
+>
 > **確定仕様。** 約 15,000 件の選別配信の**実行**は、AK 自作の cron / queue / rotation ではなく
 > **SendGrid Marketing Campaigns Advanced / Custom Automation** が担う。
 > AK 自作の配信エンジンを主経路として完成させ続ける方針は**終了**する。
