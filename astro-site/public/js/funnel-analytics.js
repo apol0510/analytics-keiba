@@ -17,6 +17,7 @@
  * | 無料予想 / results-showcase / pricing 到達 | **page_view**（URL で判別できるのでイベントを増やさない）|
  * | 申込開始 | `application_start`（申込モーダルが開いた）|
  * | 申込成功 | `application_submitted`（**サーバーが受理を返した後だけ**）|
+ * | 申込開始と成功の間の段 | `bank_info_copy`（振込先をコピーした）/ `bank_report_submit`（報告を送信した・受理の前）（2026-12-16 追加・下の bankTransferStep）|
  * | 無料会員登録の完了 | `sign_up`（GA4 推奨イベント。**サーバーが新規登録を返したときだけ**・2026-09-29 追加）|
  * | カード決済の途中の段 | `card_checkout_click` / `card_checkout_email_form` / `card_checkout_blocked` / `card_checkout_error` / `pricing_card_link_click`（2026-10-22 追加・下の cardCheckoutStep）|
  * | 無料会員登録ページの途中の段 | `free_signup_form_start` / `free_signup_input_error` / `free_signup_email_mismatch` / `free_signup_submit` / `free_signup_existing_free` / `free_signup_paid_member` / `free_signup_denied` / `free_signup_error`（2026-10-27 追加・下の freeSignupStep）|
@@ -173,6 +174,56 @@
     return { event: 'sign_up', params: params };
   }
 
+  /**
+   * 銀行振込モーダルの途中の段（2026-12-16・KAO 641d2551）。
+   *
+   * 12/8〜12/15 はモーダルを開いた 11 人のうち報告の受理は 1 人。間の段が無く、
+   * 「振込先を見ただけ」「振込先を控えた（振込に進む意思がある）」「送信したが受理されなかった」を
+   * 区別できなかった。入力の開始は GA4 の拡張計測 `form_start` で見えるので足さない。
+   *
+   * - `bank_info_copy`: モーダルの「コピー」を押した（どの欄を何回押しても、開くたびに 1 回）
+   * - `bank_report_submit`: 入力検査を通って報告を送信した。`application_submitted` との差 = 受理されなかった数
+   *
+   * ⚠️ 送るのは開いているプランの閉じた語彙だけ。コピーした文字・入力値・エラー本文は読まない。
+   * ⚠️ どちらも**申込成功ではない**（成功は `application_submitted` だけ）。
+   */
+  var BANK_STEP_EVENTS = { copy: 'bank_info_copy', submit: 'bank_report_submit' };
+  var openedPlan = null;
+  var copiedPlan = null;
+
+  function bankTransferStep(step) {
+    var name = Object.prototype.hasOwnProperty.call(BANK_STEP_EVENTS, step) ? BANK_STEP_EVENTS[step] : null;
+    if (!name || !openedPlan) return null;
+    if (step === 'copy') {
+      if (copiedPlan === openedPlan) return null;
+      copiedPlan = openedPlan;
+    }
+    var params = { plan: openedPlan.plan, plan_type: openedPlan.plan_type };
+    if (!shouldSend(name + '|' + params.plan + '|' + params.plan_type, Date.now())) return null;
+    try {
+      if (typeof global.gtag === 'function') global.gtag('event', name, params);
+    } catch (_) {}
+    return { event: name, params: params };
+  }
+
+  /** 13 ページ共通の部品（`.copy-button`・`#bankTransferForm`）を document で拾う。ページ側は触らない。 */
+  function watchBankModal() {
+    var d = global.document;
+    if (!d || typeof d.addEventListener !== 'function') return;
+    d.addEventListener('click', function (e) {
+      try {
+        var t = e && e.target;
+        if (t && t.closest && t.closest('.copy-button') && t.closest('#bankModal')) bankTransferStep('copy');
+      } catch (_) {}
+    }, true);
+    // submit はブラウザの入力検査（必須・チェック）を通ったときだけ発火する
+    d.addEventListener('submit', function (e) {
+      try {
+        if (e && e.target && e.target.id === 'bankTransferForm') bankTransferStep('submit');
+      } catch (_) {}
+    }, true);
+  }
+
   // ── ページ側のコードを触らずに拾う ──────────────────────────
 
   /**
@@ -184,7 +235,10 @@
     var original = global.openBankModal;
     global.openBankModal = function (planName, amount, planType) {
       var out = original.apply(this, arguments);
-      try { applicationStart(planName, planType); } catch (e) {}
+      try {
+        openedPlan = { plan: planLabel(planName), plan_type: planTypeLabel(planType, planName) };
+        applicationStart(planName, planType);
+      } catch (e) {}
       return out;
     };
     global.__akFunnelModalWrapped = true;
@@ -229,6 +283,8 @@
     var doneSuccess = wrapSuccessScreen();
     return doneModal && doneSuccess;
   }
+
+  watchBankModal();
 
   if (!install()) {
     var tries = 0;
@@ -447,6 +503,8 @@
   }
 
   global.AkFunnel = {
+    bankTransferStep: bankTransferStep,
+    BANK_STEP_EVENTS: BANK_STEP_EVENTS,
     contactStep: contactStep,
     CONTACT_STEP_EVENTS: CONTACT_STEP_EVENTS,
     CONTACT_TOPIC_KEYS: CONTACT_TOPIC_KEYS,
