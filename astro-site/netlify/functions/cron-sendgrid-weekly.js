@@ -3,53 +3,56 @@
  *
  * ## やること
  *
- * 1. 反応した人の list（`ak-drm-engaged`）の人数を読む
+ * 1. 反応した人（`weeklyAudience.js`）と、すでに送った枠を読む
  * 2. 次の枠（水・土 19:00 JST）を決める。**すでにあれば作らない**
  * 3. 前日の実績から文面を組み、**品質基準を通らなければ送らない**
- * 4. Single Send を作って**予約する**（配るのは SendGrid）
+ * 4. 配信停止・bounce などを SendGrid の記録と照合して外し、Email API で**予約する**（配るのは SendGrid）
  *
  * ## やらないこと
  *
  * - **選別中は動かない**（27 通と重なると 1 日 2 通になる）
- * - **自前で配らない**（queue も dispatcher も持たない）
+ * - **自前で配らない**（待ち行列も分割配信も持たない。`send_at` を付けて 1 回渡すだけ）
  * - **1 週間に 3 通目を作らない**
  * - env `SENDGRID_WEEKLY_ENABLED=true` が無ければ**読みもしない**（完全に不活性）
  *
  * ⚠️ 判定は `weeklyNewsletterPlan.js`、文面は `weeklyNewsletterContent.js`（どちらも純粋）。
- * ⚠️ 触るのは `/v3/marketing/lists` の GET と `/v3/marketing/singlesends` の GET / POST / PUT だけ。
+ * ⚠️ 宛先・送った枠・配信停止の**どれか 1 つでも読めなければ送らない**。
+ * ⚠️ SendGrid の Marketing API（`/v3/marketing/*`）は使わない（2026-12-20 MK 承認・MKD-0137）。
  */
 
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'cron-sendgrid-weekly' });
 import {
-  planWeeklySend, validateWeeklyContent, summarizeWeeklyPlan,
-  WEEKLY_LIST_NAME, WEEKLY_REFUSE,
+  planWeeklySend, validateWeeklyContent, summarizeWeeklyPlan, WEEKLY_REFUSE,
 } from '../../src/lib/marketing/weeklyNewsletterPlan.js';
 import { buildWeeklyContent, renderWeekly } from '../../src/lib/marketing/weeklyNewsletterContent.js';
 import { buildLatestShowcase } from '../../src/lib/resultsShowcase.js';
 import { resolveProspectEngine } from '../../src/lib/marketing/sendgridCutover.js';
+import {
+  WEEKLY_AUDIENCE_STORE, countWeeklyAudience, readWeeklyAudience,
+} from '../../src/lib/marketing/weeklyAudience.js';
+import {
+  readWeeklySendNames, fetchGroupUnsubscribes, selectRecipients, scheduleWeekly, WEEKLY_SUPPRESSION_LISTS,
+} from '../../src/lib/marketing/weeklyMailSend.js';
+import { fetchProviderSuppression } from '../../src/lib/marketing/providerSuppression.js';
 
 /** 開けるまで**何もしない**（既定は不活性） */
 export const WEEKLY_GATE_ENV = 'SENDGRID_WEEKLY_ENABLED';
 /** 選別の最終配信（これを過ぎるまで週次は作らない）*/
 export const SELECTION_ENDS_ENV = 'SENDGRID_SELECTION_ENDS_AT';
 
-const sg = async (method, path, body) => {
-  const key = process.env.SENDGRID_API_KEY;
-  if (!key) throw new Error('sendgrid_key_missing');
-  if (!/^\/v3\/marketing\/(lists|singlesends)/.test(path)) throw new Error(`path_not_allowed:${path}`);
-  if (!['GET', 'POST', 'PUT'].includes(method)) throw new Error(`method_not_allowed:${method}`);
-  const r = await fetch(`https://api.sendgrid.com${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+const redis = async (args) => {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) throw new Error('upstash_not_configured');
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
   });
-  const text = await r.text();
-  let json = null;
-  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
-  if (r.status >= 400) throw new Error(`sendgrid_${r.status}`);
-  return json;
+  if (!r.ok) throw new Error(`upstash_http_${r.status}`);
+  return (await r.json()).result;
 };
 
 export default async function handler() {
@@ -67,17 +70,20 @@ export default async function handler() {
   const now = Date.now();
   const selectionEndsMs = Date.parse(String(process.env[SELECTION_ENDS_ENV] || ''));
 
-  let listId = null;
+  const apiKey = process.env.SENDGRID_API_KEY;
+  if (!apiKey) return done({ ok: false, reason: 'sendgrid_key_missing', sideEffects: 'none' });
+
+  let store = null;
   let audienceCount = 0;
   let existingNames = [];
   try {
-    const lists = (await sg('GET', '/v3/marketing/lists?page_size=100')).result || [];
-    const hit = lists.find((l) => String(l.name) === WEEKLY_LIST_NAME);
-    if (hit) { listId = String(hit.id); audienceCount = Number(hit.contact_count) || 0; }
-    existingNames = ((await sg('GET', '/v3/marketing/singlesends?page_size=100')).result || [])
-      .map((s) => String(s.name));
+    const { getStore } = await import('@netlify/blobs');
+    store = getStore({ name: WEEKLY_AUDIENCE_STORE, consistency: 'strong' });
+    [audienceCount, existingNames] = await Promise.all([
+      countWeeklyAudience({ store }), readWeeklySendNames({ redis }),
+    ]);
   } catch (e) {
-    return done({ ok: false, reason: String((e && e.message) || 'sendgrid_unavailable'), sideEffects: 'none' });
+    return done({ ok: false, reason: String((e && e.message) || 'audience_unavailable'), sideEffects: 'none' });
   }
 
   const plan = planWeeklySend({
@@ -85,7 +91,6 @@ export default async function handler() {
     selectionEndsMs: Number.isFinite(selectionEndsMs) ? selectionEndsMs : null,
     existingNames,
     audienceCount,
-    listId,
   });
   if (!plan.ok) {
     return done({ ok: true, action: 'skip', reason: plan.reason, sideEffects: 'none' });
@@ -109,43 +114,27 @@ export default async function handler() {
   }
 
   const rendered = renderWeekly(content.step);
-  const sample = existingNames.find((n) => /^AK Prospect Selection /.test(n));
-  let senderId = null;
-  let groupId = null;
+  let result = null;
   try {
-    const all = (await sg('GET', '/v3/marketing/singlesends?page_size=100')).result || [];
-    const ref = all.find((s) => String(s.name) === sample);
-    if (ref) {
-      const detail = await sg('GET', `/v3/marketing/singlesends/${ref.id}`);
-      senderId = detail.email_config && detail.email_config.sender_id;
-      groupId = detail.email_config && detail.email_config.suppression_group_id;
-    }
-  } catch { /* 下で弾く */ }
-  if (!senderId || !groupId) {
-    return done({ ok: true, action: 'skip', reason: 'sender_or_group_missing', sideEffects: 'none' });
-  }
-
-  let created = null;
-  try {
-    created = await sg('POST', '/v3/marketing/singlesends', {
-      name: plan.slot.name,
-      send_to: { list_ids: [plan.slot.listId] },
-      email_config: {
-        subject: rendered.subject,
-        html_content: rendered.html,
-        plain_content: rendered.text,
-        generate_plain_content: false,
-        sender_id: senderId,
-        suppression_group_id: groupId,
-      },
+    const [audience, provider, group] = await Promise.all([
+      readWeeklyAudience({ store }),
+      fetchProviderSuppression({ apiKey, useCache: false, lists: WEEKLY_SUPPRESSION_LISTS }),
+      fetchGroupUnsubscribes({ apiKey }),
+    ]);
+    if (!provider.ok) throw new Error(`suppression_${provider.error}`);
+    const { to, excluded } = selectRecipients({
+      audience, suppressed: new Set([...provider.emails, ...group]),
     });
-    await sg('PUT', `/v3/marketing/singlesends/${created.id}/schedule`, { send_at: plan.slot.sendAt });
+    result = await scheduleWeekly({ slot: plan.slot, rendered, to, excluded, redis, apiKey, nowMs: now });
+    result.excluded = excluded;
   } catch (e) {
-    return done({ ok: false, action: 'failed', reason: String((e && e.message) || 'create_failed'), sideEffects: created ? 'singlesend_created_not_scheduled' : 'none' });
+    return done({ ok: false, action: 'failed', reason: String((e && e.message) || 'schedule_failed'), sideEffects: 'unknown' });
   }
+  if (!result.ok) return done({ ok: false, action: 'failed', ...result });
 
   return done({
-    ok: true, action: 'scheduled', ...summarizeWeeklyPlan(plan), sideEffects: 'singlesend_only',
+    ok: true, action: 'scheduled', ...summarizeWeeklyPlan(plan),
+    受付人数: result.accepted, 除外人数: result.excluded, sideEffects: result.sideEffects,
   });
 }
 

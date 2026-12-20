@@ -4,12 +4,12 @@
  * ## 立場
  *
  * 選別が終わったあと、残った見込み客へ**週 2 回**送る。
- * 送るのは SendGrid（Single Send）で、**AK 側に配送基盤は作らない**。
+ * 配るのは SendGrid（Email API の予約送信）で、**AK 側に配送基盤は作らない**。
  * AK がやるのは「いつ・誰に・何を」を決めて **1 回 API を呼ぶ**ことだけ。
  *
  * ## 決めていること
  *
- * - 宛先は **`ak-drm-engaged` 1 本**（反応した人。webhook が自動で入れる）
+ * - 宛先は**反応した人だけ**（`weeklyAudience.js`。webhook が自動で入れる）
  * - 曜日と時刻は**固定**（水・土 19:00 JST）。1 週間に **2 通まで**
  * - 名前は `AK Weekly YYYY-MM-DD`。**同じ名前があれば作らない**（二重予約の防止）
  * - **配信当日にだけ作る**（その日の 19:00 の枠だけ・先の枠は作らない）。文面はその時点の最新の実績から組み、
@@ -21,9 +21,6 @@
  */
 
 import { evaluateCopyStandard } from './emailCopyStandard.js';
-
-/** 宛先 list（選別 3 本とは別） */
-export const WEEKLY_LIST_NAME = 'ak-drm-engaged';
 
 /** 送る曜日（0=日）。**水・土** */
 export const WEEKLY_DAYS = Object.freeze([3, 6]);
@@ -50,7 +47,6 @@ export const WEEKLY_REFUSE = Object.freeze({
   WEEK_LIMIT: 'week_limit',
   EMPTY_AUDIENCE: 'empty_audience',
   COPY_REJECTED: 'copy_rejected',
-  LIST_MISSING: 'list_missing',
 });
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -77,19 +73,17 @@ export const weeklyName = (dateKey) => `AK Weekly ${dateKey}`;
  * @param {{
  *   nowMs: number,
  *   selectionEndsMs: number|null,  // 27 通の最終配信時刻（これを過ぎるまで作らない）
- *   existingNames: string[],       // すでにある Single Send の名前
- *   audienceCount: number,         // 宛先 list の人数
- *   listId: string|null,
+ *   existingNames: string[],       // すでに送った・予約した枠の名前
+ *   audienceCount: number,         // 宛先の人数
  * }} input
  */
 export function planWeeklySend({
   nowMs = Date.now(), selectionEndsMs = null, existingNames = [],
-  audienceCount = 0, listId = null,
+  audienceCount = 0,
 } = {}) {
   if (Number.isFinite(selectionEndsMs) && nowMs <= selectionEndsMs) {
     return { ok: false, reason: WEEKLY_REFUSE.SELECTION_RUNNING, slot: null };
   }
-  if (!listId) return { ok: false, reason: WEEKLY_REFUSE.LIST_MISSING, slot: null };
   if (!Number.isFinite(audienceCount) || audienceCount <= 0) {
     return { ok: false, reason: WEEKLY_REFUSE.EMPTY_AUDIENCE, slot: null };
   }
@@ -124,7 +118,7 @@ export function planWeeklySend({
         return {
           ok: true,
           reason: null,
-          slot: { dateKey, name: weeklyName(dateKey), sendAt: new Date(slot).toISOString(), listId, audienceCount },
+          slot: { dateKey, name: weeklyName(dateKey), sendAt: new Date(slot).toISOString(), audienceCount },
         };
       }
     }
@@ -172,7 +166,6 @@ export function summarizeWeeklyPlan(plan) {
     ok: true,
     名前: plan.slot.name,
     配信日時: plan.slot.sendAt,
-    宛先: WEEKLY_LIST_NAME,
     宛先人数: plan.slot.audienceCount,
   };
 }

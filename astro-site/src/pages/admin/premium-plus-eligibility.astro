@@ -5590,7 +5590,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         // ⚠️ 取れなかった実績を 0 で出さない（「送っていない」と読まれる）
         const na = Array.isArray(d['取得できなかったもの']) ? d['取得できなかったもの'] : [];
         const metric = (m, k) => (m ? esc(m[k]) : '取得できず');
-        $('mailSelection').innerHTML = [
+        $('mailSelection').innerHTML = sel['終了'] ? '<p>選別配信は終了しました。反応した人には週 2 回の配信を続けています。</p>' + (na.length ? `<p class="note"><b>読めなかった情報があります</b>（${na.map(esc).join(' / ')}）。0 件という意味ではありません。</p>` : '') : [
           `<p>次の配信: <b>${esc(jst(sel['次の配信']))}</b>（予約 ${esc(sel['予約'])} 通 / 送信済み ${esc(sel['送信済み'])} 通）</p>`,
           `<p>宛先: ${(sel['list別'] || []).map((r) => `${esc(r.list)} <b>${esc(r['人数'])}</b>`).join(' / ')}（計 <b>${esc(sel['list合計'])}</b>）</p>`,
           `<p>実績: 送信 ${metric(sel['実績'], 'requests')} / 到達 ${metric(sel['実績'], 'delivered')} / 開封 ${metric(sel['実績'], '開封')} / bounce ${metric(sel['実績'], 'bounce')} / 配信停止 ${metric(sel['実績'], '配信停止')}</p>`,
@@ -5599,8 +5599,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
         $('mailReaction').innerHTML = [
           `<p>AK 送信候補 <b>${esc(rec['AK送信候補'])}</b> / 反応済み <b>${esc(rec['AK反応済み'])}</b> / もう送らない <b>${esc(rec['AK抑止'])}</b></p>`,
-          `<p>継続配信 list（${esc(rec['継続list名'])}）: <b>${esc(rec['継続list'])}</b> 人</p>`,
-          `<p class="note">反応した人は選別から自動で外れ、この list へ移ります。</p>`,
+          `<p>週 2 回の配信の宛先: <b>${esc(rec['継続list'])}</b> 人（配信停止などの人は送る直前に外れます）</p>`,
+          `<p class="note">反応した人は自動でこの宛先へ入ります。</p>`,
           `<p class="note">有料転換と売上はここにまだ出していません（数え方が未確定のため、
             推測値を出さない方針です）。確定したら同じ場所に足します。</p>`,
         ].join('');

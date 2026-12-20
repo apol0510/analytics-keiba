@@ -1,3 +1,13 @@
+# 📮 週 2 回の配信（AK Weekly）を Email API で送る（2026-12-20 MK 承認・MKD-0137 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | `docs/MARKETING_PLATFORM.md`「週 2 回の一斉配信」・`decisions.md` 2026-12-20 |
+| 実施 | `weeklyAudience.js`（宛先）・`weeklyMailSend.js`（予約と二重送信の防止）・`cron-sendgrid-weekly`・`sendgrid-webhook`・管理画面の数 |
+| 宛先 | 847 人を移した。送る人数は 752 人（12-19 の Single Send は 760 人。差は SendGrid が受け付け後に止めていた bounce など） |
+| 変えていない | 文面・宛先・曜日・時刻・回数・差出人・配信停止 |
+| 残り | merge → 最初の枠 12-23（水）19:00 JST の到達・開封を 12-19 の号と比べる → Marketing プランの解約を MK に聞く |
+
 # ✅ トップ等の最新の開催日の回収率を「月間累積回収率」に（2026-12-09 MK 指示 / **本番反映・確認済み**）
 
 | 項目 | 状態 |
