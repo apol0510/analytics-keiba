@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { selectTodaysEntries, entryHasDarkHorses, jstDateString } from './selectTodaysDarkHorses.js';
+import { selectTodaysEntries, entryHasDarkHorses, isZeroDarkHorseDay, jstDateString } from './selectTodaysDarkHorses.js';
 
 // darkHorses を n 頭持つレースを count 個並べた computer エントリを作る
 const mk = (date, venueCode, category, dhCounts) => ({
@@ -143,4 +143,25 @@ test('不正な Date / 非 Date は空文字（呼び出し側で 0 件になる
   assert.equal(jstDateString(null), '');
   assert.equal(jstDateString('2026-08-30'), '');
   assert.deepEqual(selectTodaysEntries([mk('2026-08-30', 'NII', 'jra', [1])], jstDateString(null)), []);
+});
+
+// ── 該当馬 0 頭の開催日（規則 2026-12-08・12-21 浦和で CI が誤って落ちた）──
+test('isZeroDarkHorseDay: 会場がそろい、ソースも成果物も該当馬 0 頭なら true', () => {
+  const day = [mk('2026-12-21', 'URA', 'nankan', [0, 0, 0])];
+  assert.equal(isZeroDarkHorseDay({ sourceEntries: day, artifactEntries: day, todayJst: '2026-12-21' }), true);
+});
+
+test('isZeroDarkHorseDay: prune の退行（会場が欠けた・中身が消えた）と開催なしは false', () => {
+  const T = '2026-12-21';
+  const zero = mk(T, 'URA', 'nankan', [0, 0]);
+  const has = mk(T, 'URA', 'nankan', [0, 1]);
+  const other = mk(T, 'CHU', 'jra', [0]);
+  const f = (sourceEntries, artifactEntries) => isZeroDarkHorseDay({ sourceEntries, artifactEntries, todayJst: T });
+  assert.equal(f([zero], []), false, '成果物から消えた');
+  assert.equal(f([zero, other], [zero]), false, '会場が 1 つ欠けた');
+  assert.equal(f([has], [zero]), false, 'ソースには該当馬がいる');
+  assert.equal(f([has], [has]), false, '該当馬がいる日');
+  assert.equal(f([], []), false, '開催なし');
+  assert.equal(f([mk('2026-12-20', 'URA', 'nankan', [0])], [mk('2026-12-20', 'URA', 'nankan', [0])]), false, '別の日');
+  assert.equal(f(null, undefined), false);
 });
