@@ -403,12 +403,12 @@ async function applyEmailEventLedger({ events, now }) {
   }
 
   // 🛡️ 書き込み先は `MARKETING_EVENT_SINK` の単一源に従う。
-  //    既定（未設定）は従来どおり Airtable のみ。`dual` で Blob と Redis カウンタを併記し、
+  //    既定（未設定）は従来どおり Airtable のみ。`dual` で Blob へも書き、
   //    `blob` で Airtable への行追加を止める（レコード上限対策）。
   //    ⚠️ Blob は **バッチごとに固有キーで新規作成のみ**。既存 blob を読んで書き戻さない
   //       （Premium Plus 実績画像で踏んだ read-modify-write 競合を持ち込まない）。
   const {
-    resolveEventSinkMode, writeEventBatch, toSinkEvent,
+    resolveEventSinkMode, writeEventBatch, recordSinkHealth, toSinkEvent,
   } = await import('../../src/lib/webhooks/emailEventSink.js');
   const sinkMode = resolveEventSinkMode(process.env);
 
@@ -444,15 +444,6 @@ async function applyEmailEventLedger({ events, now }) {
         hashFn: (s) => createHash('sha256').update(s, 'utf8').digest('hex'),
       });
       return blob.writeBatch({ events, receivedAtMs });
-    },
-    writeCounters: async (tally) => {
-      const { makeRedisCmd } = await import('../../src/lib/marketing/deliveryKeyStore.js');
-      const cmd = makeRedisCmd(process.env);
-      for (const [key, byType] of Object.entries(tally)) {
-        for (const [type, n] of Object.entries(byType)) {
-          await cmd(['HINCRBY', key, type, String(n)]);
-        }
-      }
     },
   });
 
@@ -513,19 +504,7 @@ async function applyEmailEventLedger({ events, now }) {
   //    ⚠️ ここが失敗しても webhook は落とさない（観測用であって本筋ではない）。
   try {
     const { makeRedisCmd } = await import('../../src/lib/marketing/deliveryKeyStore.js');
-    const redis = makeRedisCmd(process.env);
-    const k = 'ak:mkt:events:sink';
-    const bumps = [
-      ['mode_' + sinkMode, 1],
-      ['airtable_' + sink.airtable, 1],
-      ['blob_' + sink.blob, 1],
-      ['counters_' + sink.counters, 1],
-    ];
-    for (const [field, n] of bumps) await redis(['HINCRBY', k, field, String(n)]);
-    if (sink.degraded.length > 0) {
-      await redis(['HSET', k, 'last_degraded', sink.degraded.join(',')]);
-    }
-    if (sink.blobKey) await redis(['HSET', k, 'last_blob_written_at', new Date().toISOString()]);
+    await recordSinkHealth({ redisCmd: makeRedisCmd(process.env), sinkMode, sink });
   } catch {
     // 観測できないだけ。本処理は続ける
   }
@@ -535,7 +514,7 @@ async function applyEmailEventLedger({ events, now }) {
     ...base,
     ...airtableResult,
     sink: {
-      mode: sinkMode, airtable: sink.airtable, blob: sink.blob, counters: sink.counters,
+      mode: sinkMode, airtable: sink.airtable, blob: sink.blob,
       engagementSignal,
       deliveryIndex,
     },

@@ -235,3 +235,71 @@ test('【重要】click は履歴に作らない（観測していないもの�
   const row = toHistoryRow({ deliveryKey: K1, entry: { deliveredAtMs: NOW } });
   assert.equal('clicked' in row, false);
 });
+
+// ── 定期 cron 用の写し（readCached）────────────────────────────
+function cachedRedis() {
+  const strings = new Map();
+  const base = fakeRedis();
+  const ops = [];
+  const cmd = async (args) => {
+    const op = args[0];
+    ops.push(op);
+    if (op === 'MGET') return args.slice(1).map((k) => strings.get(k) ?? null);
+    if (op === 'INCR') { const n = Number(strings.get(args[1]) || 0) + 1; strings.set(args[1], String(n)); return n; }
+    if (op === 'SET') { strings.set(args[1], args[2]); return 'OK'; }
+    return base(args);
+  };
+  return { cmd, ops, strings };
+}
+
+test('readCached: 索引が変わらなければ 2 回目は 1 コマンド・read と同じ結果', async () => {
+  const r = cachedRedis();
+  const idx = createDeliveryEventIndex({ cmd: r.cmd });
+  await idx.fold({ events: [{ type: 'open', atMs: NOW, deliveryKey: K1, providerEventId: 'e1' }], nowMs: NOW });
+  const first = await idx.readCached([K1, K2]);
+  r.ops.length = 0;
+  const second = await idx.readCached([K2, K1]);
+  assert.deepEqual(r.ops, ['MGET']);
+  assert.deepEqual(second, first);
+  assert.deepEqual(second, await idx.read([K1, K2]));
+});
+
+test('readCached: 新しい開封が入ったら写しを使わず読み直す', async () => {
+  const r = cachedRedis();
+  const idx = createDeliveryEventIndex({ cmd: r.cmd });
+  assert.equal((await idx.readCached([K1, K2])).byKey.size, 0);
+  await idx.fold({ events: [{ type: 'open', atMs: NOW, deliveryKey: K2, providerEventId: 'e1' }], nowMs: NOW });
+  assert.equal((await idx.readCached([K1, K2])).byKey.get(K2).firstOpenAtMs, NOW);
+});
+
+test('readCached: 読んでいる途中に書き込まれたら、その写しは次回使わない', async () => {
+  const r = cachedRedis();
+  const idx = createDeliveryEventIndex({ cmd: r.cmd });
+  let injected = false;
+  const racing = createDeliveryEventIndex({
+    cmd: async (args) => {
+      const out = await r.cmd(args);
+      if (args[0] === 'HMGET' && !injected) {
+        injected = true;
+        await idx.fold({ events: [{ type: 'delivered', atMs: NOW, deliveryKey: K1 }], nowMs: NOW });
+      }
+      return out;
+    },
+  });
+  assert.equal((await racing.readCached([K1, K2])).byKey.size, 0);
+  assert.equal((await idx.readCached([K1, K2])).byKey.get(K1).deliveredAtMs, NOW);
+});
+
+test('readCached: 読めないときは未計測のまま返し、写しも置かない', async () => {
+  const sets = [];
+  const idx = createDeliveryEventIndex({
+    cmd: async (args) => {
+      if (args[0] === 'SET') sets.push(args);
+      if (args[0] === 'MGET') return [null, null];
+      throw new Error('down');
+    },
+  });
+  const res = await idx.readCached([K1, K2]);
+  assert.equal(res.ok, false);
+  assert.equal(sets.length, 0);
+});
