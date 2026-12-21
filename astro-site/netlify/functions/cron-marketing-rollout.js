@@ -580,6 +580,35 @@ export function checkDispatchProgress({ watch, byId }) {
 /**
  * 1 tick。**テストからはここを呼ぶ**（I/O は依存注入で差し替えられる）。
  */
+/** 緊急停止中の結果（副作用なし） */
+function killedResult() {
+  return {
+    ok: true,
+    action: TICK_ACTION.SKIP,
+    reason: ROLLOUT_BLOCK.KILLED,
+    campaignId: ROLLOUT_CAMPAIGN_ID,
+    sideEffects: 'none',
+    notice: '緊急停止中です。付与・キュー登録・送信起動をすべて行いません'
+      + '（起動済みの送信は走り切ることがあります）。',
+  };
+}
+
+/**
+ * 緊急停止中なら、tick 鍵を取る前に終わる（読み取り 1 回だけ）。
+ *
+ * 停止中も 5 分ごとに鍵の取得・解放を繰り返し、Upstash の課金だけが増えていた（2026-12-21）。
+ * 停止が確認できないとき（読めない・停止していない）は `null` を返し、従来どおり鍵を取って進む。
+ */
+export async function peekKilledRollout({ env = process.env } = {}) {
+  if (!isRolloutEnabled(env)) return null;
+  try {
+    const loaded = await createRolloutStore({ cmd: makeRedisCmd(env) }).load(STATE_KEY);
+    return normalizeRolloutState(loaded.state).killed === true ? killedResult() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function runRolloutTick({ env = process.env, now = Date.now(), dryRun = false } = {}) {
   // ── ゲート（既定は全部閉じている）──────────────────────────
   if (!isRolloutEnabled(env)) {
@@ -608,15 +637,7 @@ export async function runRolloutTick({ env = process.env, now = Date.now(), dryR
   //       送信経路そのものを閉じる最終手段は
   //       `MARKETING_CAMPAIGN_DISPATCH_ENABLED` を外して redeploy すること。
   if (state.killed === true) {
-    const killed = {
-      ok: true,
-      action: TICK_ACTION.SKIP,
-      reason: ROLLOUT_BLOCK.KILLED,
-      campaignId: ROLLOUT_CAMPAIGN_ID,
-      sideEffects: 'none',
-      notice: '緊急停止中です。付与・キュー登録・送信起動をすべて行いません'
-        + '（起動済みの送信は走り切ることがあります）。',
-    };
+    const killed = killedResult();
     log(killed);
     return killed;
   }
@@ -1511,6 +1532,10 @@ export default async function handler(req) {
    *    鍵が取れなければ**何もせずに終わる**（副作用ゼロ）。
    * ⚠️ 下見（dryRun）は書かないので鍵を取らない。
    */
+  if (!dryRun) {
+    const killed = await peekKilledRollout({ env: process.env });
+    if (killed) { log(killed); return json(200, killed); }
+  }
   let lock = null;
   let token = null;
   const lockId = `tick:${ROLLOUT_CAMPAIGN_ID}`;
