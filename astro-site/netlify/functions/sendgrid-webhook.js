@@ -19,6 +19,7 @@
  */
 
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
+import { toBlacklistBounceType } from '../../src/lib/webhooks/blacklistBounceType.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'sendgrid-webhook' });
 import { config } from 'dotenv';
@@ -704,7 +705,7 @@ async function updateExistingRecord(record, bounceInfo) {
   const updateData = {
     fields: {
       BounceCount: newBounceCount,
-      BounceType: bounceInfo.type,
+      BounceType: toBlacklistBounceType(bounceInfo),
       Status: newStatus,
       Notes: `${record.fields.Notes || ''}\nWebhook ${new Date().toISOString()}: ${bounceInfo.reason}`
     }
@@ -741,7 +742,7 @@ async function createNewRecord(email, bounceInfo, originalEvent) {
     fields: {
       Email: email,
       BounceCount: 1,
-      BounceType: bounceInfo.type,
+      BounceType: toBlacklistBounceType(bounceInfo),
       Status: bounceInfo.type === 'hard' || bounceInfo.severity === 'critical' ? 'HARD_BOUNCE' : 'SOFT_BOUNCE',
       AddedAt: new Date().toISOString().split('T')[0],
       Notes: `Webhook bounce: ${bounceInfo.reason} - Event: ${originalEvent.event}`
