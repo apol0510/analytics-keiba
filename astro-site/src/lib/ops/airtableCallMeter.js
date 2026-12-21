@@ -20,6 +20,8 @@
  * - URL・本文・レコード ID は記録しない（回数だけ）。
  */
 
+import { mirrorFetchResponse } from './airtableMirror.js';
+
 export const METER_KEY_PREFIX = 'ak:ops:airtable-calls:v1:';
 const METER_TTL_SEC = 120 * 86400;
 const INSTALLED = Symbol.for('ak.airtableCallMeter.installed');
@@ -99,7 +101,10 @@ export function installAirtableCallMeter(opts = {}) {
     if (!isAirtableApiUrl(input)) return original(input, init);
     const counting = countAirtableCalls(source, 1, { env, fetchImpl: original }).catch(() => false);
     try {
-      return await original(input, init);
+      const res = await original(input, init);
+      // 書き込みは Cloudflare D1 の写しへも送る（読み取りは素通り・失敗しても本体は止めない）
+      await mirrorFetchResponse(input, init, res, { env, fetchImpl: original });
+      return res;
     } finally {
       await counting;
     }
