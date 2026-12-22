@@ -66,21 +66,23 @@ export async function countAirtableCalls(source, n = 1, opts = {}) {
   const doFetch = opts.fetchImpl || globalThis.__akOriginalFetch || globalThis.fetch;
   if (!cfg || typeof doFetch !== 'function' || !(n > 0)) return false;
   const key = `${METER_KEY_PREFIX}${jstDay(opts.nowMs)}`;
+  // Upstash は 1 コマンドごとに課金される。寿命は、その日その処理の 1 回目（返り値 = n）にだけ付ける
+  const send = (command) => doFetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(command),
+    // ⚠️ 素の `AbortSignal` と書かない（必ず globalThis 経由）。esbuild は同梱した
+    // abort-controller の `class AbortSignal` を `AbortSignal2` に改名してしまい、
+    // airtable SDK 内の node-fetch v2 が constructor.name で弾いて全 Airtable 呼び出しが落ちる
+    // （2026-10-05〜06 の全会員ログイン不能。airtableAbortSignalBundle.guard.test.mjs で固定）。
+    signal: globalThis.AbortSignal?.timeout ? globalThis.AbortSignal.timeout(800) : undefined,
+  });
   try {
-    const res = await doFetch(`${cfg.url}/pipeline`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify([
-        ['HINCRBY', key, String(source || 'unknown'), String(n)],
-        ['EXPIRE', key, String(METER_TTL_SEC)],
-      ]),
-      // ⚠️ 素の `AbortSignal` と書かない（必ず globalThis 経由）。esbuild は同梱した
-      // abort-controller の `class AbortSignal` を `AbortSignal2` に改名してしまい、
-      // airtable SDK 内の node-fetch v2 が constructor.name で弾いて全 Airtable 呼び出しが落ちる
-      // （2026-10-05〜06 の全会員ログイン不能。airtableAbortSignalBundle.guard.test.mjs で固定）。
-      signal: globalThis.AbortSignal?.timeout ? globalThis.AbortSignal.timeout(800) : undefined,
-    });
-    return res.ok;
+    const res = await send(['HINCRBY', key, String(source || 'unknown'), String(n)]);
+    if (!res.ok) return false;
+    const body = await res.json().catch(() => null);
+    if (body && Number(body.result) === n) await send(['EXPIRE', key, String(METER_TTL_SEC)]).catch(() => null);
+    return true;
   } catch {
     return false;
   }

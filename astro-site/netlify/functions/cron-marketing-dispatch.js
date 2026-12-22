@@ -39,7 +39,7 @@ import {
 } from '../../src/lib/marketing/autoDispatchPlan.js';
 import { isMarketingDispatchEnabled, MARKETING_JOB_ID_PREFIX } from '../../src/lib/marketing/marketingDispatchGate.js';
 import { handler as dispatchHandler, resolveDispatchSecret } from './marketing-campaign-dispatch.js';
-import { makeRedisCmd, makeRedisPipeline } from '../../src/lib/marketing/deliveryKeyStore.js';
+import { makeRedisCmd } from '../../src/lib/marketing/deliveryKeyStore.js';
 import {
   createDispatchLock, TICK_LOCK_ROOT, LOCK_FAIL, isSafeJobId,
 } from '../../src/lib/marketing/dispatchLock.js';
@@ -102,35 +102,21 @@ async function fetchPendingMarketingJobs({ KEY, BASE, limit }) {
 /**
  * 「送る相手が 0 人」だったジョブの再開時刻を読む（読めなければ空＝普通に見る）。
  *
- * ⚠️ 候補は最大 `CANDIDATE_LIMIT` 件あるので、**1 リクエストにまとめる**（pipeline）。
- *    1 件ずつ GET すると tick あたり数百往復になる。
+ * ⚠️ 候補は最大 `CANDIDATE_LIMIT` 件あるので、**1 コマンド（MGET）にまとめる**（Upstash は 1 コマンドごとに課金）。
  * ⚠️ 読めないときは「冷却なし」として扱う。冷却は**順番の都合**でしかなく、
  *    読めなくても送信可否・冪等性には影響しない（dry-run が最終判断）。
  */
-async function readCooldowns({ pipeline, cmd, jobIds }) {
+async function readCooldowns({ cmd, jobIds }) {
   const out = new Map();
-  const ids = jobIds.filter(Boolean);
-  if (ids.length === 0) return out;
-  const take = (raw, jobId) => {
-    const until = Number(raw && typeof raw === 'object' ? raw.result : raw);
-    if (Number.isFinite(until)) out.set(jobId, until);
-  };
-  if (typeof pipeline === 'function') {
-    try {
-      const res = await pipeline(ids.map((jobId) => ['GET', `${COOLDOWN_ROOT}${jobId}`]));
-      const rows = Array.isArray(res) ? res : [];
-      ids.forEach((jobId, i) => take(rows[i], jobId));
-      return out;
-    } catch { /* pipeline が使えなければ 1 件ずつへ落とす */ }
-  }
-  if (!cmd) return out;
-  for (const jobId of ids) {
-    try {
-      // eslint-disable-next-line no-await-in-loop -- pipeline が使えないときの退避経路
-      const v = await cmd(['GET', `${COOLDOWN_ROOT}${jobId}`]);
-      take(v, jobId);
-    } catch { /* 読めなければ「冷却なし」 */ }
-  }
+  if (!cmd || jobIds.length === 0) return out;
+  try {
+    const rows = await cmd(['MGET', ...jobIds.map((jobId) => `${COOLDOWN_ROOT}${jobId}`)]);
+    jobIds.forEach((jobId, i) => {
+      const raw = Array.isArray(rows) ? rows[i] : null;
+      const until = Number(raw);
+      if (raw !== null && raw !== undefined && Number.isFinite(until)) out.set(jobId, until);
+    });
+  } catch { /* 読めなければ「冷却なし」 */ }
   return out;
 }
 
@@ -158,40 +144,76 @@ async function callDispatchDryRun({ jobId }) {
 }
 
 /**
- * 1 tick。**テストからはここを呼ぶ**（HTTP の器を挟まない）。
+ * 送信待ちジョブを読んで、この tick で起動するものを決める（**読むだけ**）。
+ * 起動するものが無い・進めないときは `idle` に tick の結果を入れて返す。
  */
-export async function runAutoDispatchTick({ env = process.env, now = Date.now() } = {}) {
+async function loadDispatchPlan({ env, now }) {
   // ── ゲート（既定は閉じている。閉じていれば Airtable にも触らない）──────────
   if (!isMarketingDispatchEnabled(env)) {
-    return { ok: false, abort: 'dispatch_disabled', sideEffects: 'none' };
+    return { idle: { ok: false, abort: 'dispatch_disabled', sideEffects: 'none' } };
   }
   const KEY = env.AIRTABLE_API_KEY;
   const BASE = env.AIRTABLE_BASE_ID;
-  if (!KEY || !BASE) return { ok: false, abort: 'airtable_not_configured', sideEffects: 'none' };
+  if (!KEY || !BASE) return { idle: { ok: false, abort: 'airtable_not_configured', sideEffects: 'none' } };
   const site = String(env.URL || env.DEPLOY_URL || '').replace(/\/$/, '');
   const secret = env.MARKETING_DISPATCH_SECRET || env.MARKETING_ADMIN_SECRET
     || env.PREMIUM_PLUS_ADMIN_SECRET;
-  if (!site || !secret) return { ok: false, abort: 'dispatch_not_configured', sideEffects: 'none' };
+  if (!site || !secret) return { idle: { ok: false, abort: 'dispatch_not_configured', sideEffects: 'none' } };
 
   let rows;
   try {
     rows = await fetchPendingMarketingJobs({ KEY, BASE, limit: CANDIDATE_LIMIT });
   } catch (e) {
     // ⚠️ 読めないときは**何も起動しない**（分からないまま送らない）
-    return { ok: false, abort: 'jobs_unreadable', detail: String((e && e.message) || 'unknown'), sideEffects: 'none' };
+    return { idle: { ok: false, abort: 'jobs_unreadable', detail: String((e && e.message) || 'unknown'), sideEffects: 'none' } };
   }
 
   let cmd = null;
-  let pipeline = null;
   try { cmd = makeRedisCmd(env); } catch { cmd = null; }
-  try { pipeline = makeRedisPipeline(env); } catch { pipeline = null; }
   const cooldownUntilByJobId = await readCooldowns({
-    pipeline, cmd, jobIds: rows.map((r) => String(((r && r.fields) || {}).JobId || '')).filter(Boolean),
+    cmd, jobIds: rows.map((r) => String(((r && r.fields) || {}).JobId || '')).filter(Boolean),
   });
 
   const plan = planAutoDispatch({
     jobs: rows, maxJobs: resolveMaxJobsPerTick(env), cooldownUntilByJobId, nowMs: now,
   });
+
+  if (plan.start.length === 0) {
+    return { idle: tickResult({ plan, started: 0, nothingToSend: 0, failures: [] }) };
+  }
+  return { idle: null, plan, cmd, site, secret };
+}
+
+/** tick の要約をログへ出し、結果を返す */
+function tickResult({ plan, started, nothingToSend, failures }) {
+  const summary = summarizeAutoDispatch({
+    planned: plan.start.length, started, skipped: plan.skipped.length, nothingToSend,
+  });
+  if (failures.length > 0) summary['起動失敗'] = failures.length;
+  log({ ...summary, 候補: plan.candidates, 見送り内訳: plan.skippedByReason });
+  return {
+    ok: true,
+    candidates: plan.candidates,
+    planned: plan.start.length,
+    started,
+    nothingToSend,
+    skipped: plan.skipped.length,
+    skippedByReason: plan.skippedByReason,
+    failures,
+    sideEffects: started > 0 ? 'dispatch_started' : 'none',
+    note: 'ジョブの起動だけを行う。誰に送るかは dispatcher の送信直前再検証が決める。',
+  };
+}
+
+/**
+ * 1 tick。**テストからはここを呼ぶ**（HTTP の器を挟まない）。
+ */
+export async function runAutoDispatchTick({ env = process.env, now = Date.now() } = {}) {
+  const loaded = await loadDispatchPlan({ env, now });
+  if (loaded.idle) return loaded.idle;
+  const {
+    plan, cmd, site, secret,
+  } = loaded;
 
   let started = 0;
   let nothingToSend = 0;
@@ -234,24 +256,7 @@ export async function runAutoDispatchTick({ env = process.env, now = Date.now() 
     }
   }
 
-  const summary = summarizeAutoDispatch({
-    planned: plan.start.length, started, skipped: plan.skipped.length, nothingToSend,
-  });
-  if (failures.length > 0) summary['起動失敗'] = failures.length;
-  log({ ...summary, 候補: plan.candidates, 見送り内訳: plan.skippedByReason });
-
-  return {
-    ok: true,
-    candidates: plan.candidates,
-    planned: plan.start.length,
-    started,
-    nothingToSend,
-    skipped: plan.skipped.length,
-    skippedByReason: plan.skippedByReason,
-    failures,
-    sideEffects: started > 0 ? 'dispatch_started' : 'none',
-    note: 'ジョブの起動だけを行う。誰に送るかは dispatcher の送信直前再検証が決める。',
-  };
+  return tickResult({ plan, started, nothingToSend, failures });
 }
 
 /** Netlify Functions **v2** のエントリ（`export const config` が効くのはこの形式だけ） */
@@ -262,7 +267,14 @@ export default async function handler(req) {
    * ⚠️ **同じ tick を重ねて走らせない。** 同じジョブへ並行して dispatch を起動すると、
    *    `alreadySent` は「起動時点のスナップショット」なので**二重送信の余地**ができる。
    *    鍵が取れなければ何もせずに終わる（副作用ゼロ）。
+   *
+   * 起動するものが無い tick は、鍵を取らずに終わる（鍵の取得・解放は 1 回 5 コマンドの課金）。
+   * 起動するものがあるときだけ鍵を取り、**鍵の中で読み直して**から起動する。
    */
+  try {
+    const { idle } = await loadDispatchPlan({ env: process.env, now: Date.now() });
+    if (idle) return json(200, idle);
+  } catch { /* 判断できなければ従来どおり鍵を取って進む */ }
   let lock = null;
   let token = null;
   const lockId = 'tick:auto-dispatch';
