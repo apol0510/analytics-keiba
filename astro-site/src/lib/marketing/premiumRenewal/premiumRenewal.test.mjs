@@ -5,8 +5,7 @@
  * 配信停止・バウンス・suppression / 二重送信防止・冪等性 / 本文の価格が /pricing/ と一致 /
  * 更新率・復帰率の集計 / Light と名前空間・env・cron が分かれていること を固定する。
  *
- * MK 2026-12-07: 7/31 版へ回帰。/pricing/ の Premium 月払いが 7/31 版の銀行振込 ¥18,000 に戻ったので、
- * 本文の検査は「カード月額の申込が無い間は実送信しない」を明示して確かめる形に書き換えた。
+ * 2026-12-24: 本文を 7/31 版の /pricing/ にある Premium 年払い ¥49,800（銀行振込）に合わせた。
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,18 +13,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   isPaidPremiumMonthly, stageFor, stillSendable, deliveryKeyFor, claimKeyFor, SKIP, STAGE,
-  PREMIUM_RENEWAL_CAMPAIGN_TYPE, PREMIUM_MONTHLY_YEN,
+  PREMIUM_RENEWAL_CAMPAIGN_TYPE,
 } from './premiumRenewalPolicy.js';
 import { renderPremiumRenewalEmail, PREMIUM_RENEWAL_CTA_URL } from './premiumRenewalEmail.js';
-import { runPremiumRenewal, resolveMode, MODE } from './premiumRenewalRunner.js';
+import { runPremiumRenewal, resolveMode, MODE, CUSTOMER_FIELDS } from './premiumRenewalRunner.js';
 import { summarizePremiumRenewalOutcomes } from './premiumRenewalReport.js';
 import { deliveryKeyFor as lightKeyFor, claimKeyFor as lightClaimFor, LIGHT_RENEWAL_CAMPAIGN_TYPE } from '../lightRenewal/lightRenewalPolicy.js';
 import { clearProviderSuppressionCache } from '../providerSuppression.js';
-import { MONTHLY_PROVIDER_LABEL } from '../../billing/monthlySalesChannel.js';
-import { ACTIVE_SUBSCRIPTION_PROVIDER } from '../../billing/cardSales.js';
-/** 月額の決済代行名は受付先（ACTIVE）の名前（2026-10-15 PayPal → 2026-11-02 MK 確定で Paddle）*/
-const PROVIDER = MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER];
-
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const NOW = Date.parse('2026-10-01T03:00:00Z'); // JST 2026-10-01 12:00
@@ -81,35 +75,45 @@ test('Light と名前空間が分かれている（同じ会員・周期でも�
   assert.equal(PREMIUM_RENEWAL_CAMPAIGN_TYPE, 'premium-renewal:v1');
 });
 
-test('本文: 価格は Stripe の Premium 月額と同じ・割引や特典を書かない・ログイン経由の /pricing/（7/31 版の /pricing/ にカード月額が無い間は実送信しない）', async () => {
-  const pricing = readFileSync(`${ROOT}src/pages/pricing.astro`, 'utf8');
-  const { planById } = await import('../../billing/stripePlans.js');
-  assert.equal(planById('premium').amountYen, PREMIUM_MONTHLY_YEN, 'Stripe の Premium 月額と本文の金額がずれている');
-  // 2026-10-11 MK 確定: 新規の月払いは全面停止（/pricing/ に月額の申込ボタンは無い）。
-  // この本文は Stripe 月額を案内するため、月払いが閉じている間は cron が実送信しない（dry-run 固定）ことを固定する。
-  const { MONTHLY_SALES_OPEN } = await import('../../billing/stripePlans.js');
-  // MK 2026-12-07: 7/31 版へ回帰。/pricing/ の Premium 月払いは 7/31 版の銀行振込 ¥18,000（236d7e72）で、
-  //   カード月額（この本文が案内する ¥4,980）の申込は無い。よってこの本文は実送信しない（dry-run 固定）ことを固定する。
-  assert.equal(MONTHLY_SALES_OPEN, false, 'カード月額の申込が無いのに案内メールを実送信できる');
-  assert.doesNotMatch(pricing, /data-checkout=/);
-  const cron = readFileSync(`${ROOT}netlify/functions/cron-premium-renewal-reminder.js`, 'utf8');
-  assert.match(cron, /const sales = await resolveMonthlySalesChannel\(process\.env\);/);
-  assert.match(cron, /const mode = gateModeOnStripeSales\(resolveMode\(process\.env\), sales\);/);
-  assert.match(pricing, /openBankModal\('Premium Monthly', 18000, 'monthly'\)/, '7/31 版の Premium 月払い（銀行振込）が /pricing/ に無い');
+test('本文: 案内は /pricing/ にある Premium 年払い ¥49,800（銀行振込）だけ・ボタンは 1 つ・ログイン経由の /pricing/', () => {
+  const pricing = readFileSync(`${ROOT}src/pages/pricing.astro`, 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\{false && \([\s\S]*?\n\s*\)\}/g, '');
+  const tagged = 'https://analytics.keiba.link/login/?next=%2Fpricing%2F&utm_source=ak_mail&utm_medium=email&utm_campaign=premium-renewal';
+  assert.equal(PREMIUM_RENEWAL_CTA_URL, 'https://analytics.keiba.link/login/?next=/pricing/');
   for (const stage of [STAGE.PRE, STAGE.POST]) {
     const m = renderPremiumRenewalEmail({ stage, cycle: '2026-10-05', name: '山田' });
-    assert.ok(m.text.includes(`¥4,980／月・中央＋南関・クレジットカードで毎月自動更新・決済代行：${PROVIDER}`));
-    assert.equal(/Stripe/.test(m.text + m.html + m.subject), false, '案内文に Stripe を出さない（月額は受付先の決済会社）');
-    assert.match(m.text, /中央版・南関版（各 ¥2,980／月）/);
-    assert.equal(/Light/.test(m.text), false, 'Premium 会員向けに Light を案内している');
-    assert.equal(/18,000|銀行振込で/.test(m.text), false, '販売終了した月払いの案内が残っている');
-    const tagged = 'https://analytics.keiba.link/login/?next=%2Fpricing%2F&utm_source=ak_mail&utm_medium=email&utm_campaign=premium-renewal';
-    assert.ok(m.html.includes(`href="${tagged.replace(/&/g, '&amp;')}"`) && m.text.includes(tagged), 'CTA は utm（premium-renewal）付きのログイン経由 /pricing/（#893）');
-    assert.equal(/44,820|49,800|割引|特典|OFF/.test(m.text + m.subject), false, '書いていない価格・特典を書いている');
+    const all = `${m.subject}\n${m.text}\n${m.html}`;
+    for (const body of [m.text, m.html]) {
+      assert.match(body, /Premium 年払い ¥49,800／年（月額換算 ¥4,150）/);
+      assert.match(body, /お支払いは銀行振込です/);
+      assert.match(body, /①お振込み → ②料金ページの報告フォームをご送信 → ③入金確認後、ご利用開始/);
+    }
+    // 書いてある価格はすべて料金ページに出ている
+    const prices = new Set(all.match(/¥[\d,]+/g));
+    assert.deepEqual([...prices].sort(), ['¥4,150', '¥49,800']);
+    for (const p of prices) assert.ok(pricing.includes(p), `${p} が /pricing/ に無い`);
+    assert.match(pricing, /openBankModal\('Premium Annual', 49800, 'annual'\)/);
+    // 料金ページに無い月額・カード・会場版、Light、契約の種類は書かない
+    assert.equal(/4,980|2,980|18,000|クレジットカード|自動更新|決済代行|Stripe|PayPal|Paddle|中央版|南関版|月払い|Light|割引|特典/.test(all), false);
+    const href = `href="${tagged.replace(/&/g, '&amp;')}"`;
+    assert.equal(m.html.split(href).length - 1, 1, 'ボタンは 1 つ（utm 付き・#893）');
+    assert.ok(m.text.includes(tagged));
     assert.match(m.html, /\{\{unsubscribeUrl\}\}/);
   }
   assert.match(renderPremiumRenewalEmail({ stage: STAGE.PRE, cycle: '2026-10-05' }).subject, /10月5日まで/);
-  assert.match(renderPremiumRenewalEmail({ stage: STAGE.POST, cycle: '2026-09-25' }).subject, /終了/);
+  assert.match(renderPremiumRenewalEmail({ stage: STAGE.POST, cycle: '2026-09-25' }).text, /2026年9月25日 で終了しました/);
+});
+
+test('月額のカード受付の開閉で送信を止めない（案内は銀行振込の年払いだけ）・モードは専用の env のまま', () => {
+  const cron = readFileSync(`${ROOT}netlify/functions/cron-premium-renewal-reminder.js`, 'utf8');
+  assert.match(cron, /const mode = resolveMode\(process\.env\);/);
+  assert.equal(/resolveMonthlySalesChannel|gateModeOnStripeSales/.test(cron), false);
+});
+
+test('会場別の契約（中央のみ・南関のみ・MKD-0001）へ両会場 ¥49,800 の案内を送らない（未知の値も送らない・空と両会場は送る）', () => {
+  for (const v of ['jra', 'nankan', ' JRA ', 'unknown']) assert.equal(isPaidPremiumMonthly(PAID({ VenueAccess: v })).reason, SKIP.VENUE_ONLY, v);
+  for (const v of ['', undefined, null, 'all']) assert.equal(isPaidPremiumMonthly(PAID({ VenueAccess: v })).ok, true, String(v));
+  // 判定に使う列を Airtable から読んでいる（読まないと空 = 銀行振込・両会場と誤る）
+  for (const f of ['PaymentMethod', 'VenueAccess']) assert.ok(CUSTOMER_FIELDS.includes(f), f);
 });
 
 // ── 実行（偽の fetch / Redis・ネットワークに出ない）────────

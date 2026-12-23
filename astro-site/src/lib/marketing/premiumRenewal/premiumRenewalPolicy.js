@@ -8,12 +8,13 @@
  *   - 時期: 期限の 1〜7 日前（PRE）と、失効後 3〜30 日（POST）。周期（有効期限）ごとに各 1 回
  *   - 更新・再開（有効期限が延びた）・年払い等への切り替え（PlanType が変わった）の後は送らない
  *   - 配信停止・バウンス・suppression・退会申請・停止中は送らない
- *   - 料金・権利・販売条件は変えない（本文は /pricing/ に出ている Stripe 月額 Premium ¥4,980・中央版／南関版 ¥2,980 と年払いだけを書く・2026-10-02〜）
+ *   - 料金・権利・販売条件は変えない（本文は /pricing/ に出ている Premium 年払い ¥49,800・銀行振込だけを書く・2026-12-24〜）
+ *   - 会場別の契約（VenueAccess = jra / nankan・MKD-0001）は料金が違うので、¥49,800 の本文を送らない
  *
  * 時期・周期・送信直前の再判定の考え方は Light と同じ（共通の日付関数を再利用する）。
  */
 import { createHash } from 'node:crypto';
-import { normalizePlan } from '../../auth/planNormalization.js';
+import { normalizePlan, normalizeVenueAccess } from '../../auth/planNormalization.js';
 import {
   STAGE, STEP_NUMBER, PRE_WINDOW, POST_WINDOW, EXCLUDED_STATUSES, jstDate, parseCycle, daysBetween, addDays,
 } from '../lightRenewal/lightRenewalPolicy.js';
@@ -28,12 +29,6 @@ export const PREMIUM_RENEWAL_CAMPAIGN_TYPE = `${PREMIUM_RENEWAL_CAMPAIGN_ID}:v${
 
 /** 失効後に案内する日数（POST の窓の上限と同じ）。この日を過ぎた周期は「失効」として数える */
 export const PREMIUM_POST_DAYS = POST_WINDOW.max;
-/**
- * /pricing/ の Premium 月額（2026-10-02〜 Stripe 定期購読 ¥4,980・クレジットカード自動更新）。
- * 金額の正本は `src/lib/billing/stripePlans.js`。ずれはテストで検知する。
- * （旧: 銀行振込の Premium 月払い ¥18,000／30日。販売終了）
- */
-export const PREMIUM_MONTHLY_YEN = 4980;
 
 export const SKIP = Object.freeze({
   NOT_PREMIUM: 'not_premium',
@@ -46,12 +41,16 @@ export const SKIP = Object.freeze({
   WITHDRAWAL: 'withdrawal_requested',
   UNSUBSCRIBED: 'unsubscribed',
   INVALID_EMAIL: 'invalid_email',
+  /** 会場別（中央のみ・南関のみ）と VenueAccess が読めない会員。本文の料金・会場が契約と違うため送らない */
+  VENUE_ONLY: 'venue_only',
   NO_EXPIRY: 'no_expiry',
   OUT_OF_WINDOW: 'out_of_window',
 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
+/** 両会場の契約か（VenueAccess 空 = 両会場。片方だけ・未知の値は false = fail closed） */
+const isAllVenues = (v) => isBlank(v) || (normalizeVenueAccess(v) || []).length === 2;
 const isTrue = (v) => v === true || String(v).trim().toLowerCase() === 'true';
 
 /** 対象者か（周期・時期は見ない）。{ok, reason} */
@@ -62,6 +61,7 @@ export function isPaidPremiumMonthly(fields = {}) {
   // ⚠️ Stripe・PayPal（月額の定期課金）会員の `有効期限` は毎月の請求で自動的に延びる。ここで拾うと**毎月**「期限が近い」が届く。
   // Paddle の定期課金（2026-11-02〜）も同じく自動で延びる
   if (['stripe', 'paypal', 'paddle'].includes(String(f.PaymentMethod || '').trim().toLowerCase())) return { ok: false, reason: SKIP.STRIPE_AUTO_RENEW };
+  if (!isAllVenues(f.VenueAccess)) return { ok: false, reason: SKIP.VENUE_ONLY };
   if (isBlank(f.PaidAt)) return { ok: false, reason: SKIP.NOT_PAID };
   if (EXCLUDED_STATUSES.includes(String(f.Status || '').trim().toLowerCase())) return { ok: false, reason: SKIP.EXCLUDED_STATUS };
   if (isTrue(f.ForceLogout)) return { ok: false, reason: SKIP.FORCE_LOGOUT };

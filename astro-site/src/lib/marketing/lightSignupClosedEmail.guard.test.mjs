@@ -136,7 +136,7 @@ test('Stripe live 決済が無効な間は live 送信を dry-run に落とす�
   assert.equal(gateModeOnStripeSales('off', { open: true }), 'off', '広げる方向に変えない');
   assert.equal(gateModeOnStripeSales('dry-run', { open: true }), 'dry-run');
 
-  for (const f of ['netlify/functions/cron-premium-renewal-reminder.js', 'netlify/functions/cron-light-renewal-reminder.js']) {
+  for (const f of ['netlify/functions/cron-light-renewal-reminder.js']) {
     const s = read(f);
     assert.match(s, /gateModeOnStripeSales\(resolveMode\(process\.env\), sales\)/, f);
     // 2026-10-20: 経路判定（PayPal 定期課金 / Stripe）は monthlySalesChannel に集約。Stripe の判定はその中で checkStripeLiveSales を使う
@@ -156,16 +156,15 @@ test('有料 Light 会員の更新メール: 主導線は同額 Premium ¥4,980�
   assert.equal(/Light を続ける|Lightを続ける|Light のままご利用/.test(s), false);
 });
 
-test('Premium 更新メール: 3 プラン（中央版・南関版・Premium）を案内し、Light を案内しない', async () => {
+test('Premium 更新メール: 料金ページの Premium 年払いを案内し、Light・販売していない月額を案内しない', async () => {
   const { renderPremiumRenewalEmail } = await import('./premiumRenewal/premiumRenewalEmail.js');
   const { STAGE } = await import('./premiumRenewal/premiumRenewalPolicy.js');
   for (const stage of [STAGE.PRE, STAGE.POST]) {
     const { subject, text } = renderPremiumRenewalEmail({ stage, cycle: '2026-10-20', name: 'テスト' });
     const all = `${subject}\n${text}`;
-    assert.match(all, /¥4,980／月・中央＋南関/, stage);
-    assert.match(all, /中央版・南関版（各 ¥2,980／月）/, stage);
+    assert.match(all, /Premium 年払い ¥49,800／年/, stage);
     // CTA はログイン経由の /pricing/（utm 付きでは next が %2Fpricing%2F に符号化される・#893）
     assert.match(all, /\/login\/\?next=(\/|%2F)pricing(\/|%2F)/, stage);
-    assert.equal(/Light|ライト|18,000/.test(all), false, stage);
+    assert.equal(/Light|ライト|18,000|4,980|2,980/.test(all), false, stage);
   }
 });

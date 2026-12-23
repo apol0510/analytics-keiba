@@ -65,7 +65,7 @@ test('月額を案内する他ページの CTA も無い（dashboard の購入�
 });
 
 test('月額を案内する更新リマインドは、月額の申込経路が開いていない間は実送信しない（Stripe の月払いは閉じたまま・判定は monthlySalesChannel）', () => {
-  for (const f of ['cron-premium-renewal-reminder.js', 'cron-light-renewal-reminder.js']) {
+  for (const f of ['cron-light-renewal-reminder.js']) {
     const code = stripComments(read(`../../../netlify/functions/${f}`));
     assert.match(code, /const sales = await resolveMonthlySalesChannel\(process\.env\);/, f);
     assert.match(code, /gateModeOnStripeSales\(resolveMode\(process\.env\), sales\)/, f);
