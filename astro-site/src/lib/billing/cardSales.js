@@ -82,13 +82,14 @@ export function checkoutProviderGate({ provider, mode, entry = 'direct', active 
  * - 本番の受付はこの表を true にする PR だけで開く（env では開かない）。一回払い（CARD_SALES_OPEN）とは別の表。
  */
 export const SUBSCRIPTION_SALES_OPEN = Object.freeze({
-  // 2026-11-02 MK 確定で新規の受付を Paddle へ一本化。PayPal は新規だけ閉じる（既存契約の更新・通知・退会・返金は settle モードで継続）
-  paypal: false,
-  // 2026-11-02 MK 確定「新規の月額・年額は Paddle へ一本化」。定期課金の実装・Sandbox E2E・本番設定（鍵の権限・通知先）が
-  // 成立してから、この値を true にし ACTIVE_SUBSCRIPTION_PROVIDER を 'paddle' にする PR で切り替える（準備中は PayPal の受付を維持）。
-  paddle: true, // 2026-11-02 切替（本番の前提: Live 鍵の購読権限・通知先の subscription.*・中立サイト deploy を確認済み）
+  // 2026-12-24 MKD-0204: Paddle が 2026-12-23 に TIROL DATA LABO のアカウントを閉鎖（鍵は全 endpoint 404）。
+  // 冗長化（docs/CARD_PAYMENT_PROVIDERS.md §0.5・2026-10-13 MK 確定）どおり、新規の受付を予備の PayPal へ切り替える。
+  // 価格・商品・権利は変えない（Light ¥4,980 の Live Plan を 2026-12-24 に作成・PAYPAL_PLAN_IDS.live.light）。
+  paypal: true,
+  // Paddle の新規受付は閉じる（アカウント閉鎖）。既存の Paddle 会員の期限・Webhook の反映コードは残す（権利は期限まで維持）。
+  paddle: false,
 });
-export const ACTIVE_SUBSCRIPTION_PROVIDER = 'paddle';
+export const ACTIVE_SUBSCRIPTION_PROVIDER = 'paypal';
 
 /** 月額の申込を始めてよいか（live は共通入口 entry='monthly' から ACTIVE_SUBSCRIPTION_PROVIDER だけ）*/
 export function subscriptionProviderGate({ provider, mode, entry = 'direct', active = ACTIVE_SUBSCRIPTION_PROVIDER } = {}) {

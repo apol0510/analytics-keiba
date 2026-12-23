@@ -132,9 +132,11 @@ test('Paddle の決済ページ /pay/（2026-10-24）: ナビ・sitemap に載�
     assert.match(live, /successUrl: location\.origin \+ done \+ '\?provider=paddle&order='/);
     assert.doesNotMatch(live, /Environment\.set\('sandbox'\)/);
   } else {
-    // 受付を閉じている間は token があっても開かない
-    assert.doesNotMatch(live, /paddle\.js/);
-    assert.match(live, /not available yet/);
+    // AK の受付を閉じている間は、KL・HIBI の委譲（services）を外せば token があっても開かない
+    //（2026-12-24 Paddle のアカウント閉鎖で AK の定期課金は PayPal へ・MKD-0204）
+    const closed = renderPayPage({ paddleClientToken: TOKEN, services: false });
+    assert.doesNotMatch(closed, /paddle\.js/);
+    assert.match(closed, /not available yet/);
   }
 });
 

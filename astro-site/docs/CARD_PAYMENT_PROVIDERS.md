@@ -4,6 +4,8 @@
 
 ## 0. いまの状態（2026-10-15）
 
+> **2026-12-24 更新（MKD-0204）**: Paddle が 2026-12-23 にアカウントを閉鎖（AUP 9・Live 鍵は全 endpoint 404）。§0.5 の冗長化どおり、新規の定期課金（Light 月額 ¥4,980）の受付を PayPal へ切り替えた（`SUBSCRIPTION_SALES_OPEN.paypal=true`・`.paddle=false`・`ACTIVE_SUBSCRIPTION_PROVIDER='paypal'`・Live Plan `P-337274263H745320LNMV6XPI`）。Paddle の Webhook・反映コードは既存会員の期限まで残す。下表は 2026-10 時点の記録。
+
 | 項目 | Paddle（第一優先） | PayPal（予備） |
 |---|---|---|
 | アカウント | TIROL DATA LABO 名義で新規開設済み | 新規ビジネスアカウント開設済み |
