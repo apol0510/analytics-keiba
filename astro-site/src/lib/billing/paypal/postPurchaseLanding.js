@@ -24,8 +24,10 @@ export const VENUE_DESTINATIONS = Object.freeze({
   jra: '/premium-prediction/jra/',
   nankan: '/premium-prediction/nankan/',
 });
-/** 遷移先として出しうる値はこの 3 つだけ（オープンリダイレクトを作らない） */
-export const POST_PURCHASE_DESTINATIONS = Object.freeze([BOTH_VENUES_DESTINATION, VENUE_DESTINATIONS.jra, VENUE_DESTINATIONS.nankan]);
+/** Light（中央＋南関）: マイページの Light 予想の枠 */
+export const LIGHT_DESTINATION = '/dashboard/?from=purchase#standard-predictions';
+/** 遷移先として出しうる値はこの 4 つだけ（オープンリダイレクトを作らない） */
+export const POST_PURCHASE_DESTINATIONS = Object.freeze([BOTH_VENUES_DESTINATION, LIGHT_DESTINATION, VENUE_DESTINATIONS.jra, VENUE_DESTINATIONS.nankan]);
 
 export const POST_PURCHASE_TTL_SECONDS = 24 * 60 * 60;
 export const postPurchaseKey = (recordId) => `ak:paypal:post-purchase:v1:${recordId}`;
@@ -49,6 +51,7 @@ export function destinationForVenues(venues) {
 
 /** 買った商品の遷移先（戻り先ページ用。confirm が active を返したとき＝反映済みのときだけ使う） */
 export function destinationForPlan(planId) {
+  if (subscriptionPlanById(planId)?.tier === 'Light') return LIGHT_DESTINATION;
   return destinationForVenues(venuesForPlan(planId));
 }
 
@@ -60,6 +63,7 @@ export function destinationForPlan(planId) {
 export function destinationForPurchase(planId, entitlements) {
   const venues = venuesForPlan(planId);
   if (!venues.length || !entitlements) return null;
+  if (subscriptionPlanById(planId)?.tier === 'Light') return entitlements.canViewLight === true ? LIGHT_DESTINATION : null;
   const can = { jra: entitlements.canViewPremiumJra === true, nankan: entitlements.canViewPremiumNankan === true };
   if (!venues.every((v) => can[v])) return null;
   return destinationForVenues(venues);

@@ -211,7 +211,7 @@ const planTierByToken = buildPlanTierByToken();
                     <div class="plan-price">
                         <div class="price-strike">¥5,980</div>
                         <span class="price-amount">¥4,980</span>
-                        <span class="price-period">/30日</span>
+                        <span class="price-period">/月</span>
                     </div>
                     <p class="plan-description">有料版を試したい方に</p>
                 </div>
@@ -241,9 +241,12 @@ const planTierByToken = buildPlanTierByToken();
                     </li>
                 </ul>
 
-                <button class="plan-button plan-button-standard" onclick="openBankModal('Light', 4980, 'monthly')">
-                    🏦 銀行振込へ進む
+                {/* 2026-12-23 MK 決定（MKD-0198）: Light ¥4,980 はクレジットカード（毎月の定期課金）で受け付ける。
+                    data-monthly → startMonthly() → 共通の申込入口（金額はサーバーが決める） */}
+                <button type="button" class="plan-button plan-button-standard" data-monthly="light">
+                    💳 クレジットカードで申し込む
                 </button>
+                <div class="checkout-message" id="monthlyMessage" role="status" hidden></div>
             </div>
 
             <!-- 無料プラン -->
@@ -393,7 +396,7 @@ const planTierByToken = buildPlanTierByToken();
                 <div class="faq-item" data-only-for="light">
                     <h3 class="faq-question">Q: Lightを続けるのと、プレミアム年払いはどちらがお得ですか？</h3>
                     <p class="faq-answer">
-                        Light は ¥4,980/30日のため、1年間（12回）継続すると <strong>¥59,760</strong> になります。<br>
+                        Light は ¥4,980/月のため、1年間（12回）継続すると <strong>¥59,760</strong> になります。<br>
                         乗り換え特典価格のプレミアム年払いは <strong>¥44,820/年</strong>（月額換算 ¥3,735）で、<strong>¥14,940 お得</strong>な上に、買い目がメインレースのみから全レースへ広がります。
                     </p>
                 </div>
@@ -409,7 +412,8 @@ const planTierByToken = buildPlanTierByToken();
                 <div class="faq-item">
                     <h3 class="faq-question">Q: 支払い方法は何が利用できますか？</h3>
                     <p class="faq-answer">
-                        現在、銀行振込のみ対応しております。振込後、入金確認取れ次第、即時にログイン情報をメールでお送りいたします。
+                        <strong>Light</strong> はクレジットカードでお申し込みいただけます。お支払い後すぐにご利用いただけ、以後は毎月 ¥4,980 で自動更新されます。退会のお手続きはマイページの「登録変更」から行えます。<br>
+                        <strong>プレミアム年払い</strong>は銀行振込です。振込後、入金確認取れ次第、即時にログイン情報をメールでお送りいたします。
                     </p>
                 </div>
 
@@ -450,7 +454,8 @@ const planTierByToken = buildPlanTierByToken();
                 <div class="faq-item">
                     <h3 class="faq-question">Q: 利用開始までの流れは？</h3>
                     <p class="faq-answer">
-                        ①銀行振込 → ②振込完了後、報告フォームをご送信 → ③入金確認後、ログイン情報をメールでお送りします。<br>
+                        <strong>Light（クレジットカード）</strong>: ①メールアドレスを入力 → ②カードでお支払い → ③同じメールアドレスでログインして、すぐにご利用開始。<br>
+                        <strong>プレミアム年払い（銀行振込）</strong>: ①銀行振込 → ②振込完了後、報告フォームをご送信 → ③入金確認後、ログイン情報をメールでお送りします。<br>
                         フォームは<strong>お振込みが済んでから</strong>ご送信ください。入金確認取れ次第、即時にご利用開始いただけます。
                     </p>
                 </div>
@@ -458,7 +463,8 @@ const planTierByToken = buildPlanTierByToken();
                 <div class="faq-item">
                     <h3 class="faq-question">Q: 有効期限が切れたらどうなりますか？</h3>
                     <p class="faq-answer">
-                        有効期限が近づきましたらメールでお知らせいたします。継続をご希望の場合は、再度お振込みいただくことでご利用を延長できます。
+                        Light（クレジットカード）は自動更新のため、お手続きなしで続けてご利用いただけます。<br>
+                        銀行振込のプランは、有効期限が近づきましたらメールでお知らせいたします。継続をご希望の場合は、再度お振込みいただくことでご利用を延長できます。
                     </p>
                 </div>
 
@@ -602,6 +608,102 @@ const planTierByToken = buildPlanTierByToken();
 </BaseLayout>
 
 <script is:inline>
+  // ── Light 月額（カードの定期課金・2026-12-23 MK 決定 MKD-0198）の申込 ─────────────
+  // 金額はサーバーが決める。送るのはプラン ID（と未ログインのときだけメールアドレス）。
+  // 未ログインはサーバーが email_required を返す → 押したボタンの下でメールアドレスを入力して進む。
+  (function () {
+    var msg = document.getElementById('monthlyMessage');
+    if (!msg) return;
+    var busy = false;
+    // 押したボタンのすぐ下に出す（3 枚の下にまとめて出すと、画面の端に隠れて「押しても何も起きない」に見えた）
+    function show(html, btn) {
+      msg.innerHTML = html; msg.hidden = false;
+      var card = btn && btn.closest('.plan-card');
+      if (card) card.appendChild(msg);
+      msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    function esc(v) { return String(v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+    // 無料会員としてログイン中なら、そのメールアドレスを入れておく（確認して進める。自動では送らない）
+    function savedEmail() {
+      try { var e = localStorage.getItem('isLoggedIn') === 'true' ? (localStorage.getItem('userEmail') || '') : ''; return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : ''; } catch (_) { return ''; }
+    }
+    function askEmail(planId, btn, note, value) {
+      show((note ? '<span class="checkout-email-note">' + note + '</span>' : '')
+        + '<form class="checkout-email-form" novalidate>'
+        + '<label class="form-label" for="monthlyEmail">ご利用になるメールアドレス</label>'
+        + '<input type="email" id="monthlyEmail" class="form-input" required autocomplete="email" placeholder="example@email.com" value="' + esc(value || savedEmail()) + '">'
+        + '<small>お申し込み後は、このメールアドレスでログインしてすぐにご利用いただけます。</small>'
+        + '<button type="submit">決済へ進む</button>'
+        + '</form>', btn);
+      var form = msg.querySelector('form');
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var v = String(form.querySelector('input').value || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return askEmail(planId, btn, 'メールアドレスをご確認ください。', v);
+        startMonthly(planId, btn, v);
+      });
+      var input = form.querySelector('input');
+      if (input && !input.value) input.focus();
+    }
+    // GA4 の段（funnel-analytics.js の cardCheckoutStep・閉じた語彙。メール・金額は渡さない）
+    function step(planId, name) { try { if (window.AkFunnel && window.AkFunnel.cardCheckoutStep) window.AkFunnel.cardCheckoutStep(planId, name); } catch (_) {} }
+    async function startMonthly(planId, btn, email) {
+      if (busy) return;
+      busy = true; btn.disabled = true;
+      var label = btn.textContent;
+      btn.textContent = '決済画面へ移動しています…';
+      msg.hidden = true;
+      var leaving = false;
+      try {
+        var res = await fetch('/.netlify/functions/monthly-create-checkout', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(email ? { plan: planId, email: email } : { plan: planId }),
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok && data.url) {
+          var provider = String(data.provider || '');
+          var go = function () {
+            // GA4 begin_checkout: サーバーが決済画面の URL を返した後だけ（閉じた語彙・個人情報なし）。金額はサーバーが返した初回の請求額
+            try { if (window.AkFunnel && window.AkFunnel.checkoutStart) window.AkFunnel.checkoutStart(planId, provider, data.price && data.price.firstYen); } catch (_) {}
+            leaving = true; location.href = data.url;
+          };
+          go(); return;
+        }
+        var err = data.error || '';
+        // 未ログインはそのままログインへ（ログイン後はこのページへ戻る）
+        if (err === 'login_required') { leaving = true; btn.textContent = 'ログイン画面へ移動しています…'; location.href = '/login/?next=/pricing/'; return; }
+        // 未ログイン: メールアドレスで申し込む（無料会員・初めての方）
+        if (err === 'email_required') step(planId, 'email_form');
+        if (err === 'email_required') return askEmail(planId, btn);
+        if (err === 'invalid_email') return askEmail(planId, btn, 'メールアドレスをご確認ください。', email);
+        // サーバーが理由つきで断った（既に契約中・対象外 等）＝ blocked、理由の分からない失敗＝ error
+        step(planId, /^(account_conflict|account_unavailable|lifetime_bank_transfer_only|already_subscribed|not_eligible|already_premium|card_sales_not_open|plan_not_configured|[a-z_]+_key_missing)$/.test(err) ? 'blocked' : 'error');
+        if (err === 'account_conflict' || err === 'account_unavailable') return show('このメールアドレスではお申し込みを受け付けられませんでした。お手数ですが<a href="/contact/">お問い合わせ</a>ください。', btn);
+        if (err === 'already_subscribed') return show('すでにクレジット決済でご契約中です。ご契約内容はマイページの「登録変更」でご確認いただけます。<a href="/dashboard/">マイページへ</a>', btn);
+        if (err === 'already_premium') return show('すでに Light 以上のプランをご利用中のため、お申し込みは不要です。ご不明な点は<a href="/contact/">お問い合わせ</a>ください。', btn);
+        if (err === 'card_sales_not_open' || /_key_missing$/.test(err) || err === 'plan_not_configured') return show('ただいまクレジット決済のお申し込みを準備中です。プレミアム年払い（銀行振込）は通常どおりお申し込みいただけます。', btn);
+        show('お申し込みを開始できませんでした。時間をおいて再度お試しください。', btn);
+      } catch (_) {
+        step(planId, 'error');
+        show('通信に失敗しました。時間をおいて再度お試しください。', btn);
+      } finally {
+        if (!leaving) { busy = false; btn.disabled = false; btn.textContent = label; }
+      }
+    }
+    var buttons = document.querySelectorAll('[data-monthly]');
+    buttons.forEach(function (btn) {
+      btn.dataset.label = btn.textContent;
+      // GA4: 押した（サーバー呼出しの前・申込の処理より先に登録）
+      btn.addEventListener('click', function () { step(btn.getAttribute('data-monthly'), 'click'); });
+      btn.addEventListener('click', function () { startMonthly(btn.getAttribute('data-monthly'), btn); });
+    });
+    // 決済画面から「戻る」で帰ってきたとき（bfcache）に「移動しています…」のまま押せなくならないように
+    window.addEventListener('pageshow', function (e) {
+      if (!e.persisted) return;
+      busy = false;
+      buttons.forEach(function (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; });
+    });
+  })();
+
   let currentPlan = '';
   let currentAmount = 0;
   let currentPlanType = 'monthly';
@@ -790,6 +892,15 @@ const planTierByToken = buildPlanTierByToken();
 </script>
 
 <style>
+    /* Light のカード申込（メールアドレス入力・お知らせ） */
+    .checkout-message { margin-top: 0.8rem; color: #e2e8f0; font-size: 0.9rem; line-height: 1.6; text-align: left; }
+    #monthlyMessage :global(a) { color: #60a5fa; }
+    #monthlyMessage :global(.checkout-email-form) { display: flex; flex-direction: column; gap: 0.4rem; text-align: left; margin-top: 0.5rem; }
+    #monthlyMessage :global(.checkout-email-form .form-input) { box-sizing: border-box; width: 100%; padding: 0.7rem 0.8rem; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.5); background: #0f172a; color: #f8fafc; font-size: 1rem; }
+    #monthlyMessage :global(.checkout-email-form small) { color: #94a3b8; font-size: 0.8rem; }
+    #monthlyMessage :global(.checkout-email-note) { display: block; color: #fbbf24; }
+    #monthlyMessage :global(.checkout-email-form button) { margin-top: 0.3rem; padding: 0.8rem 1rem; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; }
+
     .pricing-page {
         min-height: 100vh;
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);

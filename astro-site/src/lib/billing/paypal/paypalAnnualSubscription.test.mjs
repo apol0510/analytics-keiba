@@ -154,7 +154,7 @@ test('料金ページ（7/31 版）: 買い切り・年払いは銀行振込だ�
   const s = readFileSync(new URL('../../../pages/pricing.astro', import.meta.url), 'utf8');
   const cards = s.slice(s.indexOf('<div class="plans-container'), s.indexOf('<!-- FAQ -->'));
   assert.ok(cards.length > 1000);
-  assert.equal(/data-subscription|data-card-product|data-monthly|plan-button-credit|PayPal|card-create-checkout|monthly-create-checkout/.test(cards), false, 'カード・PayPal の入口がある');
+  assert.equal(/data-subscription|data-card-product|data-monthly="(?!light")|plan-button-credit|PayPal|card-create-checkout|monthly-create-checkout/.test(cards), false, 'カード・PayPal の入口がある');
   // 買い切りは銀行振込 ¥78,000（7/31 版どおりカードごと非表示）
   const lifetime = cards.slice(cards.indexOf('<!-- プレミアム買い切りプラン'));
   assert.match(lifetime, /<div class="plan-card plan-card-recommended" data-plan-tier="2" style="display: none;">/);

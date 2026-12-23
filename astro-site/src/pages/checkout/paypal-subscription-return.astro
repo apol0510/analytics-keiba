@@ -64,7 +64,7 @@ const confirmQuery = isPaddle ? 'provider=paddle&order=' : 'subscription=';
             }
             var dest = x.d.destination && destinations.indexOf(x.d.destination) !== -1 ? x.d.destination : null;
             if (dest) {
-              show('✅', 'お申し込みが完了しました', t.text + 'まもなく Premium 予想へ移動します。', t.links);
+              show('✅', 'お申し込みが完了しました', t.text + 'まもなく予想ページへ移動します。', t.links);
               return setTimeout(function () { window.location.replace(dest); }, 2000);
             }
             return show('✅', 'お申し込みが完了しました', t.text, t.links);

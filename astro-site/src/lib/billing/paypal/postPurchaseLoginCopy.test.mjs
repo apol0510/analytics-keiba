@@ -17,11 +17,11 @@ const pricing = readFileSync(fileURLToPath(new URL('../../../pages/pricing.astro
 // 自動送信を約束していた旧表現（2026-11-02 まで）
 const AUTO_SEND = [/ログインリンクをこのアドレスへお送りします/, /ログインはメールでお送りするリンクから/];
 
-test('料金ページ（7/31 版）はカードの決済でログインリンクが自動送信されると書かない・ログインの案内は銀行振込の入金確認後', () => {
+test('料金ページはカードの決済でログインリンクが自動送信されると書かない・ログインの案内は銀行振込の入金確認後', () => {
   for (const re of AUTO_SEND) assert.doesNotMatch(pricing, re);
   assert.doesNotMatch(pricing, /決済後にメールは自動では届きません/);
-  // カード申込のメール入力欄・カードの FAQ は持たない
-  assert.doesNotMatch(pricing, /Premium の利用画面へ自動でご案内します|お申し込み後は、このメールアドレスでログインして/);
+  // Light のカード申込: 同じメールアドレスでログインすることを入力欄で伝える
+  assert.match(pricing, /お申し込み後は、このメールアドレスでログインして/);
   // 7/31 版の FAQ: ログイン情報は銀行振込の入金確認の後にメールで届く（入金確認のメール・send-payment-confirmation-auto）
   assert.match(pricing, /振込後、入金確認取れ次第、即時にログイン情報をメールでお送りいたします。/);
   assert.match(pricing, /③入金確認後、ログイン情報をメールでお送りします。/);

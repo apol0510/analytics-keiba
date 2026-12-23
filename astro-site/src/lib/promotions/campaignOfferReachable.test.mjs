@@ -18,6 +18,7 @@
  * 有効なキャンペーン割引が**そのどれかと一致する**ことを確かめる。
  * 商品名・通常価格・課金サイクルの 3 つが揃わなければ落とす。
  */
+import { subscriptionPlanById } from '../billing/paypal/paypalSubscriptionCore.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -66,6 +67,10 @@ function collectPurchaseButtons() {
 }
 
 const BUTTONS = collectPurchaseButtons();
+// Light はカードの申込ボタン（data-monthly="light"・MKD-0198）。金額は定期課金の商品表が正本
+if (/data-monthly="light"/.test(readFileSync(new URL('../../pages/pricing.astro', import.meta.url), 'utf8'))) {
+  BUTTONS.push({ productName: 'Light', price: subscriptionPlanById('light').amountYen });
+}
 
 test('前提: サイトに購入ボタンが見つかる（見つからなければ検査が素通りする）', () => {
   assert.ok(BUTTONS.length >= 4, `購入ボタンが ${BUTTONS.length} 件しか無い`);
