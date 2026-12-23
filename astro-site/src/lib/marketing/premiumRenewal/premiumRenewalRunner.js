@@ -32,6 +32,8 @@ export const CANDIDATE_FORMULA = "AND(OR(LOWER({プラン})='premium',{プラン
 export const CUSTOMER_FIELDS = Object.freeze([
   'Email', '氏名', 'プラン', 'PlanType', '有効期限', 'PaidAt', 'Status', 'ForceLogout',
   'WithdrawalRequested', 'UnsubscribedAnalyticsKeiba',
+  // 読まないと空 = 銀行振込・両会場と誤って件数に数える
+  'PaymentMethod', 'VenueAccess',
 ]);
 
 export const PREMIUM_PROFILE = Object.freeze({

@@ -159,7 +159,7 @@
 > 販売導線は**銀行振込の Premium 年払い（¥49,800／Light 会員 ¥44,820）・買い切り（¥78,000）だけ**（金額・権利・販売条件は従来どおり）。
 > 再開は MK の次回明示決定でのみ（コードの `MONTHLY_SALES_OPEN`。env では開かない）。サーバー側 `stripe-create-checkout` は 410 `monthly_sales_ended`。
 > **既存の月額契約者**の支払い済み権利・Webhook 反映・退会・カード変更は従来どおり（下表は既存契約の仕様として残す）。
-> 月額を案内する更新リマインド（Light / Premium 月払い）は月払いが閉じている間は実送信しない。（2026-10-20 PR: 「月払いが閉じている」は Stripe ではなく**実際に開いている月額の経路**で判定する＝2026-10-15〜 PayPal の定期課金。本文の支払い方法は「クレジットカード・毎月自動更新・決済代行：PayPal」。MK の確認＝その PR の merge）既存の有料 Light 会員の銀行振込更新は維持（新規ではないため）。
+> 月額を案内する更新リマインド（Light）は月払いが閉じている間は実送信しない（Premium のリマインドは 2026-12-24 から銀行振込の年払いを案内し、この判定の対象外）。（2026-10-20 PR: 「月払いが閉じている」は Stripe ではなく**実際に開いている月額の経路**で判定する＝2026-10-15〜 PayPal の定期課金。本文の支払い方法は「クレジットカード・毎月自動更新・決済代行：PayPal」。MK の確認＝その PR の merge）既存の有料 Light 会員の銀行振込更新は維持（新規ではないため）。
 > 根拠 `decisions.md` 2026-10-11。
 
 > **月額は PayPal の定期課金（2026-10-15 MK 決定）**: 月額（Premium ¥4,980・中央版 ¥2,980・南関版 ¥2,980）は **PayPal の定期課金**で受け付ける（Stripe の新規月払いは停止のまま）。年払い・買い切りは銀行振込を維持・銀行振込の 1 ヶ月プランは停止のまま。権利・期限・即時退会は本節の月額の仕様をそのまま適用（PaymentMethod=PayPal）。受ける決済会社は `cardSales.ACTIVE_SUBSCRIPTION_PROVIDER`、本番の受付は `SUBSCRIPTION_SALES_OPEN`（PR だけで開く）。実装の正本 `astro-site/docs/CARD_PAYMENT_PROVIDERS.md` §3.5。根拠 `decisions.md` 2026-10-15（追記）。
@@ -280,12 +280,12 @@ Light 月払いのリマインド（下の節）と**同じ考え方・同じ送
 
 | 項目 | 内容 |
 |---|---|
-| 対象 | プランが Premium・PlanType が Monthly・**PaidAt あり**（実際に支払った人だけ）。test / pending / 停止・強制ログアウト・退会申請・配信停止・メール不正は除外 |
+| 対象 | プランが Premium・PlanType が Monthly・**PaidAt あり**（実際に支払った人だけ）。カード（PayPal・Paddle・Stripe）の自動更新・会場別の契約（`VenueAccess` = jra / nankan・MKD-0001。料金が違う）・test / pending / 停止・強制ログアウト・退会申請・配信停止・メール不正は除外 |
 | 時期 | 期限の 1〜7 日前（PRE）と失効後 3〜30 日（POST）。周期（有効期限）× 段ごとに 1 回 |
 | 送らない | 更新・再開（有効期限が延びた）・年払い等への切替（PlanType が変わった）・Premium 以外への変更の後（送信直前に読み直して判定）／ provider suppression・EmailBlacklist・配信停止・横断 24 時間上限 |
-| 本文 | /pricing/ の **Premium 月払い ¥18,000／30日** と銀行振込の事実だけ。割引・特典は書かない。ボタンは `/login/?next=/pricing/` |
+| 本文 | /pricing/ の **Premium 年払い ¥49,800／年（月額換算 ¥4,150・銀行振込）**だけ（2026-12-24〜）。料金ページに無い月額・カード・会場版は書かない。契約の種類（月払い・年払い）も書かない（銀行振込の年払いの方が PlanType=Monthly で記録されていることがあるため）。ボタンは `/login/?next=/pricing/` の 1 つ |
 | 二重送信・冪等 | DeliveryKey（`premium-renewal:v1`・会員×周期×段）＋ Redis 予約 `ak:premium-renewal:v1:claim:*`（SET NX・結果不明なら送らない・送信失敗は予約を外して翌日再試行）|
-| 実行 | `cron-premium-renewal-reminder`（毎日 JST 10:05）。env `PREMIUM_RENEWAL_REMINDER_MODE`（off / dry-run / live・**Light とは別**）|
+| 実行 | `cron-premium-renewal-reminder`（毎日 JST 10:05）。env `PREMIUM_RENEWAL_REMINDER_MODE`（off / dry-run / live・**Light とは別**）。月額の申込経路の判定は通さない（案内するのは常に受付中の銀行振込の年払い）|
 | 計測 | 会員×周期で **期限内更新 / 失効後の復帰 / 失効 / 結論前**。更新率・復帰率（分母は結論が出た周期）。scheduled-checks `premium-renewal-first-send-2026`・`premium-renewal-outcomes-2026` が自動記録 |
 
 - 判定の正本: `src/lib/marketing/premiumRenewal/`（policy / email / runner / report）。送信の流れは Light と共通の `runRenewalReminder`（`lightRenewalRunner.js`）。
