@@ -17,8 +17,9 @@ export function publicCheckoutPrice(price) {
   return { firstYen, regularYen, discountYen, campaign: price.campaign };
 }
 
-/** 申込成功時の本文（url・subscription・provider と、あれば price） */
+/** 申込成功時の本文（url・subscription・provider と、あれば price・最初の請求日 startYmd＝支払い済み期間が残る会員・MKD-0212） */
 export function checkoutResponseBody(r) {
   const price = publicCheckoutPrice(r?.price);
-  return { url: r.url, subscription: r.subscriptionId, provider: r.provider, ...(price ? { price } : {}) };
+  const startYmd = /^\d{4}-\d{2}-\d{2}$/.test(String(r?.startYmd || '')) ? r.startYmd : null;
+  return { url: r.url, subscription: r.subscriptionId, provider: r.provider, ...(price ? { price } : {}), ...(startYmd ? { startYmd } : {}) };
 }

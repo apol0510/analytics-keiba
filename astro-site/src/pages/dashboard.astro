@@ -497,7 +497,7 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                         </div>
                         <div class="race-info">
                             <div class="race-title race-title-sm">自動更新プラン</div>
-                            <div class="confidence">お支払いの取り扱い先が変わりました。今のご契約は有効期限までそのままご利用いただけます。引き続き自動更新でご利用いただく場合は、有効期限までに下のボタンから同じプラン・同じ料金でお手続きください（PayPal・クレジットカードがご利用いただけます）。</div>
+                            <div class="confidence">お支払いの取り扱い先が変わりました。今のご契約は有効期限までそのままご利用いただけます。引き続き自動更新でご利用いただく場合は、下のボタンから同じプラン・同じ料金でお手続きください（PayPal・クレジットカードがご利用いただけます）。お手続きはいつでもでき、お支払いは今のご契約の期間が終わってから始まります。</div>
                         </div>
                         <div class="sanrenpuku-view-buttons">
                             <button type="button" id="paddle-continue-btn" class="view-btn" style="display: none;">自動更新を続ける</button>
@@ -2026,6 +2026,12 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                             });
                             const data = await res.json().catch(function () { return {}; });
                             if (res.ok && data.url) { location.href = data.url; return; }
+                            // 自動更新のお手続きが済んでいる（最初のお支払いは今の期間が終わってから・MKD-0212）→ もう一度の手続きは不要
+                            if (res.status === 409 && data.error === 'already_subscribed') {
+                                _msg.textContent = '自動更新のお手続きは完了しています。今のご契約は有効期限までそのままご利用いただけ、お支払いは今のご契約の期間が終わってから始まります。';
+                                _msg.hidden = false;
+                                return;
+                            }
                             _msg.textContent = 'お手続きを開始できませんでした。時間をおいて再度お試しいただくか、お問い合わせください。';
                         } catch (_) {
                             _msg.textContent = 'お手続きを開始できませんでした。時間をおいて再度お試しください。';

@@ -1,4 +1,14 @@
-# 💳 Paddle のアカウント閉鎖 → Light のカードを予備の PayPal へ（2026-12-24 MKD-0204・MKD-0210 / **PR 作成・merge 待ち**）
+# 🗓 支払い済みの期間が残る会員の PayPal 自動更新は、期間が終わってから請求（2026-12-24 MKD-0212 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 目的 | Paddle の会員（Premium 月額 2 人・Light 月額 1 人）がマイページ「自動更新を続ける」で PayPal へ移るとき、払った日数を無駄にせず・重複課金しない。新しい方は今すぐ請求 |
+| 実施 | `deferredStartFor`（純粋）: 同じ種類（Premium→Premium 月額・Light→Light 月額）の有効な有料会員は PayPal の `start_time` を付ける。カード（Paddle・PayPal・Stripe）の `有効期限`＝支払い済み期間 + 猶予 2 日なので `有効期限` の日 0:00 JST、銀行振込は翌日 0:00 JST。最初の請求までは権利を書き換えず（`awaiting_payment`）、最初の請求の Webhook で次の期限へ続く |
+| 重複課金の防止 | 申込は会員ごとの排他（`withSubscriptionLock`）の中。作成後に `ak:paypal:sub:pending:{recordId}` を書き、承認待ちは 2 時間まで同じ承認リンクを出し直す・承認済み（最初の請求前）の購読があれば 409。Paddle の新規は閉じたまま（アカウント閉鎖で Paddle の更新も起きない） |
+| 表示 | 申込の応答に最初の請求日（`startYmd`）・戻り先は `scheduled`（「お支払いは ◯年◯月◯日 から」）・マイページの案内は「いつでも手続きでき、お支払いは今のご契約の期間が終わってから」 |
+| 残り | merge → 本番で承認画面まで（試験用の会員・承認しない）→ 会員へのお知らせ（MK の全文承認後） |
+
+# 💳 Paddle のアカウント閉鎖 → Light のカードを予備の PayPal へ（2026-12-24 MKD-0204・MKD-0210 / **#1014 merge・本番反映済み 2026-12-23T16:05Z**）
 
 | 項目 | 状態 |
 |---|---|
@@ -6,7 +16,7 @@
 | 正本 | `astro-site/docs/CARD_PAYMENT_PROVIDERS.md` §0.5（冗長化・2026-10-13 MK 確定）・MKD-0198（Light はカード）・MKD-0204 |
 | 実施 | PayPal の Live Plan（Light・¥4,980・毎月・無期限）を 2026-12-24 に管理画面で作成し `PAYPAL_PLAN_IDS.live.light` へ。`SUBSCRIPTION_SALES_OPEN` を paypal=true・paddle=false、`ACTIVE_SUBSCRIPTION_PROVIDER='paypal'`。PayPal の反映に Paddle と同じ Light の基準（有効な Premium を下げない・期限のない Light を変えない・払い済みの Light の日数を縮めない）。特商法の支払方法を PayPal に |
 | 変えていない | 価格・商品・権利・料金ページ（カードは Light だけ）。Paddle の Webhook・反映コード（既存の Paddle 会員 3 人の権利は期限まで維持） |
-| 残り | merge → 本番で Light のボタンから PayPal の承認画面まで → 最初の実購入を Webhook と台帳で確認（KAO）→ 既存の Paddle 会員へのお知らせ（MK の全文承認後） |
+| 残り | 本番で Light の申込 → PayPal の承認画面まで確認済み（2026-12-24・試験用の宛先・承認しない）→ 最初の実購入を Webhook と台帳で確認（KAO）→ 既存の Paddle 会員へのお知らせ（MKD-0212 の PR の後・MK の全文承認後） |
 
 # 💴 Upstash のコマンド数の削減（2026-12-21 MK 承認・MKD-0144 / **PR 作成・merge 待ち**）
 

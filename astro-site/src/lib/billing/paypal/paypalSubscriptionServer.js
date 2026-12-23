@@ -25,6 +25,7 @@ import {
   PROVIDER, buildSubscriptionBody, approveUrlOf, snapshotPaypalSubscription, decidePaypalSubscriptionSync,
   decidePaypalSubscriptionPurchase, decidePaypalWithdrawal, parseSubscriptionWebhook, isSubscriptionId,
   memberKey, LIVE_STATUSES, MEMBER_WITHDRAWAL_NOTE, PAYPAL_PLAN_IDS, LIFETIME_BANK_ONLY, subscriptionPlanById,
+  deferredStartFor, pendingKey, pendingValue, parsePendingValue, PENDING_REUSE_MS, isScheduledSubscription,
 } from './paypalSubscriptionCore.js';
 
 /** このサイト・この鍵で月額を受け付けるか（本番は SUBSCRIPTION_SALES_OPEN.paypal のときだけ）*/
@@ -139,17 +140,39 @@ export async function createPaypalSubscription({ env, origin, recordId, email = 
     fields = r.fields;
   }
   const api = apiFor(env, mode, fetchImpl);
-  const owned = await readOwnedSubId(redis, recordId);
-  const ownedSubLive = owned ? await isLive(api, owned) : false;
-  const d = decidePaypalSubscriptionPurchase({ planId, fields, ownedSubLive, now });
-  if (!d.ok) return { ok: false, status: d.code === 'invalid_plan' ? 400 : 409, code: d.code };
-  let body;
-  try { body = buildSubscriptionBody({ planId: d.plan.id, recordId, origin, mode: mode.mode, ids }); } catch (e) { return { ok: false, status: 503, code: e.code || 'plan_not_configured' }; }
-  const sub = await api.createSubscription(body, `ak-sub-${recordId}-${d.plan.id}-${Date.now()}`);
-  const url = approveUrlOf(sub);
-  if (!isSubscriptionId(sub?.id) || !url) return { ok: false, status: 502, code: 'subscription_failed' };
-  // recordId は申込の Function が戻り先の鍵（subscriptionReturnToken.js）を作るためだけに使う。お客様へは返さない
-  return { ok: true, url, subscriptionId: sub.id, provider: PROVIDER, recordId, guest };
+  // 同じ会員の申込は 1 件ずつ（ボタンの連打・複数タブで購読を 2 件作らない・MKD-0212）
+  const r = await withSubscriptionLock(redis, `create-${recordId}`, async () => {
+    const owned = await readOwnedSubId(redis, recordId);
+    let ownedSubLive = owned ? await isLive(api, owned) : false;
+    // 最初の請求前の購読（承認待ち・請求を後ろへずらした購読）は memberKey にまだ無い → pendingKey で二重に作らない
+    const pending = parsePendingValue(await redis(['GET', pendingKey(recordId)]));
+    if (pending && !ownedSubLive) {
+      let p = null;
+      try { p = await api.getSubscription(pending.id); } catch (e) { if (e.status !== 404) return { ok: false, status: 503, code: 'busy' }; }
+      const st = String(p?.status || '');
+      if (LIVE_STATUSES.includes(st)) ownedSubLive = true;
+      else if (st === 'APPROVAL_PENDING' && pending.planId === String(planId || '') && now.getTime() - pending.at < PENDING_REUSE_MS) {
+        const reuseUrl = approveUrlOf(p);
+        // 同じ申込の承認リンクをもう一度出す（新しい購読を作らない）
+        if (reuseUrl) return { ok: true, url: reuseUrl, subscriptionId: pending.id, provider: PROVIDER, recordId, guest, reused: true };
+      }
+    }
+    const deferred = ownedSubLive ? null : deferredStartFor({ planId, fields, now });
+    const d = decidePaypalSubscriptionPurchase({ planId, fields, ownedSubLive, now, startAt: deferred ? new Date(deferred.startTime) : null });
+    if (!d.ok) return { ok: false, status: d.code === 'invalid_plan' ? 400 : 409, code: d.code };
+    let body;
+    try {
+      body = buildSubscriptionBody({ planId: d.plan.id, recordId, origin, mode: mode.mode, ids, startTime: deferred ? deferred.startTime : null });
+    } catch (e) { return { ok: false, status: 503, code: e.code || 'plan_not_configured' }; }
+    const sub = await api.createSubscription(body, `ak-sub-${recordId}-${d.plan.id}-${Date.now()}`);
+    const url = approveUrlOf(sub);
+    if (!isSubscriptionId(sub?.id) || !url) return { ok: false, status: 502, code: 'subscription_failed' };
+    await redis(['SET', pendingKey(recordId), pendingValue(sub.id, now.getTime(), d.plan.id), 'EX', String(120 * 24 * 3600)]);
+    // recordId は申込の Function が戻り先の鍵（subscriptionReturnToken.js）を作るためだけに使う。お客様へは返さない
+    return { ok: true, url, subscriptionId: sub.id, provider: PROVIDER, recordId, guest, ...(deferred ? { startYmd: deferred.startYmd } : {}) };
+  });
+  if (r?.action === 'busy') return { ok: false, status: 503, code: 'busy' };
+  return r;
 }
 
 /**
@@ -239,7 +262,13 @@ export async function confirmPaypalSubscription({ env, origin, subscriptionId, r
   const r = await applyPaypalSubscription({ env, origin, subscriptionId, redis, notify, fetchImpl, now, ids });
   const status = r.action === 'write' || (r.action === 'skip' && r.reason === 'renewed') ? 'active'
     : r.action === 'conflict' ? 'needs_support'
-      : ['APPROVAL_PENDING', 'APPROVED'].includes(sub.status) || r.reason === 'awaiting_payment' ? 'pending' : 'unknown';
+      // 請求を後ろへずらした申込: 承認済み・最初の請求は今の支払い済み期間が終わってから（MKD-0212）
+      : isScheduledSubscription(sub, now || new Date()) ? 'scheduled'
+        : ['APPROVAL_PENDING', 'APPROVED'].includes(sub.status) || r.reason === 'awaiting_payment' ? 'pending' : 'unknown';
+  if (status === 'scheduled') {
+    const startYmd = new Date(sub.startTime.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    return { status: 200, body: { status, plan: sub.planId, startYmd } };
+  }
   // 反映済み（active）のときだけ、買った商品の利用画面を返す（戻り先がそこへ自動で移る・遷移先は許可リストの 3 つだけ）
   const destination = status === 'active' ? destinationForPlan(sub.planId) : null;
   return { status: 200, body: { status, plan: sub.planId, ...(destination ? { destination } : {}) } };
