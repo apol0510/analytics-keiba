@@ -43,6 +43,15 @@ function world({ fields = { 'プラン': 'Free', Email: 'a+card-e2e@example.com'
       st.subs[id] = { id, status: 'APPROVAL_PENDING', plan_id: b.plan_id, custom_id: b.custom_id, body: b, links: [{ rel: 'approve', href: `https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-${id}` }] };
       return res(201, st.subs[id]);
     }
+    // 二重の購読の自動返金（MKD-0213）: 取引一覧は last_payment から 1 件・返金は記録だけ
+    const txm = u.pathname.match(/^\/v1\/billing\/subscriptions\/(I-[A-Z0-9]+)\/transactions$/);
+    if (txm) {
+      const s = st.subs[txm[1]];
+      const lp = s?.billing_info?.last_payment;
+      return res(200, { transactions: lp ? [{ id: `SALE${txm[1].replace(/\W/g, '').slice(-8)}`, status: (st.refunds || []).includes(`SALE${txm[1].replace(/\W/g, '').slice(-8)}`) ? 'REFUNDED' : 'COMPLETED', time: lp.time }] : [] });
+    }
+    const rfm = u.pathname.match(/^\/v1\/payments\/sale\/(\w+)\/refund$/);
+    if (rfm) { (st.refunds ||= []).push(rfm[1]); return res(201, { id: `R${rfm[1]}`, state: 'completed' }); }
     const m = u.pathname.match(/^\/v1\/billing\/subscriptions\/(I-[A-Z0-9]+)(\/cancel)?$/);
     if (m) {
       const s = st.subs[m[1]];
@@ -247,18 +256,22 @@ test('二重課金を作らない: 契約中の PayPal・Stripe 月額・買い�
   assert.equal(decidePaypalSubscriptionPurchase({ planId: 'nope', fields: {}, now: NOW }).code, 'invalid_plan');
 });
 
-test('二重契約が成立してしまったら権限は書かず管理者へ（承認待ちのまま別タブで承認された等）', async () => {
+test('二重契約: 商品を選び直した後に古い承認リンクで承認・請求された → 古い方を即時解約・全額返金・権限は最新の申込だけ（MKD-0213）', async () => {
   const w = world();
   const a = await createPaypalSubscription({ ...common(w), recordId: REC, planId: 'premium' });
   const b = await createPaypalSubscription({ ...common(w), recordId: REC, planId: 'premium-jra' });
   w.pay(a.subscriptionId);
-  await applyPaypalSubscription({ ...common(w), subscriptionId: a.subscriptionId });
+  const ra = await applyPaypalSubscription({ ...common(w), subscriptionId: a.subscriptionId });
+  assert.deepEqual([ra.action, ra.reason], ['skip', 'duplicate_cancelled']);
+  assert.equal(w.subs[a.subscriptionId].status, 'CANCELLED');
+  assert.equal(w.refunds.length, 1);
+  assert.equal(w.redis.get(memberKey(REC)) ?? null, null, '古い方では権限を書かない');
   w.pay(b.subscriptionId);
   const r = await applyPaypalSubscription({ ...common(w), subscriptionId: b.subscriptionId });
-  assert.equal(r.reason, 'duplicate_subscription');
-  assert.equal(w.fields.VenueAccess, '');
-  assert.equal(w.redis.get(memberKey(REC)), a.subscriptionId);
-  assert.ok(w.notes.some((n) => n[0] === 'subscription_conflict' && n[1] === 'duplicate_subscription'));
+  assert.equal(r.reason, 'attached');
+  assert.equal(w.fields.VenueAccess, 'jra');
+  assert.equal(w.redis.get(memberKey(REC)), b.subscriptionId);
+  assert.ok(w.notes.some((n) => n[0] === 'subscription_duplicate_refunded' && n[1] === 'superseded_application'));
 });
 
 test('照会結果が合わなければ書かない: 金額・登録外の Plan・custom_id の商品違い', () => {

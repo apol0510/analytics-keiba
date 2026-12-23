@@ -75,6 +75,7 @@ const confirmQuery = isPaddle ? 'provider=paddle&order=' : 'subscription=';
             var when = ymd.length === 3 ? (Number(ymd[0]) + '年' + Number(ymd[1]) + '月' + Number(ymd[2]) + '日') : '今のご契約の期間が終わった日';
             return show('✅', '自動更新のお手続きが完了しました', '今のご契約は有効期限までそのままご利用いただけます。お支払いは ' + when + ' から始まり、以後は自動で更新されます。', [['マイページへ', '/dashboard/']]);
           }
+          if (st === 'superseded') return show('ℹ️', 'このお申し込みは取り消されました', 'より新しいお申し込みがあるため、このお申し込みは自動で取り消しました（お支払いが発生していた場合は全額返金されます）。マイページから最新のお手続きをご確認ください。', [['マイページへ', '/dashboard/'], contact]);
           if (st === 'needs_support') return show('📩', 'お支払いを確認しました', 'ご契約内容の確認が必要なため、担当よりご連絡いたします。', [['お問い合わせ', '/contact/']]);
           if (x.s === 401) return show('🔑', guest.loginRequired.title, guest.loginRequired.text, guest.loginRequired.links);
           if (x.s === 404) return show('⚠️', 'お申し込み情報を確認できませんでした', 'お申し込みのときと同じアカウントでログインしているかご確認ください。', [['マイページへ', '/dashboard/'], contact]);
