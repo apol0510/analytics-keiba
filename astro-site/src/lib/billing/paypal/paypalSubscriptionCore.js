@@ -63,6 +63,7 @@ export const PAYPAL_PLAN_IDS = Object.freeze({
     'premium-nankan': 'P-34226589BA0629739NLIDMPQ',
     'premium-annual': 'P-2H627640LB4938523NLLQSOY', // 年額（2026-10-20 MK が setup --apply で作成・YEAR×1・¥49,800・ACTIVE を read-only で照合）
     'premium-annual-light': 'P-8SC81909AJ476194TNLLQSPA', // 年額 Light 会員特典（同上・YEAR×1・¥44,820）
+    'light': 'P-337274263H745320LNMV6XPI', // Light 月額（2026-12-24 Paddle 閉鎖に伴い作成・MKD-0204・MONTH×1・¥4,980・無期限）
   }),
 });
 
@@ -82,7 +83,7 @@ export const ANNUAL_SUBSCRIPTION_PLANS = Object.freeze([
 ]);
 
 /**
- * Light 月額（2026-12-23 MK 決定 MKD-0198「AK4980円はクレジット決済にしたい」）。受付は Paddle だけ（PayPal の Plan は作らない）。
+ * Light 月額（2026-12-23 MK 決定 MKD-0198「AK4980円はクレジット決済にしたい」）。2026-12-24 から受付は PayPal（Paddle 閉鎖・MKD-0204）。
  * 会員に付けるプランは Light（tier: 'Light'）。ほかの商品は Premium。
  */
 export const LIGHT_SUBSCRIPTION_PLAN = Object.freeze({
@@ -100,6 +101,7 @@ export function subscriptionPlanById(id) {
   return SUBSCRIPTION_PLANS.find((p) => p.id === String(id || '')) || null;
 }
 export const isAnnualPlan = (plan) => plan?.planType === 'Annual';
+export const isLightPlan = (plan) => plan?.tier === 'Light';
 /** 買い切りは銀行振込だけ（2026-10-20 MK 決定）。定期課金・カードの申込では必ずこの理由で断る */
 export const LIFETIME_BANK_ONLY = 'lifetime_bank_transfer_only';
 
@@ -322,6 +324,12 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
         return { action: 'conflict', reason: 'not_eligible', plan };
       }
     }
+    // Light（Paddle と同じ基準・2026-12-24）: 有効な有料 Premium を Light へ下げない・期限のない Light を月額に変えない
+    if (isLightPlan(plan)) {
+      if (hasValidPaidPremium(f, now)) return { action: 'conflict', reason: 'existing_paid_membership', plan };
+      if (tier === 'light' && String(f.Status || '').trim().toLowerCase() === 'active'
+        && isPermanentMembership({ planType: f.PlanType, expiration: f['有効期限'] })) return { action: 'conflict', reason: 'existing_lifetime', plan };
+    }
     const planType = String(f.PlanType || '').trim().toLowerCase();
     const status = String(f.Status || '').trim().toLowerCase();
     if (isPremiumTier && planType === 'lifetime' && status === 'active') return { action: 'conflict', reason: 'existing_lifetime', plan };
@@ -341,13 +349,17 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
     PaymentMethod: PAYMENT_METHOD,
   };
   if (!owned) {
+    // 銀行振込・Paddle でお支払い済みの Light の日数が残っていれば縮めない（Paddle と同じ）
+    const current = String(f['有効期限'] || '').trim();
+    if (isLightPlan(plan) && normalizePlan(String(f['プラン'] || '')) === 'light' && !isTruthy(f.WithdrawalRequested)
+      && /^\d{4}-\d{2}-\d{2}$/.test(current) && current > expiration) out['有効期限'] = current;
     out.PaidAt = now.toISOString();
     out.CancelledAt = null;
     out.WithdrawalRequested = false;
     out.WithdrawalDate = null;
     out.WithdrawalReason = null;
   }
-  return { action: 'write', reason: owned ? 'renewed' : 'attached', fields: out, plan, newlyAttached: !owned, expiration };
+  return { action: 'write', reason: owned ? 'renewed' : 'attached', fields: out, plan, newlyAttached: !owned, expiration: out['有効期限'] };
 }
 
 /**

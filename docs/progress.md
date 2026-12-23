@@ -1,3 +1,13 @@
+# 💳 Paddle のアカウント閉鎖 → Light のカードを予備の PayPal へ（2026-12-24 MKD-0204・MKD-0210 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 事実 | 2026-12-23 14:58 UTC に Paddle が TIROL DATA LABO のアカウントを閉鎖（AUP 9）。Live の鍵は全 endpoint 404。Light のカード（¥4,980）の新規受付が止まった |
+| 正本 | `astro-site/docs/CARD_PAYMENT_PROVIDERS.md` §0.5（冗長化・2026-10-13 MK 確定）・MKD-0198（Light はカード）・MKD-0204 |
+| 実施 | PayPal の Live Plan（Light・¥4,980・毎月・無期限）を 2026-12-24 に管理画面で作成し `PAYPAL_PLAN_IDS.live.light` へ。`SUBSCRIPTION_SALES_OPEN` を paypal=true・paddle=false、`ACTIVE_SUBSCRIPTION_PROVIDER='paypal'`。PayPal の反映に Paddle と同じ Light の基準（有効な Premium を下げない・期限のない Light を変えない・払い済みの Light の日数を縮めない）。特商法の支払方法を PayPal に |
+| 変えていない | 価格・商品・権利・料金ページ（カードは Light だけ）。Paddle の Webhook・反映コード（既存の Paddle 会員 3 人の権利は期限まで維持） |
+| 残り | merge → 本番で Light のボタンから PayPal の承認画面まで → 最初の実購入を Webhook と台帳で確認（KAO）→ 既存の Paddle 会員へのお知らせ（MK の全文承認後） |
+
 # 💴 Upstash のコマンド数の削減（2026-12-21 MK 承認・MKD-0144 / **PR 作成・merge 待ち**）
 
 | 項目 | 状態 |
