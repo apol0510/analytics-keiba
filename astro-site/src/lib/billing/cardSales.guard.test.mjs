@@ -76,14 +76,16 @@ test('fincode は使わない（2026-10-15 MK 決定）: コード・Function・
   }
 });
 
+// MK 2026-12-23（MKD-0198）: Light ¥4,980 だけクレジットカード。ほかのプランは MK 2026-12-07 の 7/31 版どおり銀行振込。
 // MK 2026-12-07: 7/31 版へ回帰。7/31 版の /pricing/ はカード決済の枠を持たず、全プランが銀行振込のモーダルへ進む。
 //   下の 2 件は「カードの月額ボタンの反応・枠の文言」から「カードの入口が無く、銀行振込のボタンが押した場で反応する」へ書き換えた。
-test('料金ページ（7/31 版）: カードの月額ボタンは無く、各プランのボタンは押した場で銀行振込のモーダルを開く', () => {
+test('料金ページ: カードのボタンは Light だけ・ほかのプランのボタンは押した場で銀行振込のモーダルを開く', () => {
   const s = read('src/pages/pricing.astro');
   const code = s.replace(/<!--[\s\S]*?-->/g, '');
-  assert.equal(/function show\(html, btn\)|monthly-create-checkout|startMonthly|data-subscription=|data-monthly=/.test(code), false, 'カード決済の入口が残っている');
+  assert.deepEqual([...code.matchAll(/data-(?:monthly|subscription)="([^"]+)"/g)].map((m) => m[1]), ['light'], 'カードの入口は Light だけ');
+  assert.match(code, /if \(card\) card\.appendChild\(msg\);/, '結果は押したカードの中に出す');
   const buttons = [...code.matchAll(/<button class="plan-button[^"]*"[^>]*onclick="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(buttons.length >= 4, `プランのボタンを読み取れない（${buttons.length} 件）`);
+  assert.ok(buttons.length >= 3, `プランのボタンを読み取れない（${buttons.length} 件）`);
   for (const b of buttons) assert.match(b, /^openBankModal\('[^']+', \d+, '(monthly|annual|lifetime)'\)$/, b);
   // モーダルはインライン script の global 関数（onclick から呼べる）で、金額欄と送信値を同じ引数から作る
   const inline = s.slice(s.indexOf('<script is:inline>'));
@@ -92,12 +94,14 @@ test('料金ページ（7/31 版）: カードの月額ボタンは無く、各�
   assert.match(inline, /document\.getElementById\('bankModal'\)\.classList\.add\('active'\)/);
 });
 
-test('料金ページ（7/31 版）: クレジット決済・月額カード・PayPal の訴求語を出さない・支払い方法は銀行振込だけと案内する', () => {
+test('料金ページ: 決済会社名・自動更新の訴求語を出さない・支払い方法は Light がカード、年払いが銀行振込と案内する', () => {
   const s = read('src/pages/pricing.astro');
   const visible = s.replace(/<!--[\s\S]*?-->/g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
   assert.equal(s.includes('<section class="monthly-section"'), false, 'カード決済の枠が残っている');
-  for (const w of ['クレジット決済', 'クレジットカードで申し込む', '月額で始める', '毎月自動更新', 'PayPal', 'Paddle', '決済代行']) {
+  for (const w of ['月額で始める', '毎月自動更新', 'PayPal', 'Paddle', '決済代行']) {
     assert.ok(!visible.includes(w), `料金ページに「${w}」が出ている`);
   }
-  assert.match(visible, /現在、銀行振込のみ対応しております。/);
+  assert.match(visible, /<strong>Light<\/strong> はクレジットカードでお申し込みいただけます。/);
+  assert.match(visible, /<strong>プレミアム年払い<\/strong>は銀行振込です。/);
+  assert.doesNotMatch(visible, /銀行振込のみ対応/);
 });

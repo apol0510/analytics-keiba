@@ -12,6 +12,7 @@ import { normalizeContactInput, escapeHtml } from '../../src/lib/contact/contact
 import { checkContactRateLimit, createBlobsRateStore, clientIp, rateLimitedResponse } from '../../src/lib/contact/contactRateLimit.js';
 // 問い合わせの控えを AI SALES ENGINE へ（ASE-029・失敗してもお客様の送信は止めない）
 import { sendAseInquiryCopy } from '../../src/lib/contact/aseInquiryCopy.js';
+import { isBlockedSender } from '../../src/lib/contact/blockedSenders.js';
 
 export const handler = async (event, context) => {
     const headers = {
@@ -56,6 +57,11 @@ export const handler = async (event, context) => {
             return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: 'お問い合わせを送信しました' }) };
         }
         const v = parsed.value;
+        // 🔴 受信を拒否する差出人（MK 2026-12-19）: 受け付けたように返すだけで、受付の控え・運営への通知・ASE への控えを出さない
+        if (isBlockedSender(v.email)) {
+            console.log('[contact-form] blocked sender (no mail sent)');
+            return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: 'お問い合わせを送信しました' }) };
+        }
         // 受付の控えは入力されたアドレスへ送るため、短時間の連続送信は止める（踏み台にさせない）
         const rate = await checkContactRateLimit({
             store: await createBlobsRateStore(event),

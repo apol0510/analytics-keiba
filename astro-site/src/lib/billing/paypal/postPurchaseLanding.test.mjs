@@ -30,13 +30,14 @@ const memRedis = () => {
   return { cmd, m, calls };
 };
 
-test('遷移先: 全商品に必ずあり、許可リストの 3 つだけ（月額 3・年額 2）', () => {
+test('遷移先: 全商品に必ずあり、許可リストだけ（Premium 月額 3・年額 2・Light）', () => {
   const want = {
     'premium': BOTH_VENUES_DESTINATION,
     'premium-jra': '/premium-prediction/jra/',
     'premium-nankan': '/premium-prediction/nankan/',
     'premium-annual': BOTH_VENUES_DESTINATION,
     'premium-annual-light': BOTH_VENUES_DESTINATION,
+    'light': '/dashboard/?from=purchase#standard-predictions',
   };
   assert.deepEqual(SUBSCRIPTION_PLANS.map((p) => p.id).sort(), Object.keys(want).sort(), '商品が増えたら遷移先も決める');
   for (const [id, d] of Object.entries(want)) {
@@ -57,6 +58,8 @@ test('買った会場がすべていまの権限で見られるときだけ（�
   assert.equal(destinationForPurchase('premium-jra', { canViewPremiumNankan: true }), null);
   assert.equal(destinationForPurchase('premium-nankan', { canViewPremiumNankan: true }), '/premium-prediction/nankan/');
   assert.equal(destinationForPurchase('premium', null), null);
+  assert.equal(destinationForPurchase('light', { canViewLight: true }), '/dashboard/?from=purchase#standard-predictions');
+  assert.equal(destinationForPurchase('light', { canViewLight: false }), null);
   assert.equal(destinationForPurchase('unknown', both), null);
 });
 

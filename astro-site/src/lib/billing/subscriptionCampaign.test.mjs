@@ -19,7 +19,7 @@ test('MK 指示の価格表どおり（通常 → 特別）・商品の通常価
   }
   assert.deepEqual(
     Object.fromEntries(SUBSCRIPTION_PLANS.map((p) => [p.id, p.amountYen])),
-    { premium: 4980, 'premium-jra': 2980, 'premium-nankan': 2980, 'premium-annual': 49800, 'premium-annual-light': 44820 },
+    { premium: 4980, 'premium-jra': 2980, 'premium-nankan': 2980, 'premium-annual': 49800, 'premium-annual-light': 44820, light: 4980 },
     '購読の単価（更新額）は通常料金のまま',
   );
 });

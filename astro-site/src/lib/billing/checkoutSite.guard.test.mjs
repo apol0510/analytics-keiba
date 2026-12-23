@@ -132,9 +132,11 @@ test('Paddle の決済ページ /pay/（2026-10-24）: ナビ・sitemap に載�
     assert.match(live, /successUrl: location\.origin \+ done \+ '\?provider=paddle&order='/);
     assert.doesNotMatch(live, /Environment\.set\('sandbox'\)/);
   } else {
-    // 受付を閉じている間は token があっても開かない
-    assert.doesNotMatch(live, /paddle\.js/);
-    assert.match(live, /not available yet/);
+    // AK の受付を閉じている間は、KL・HIBI の委譲（services）を外せば token があっても開かない
+    //（2026-12-24 Paddle のアカウント閉鎖で AK の定期課金は PayPal へ・MKD-0204）
+    const closed = renderPayPage({ paddleClientToken: TOKEN, services: false });
+    assert.doesNotMatch(closed, /paddle\.js/);
+    assert.match(closed, /not available yet/);
   }
 });
 
@@ -148,7 +150,7 @@ test('Paddle の定期課金（2026-11-02 MK 確定）: 受付の切替と同時
   assert.doesNotMatch(all, /no subscriptions that renew|does not renew\s+automatically|Plans do not renew|not available yet/i);
   // 料金: 月額 3・年額・Light 会員の年額（名前は決済会社へ渡す許可リスト・金額は商品表）・買い切りは銀行振込だけ
   assert.deepEqual(SUBSCRIPTION_SITE_PLANS.map((p) => [p.name, p.priceYen, p.period]), [
-    ['Analytics Premium', 4980, 'month'], ['Analytics Premium J', 2980, 'month'], ['Analytics Premium N', 2980, 'month'], ['Analytics Premium Annual', 49800, 'year'],
+    ['Analytics Premium', 4980, 'month'], ['Analytics Premium J', 2980, 'month'], ['Analytics Premium N', 2980, 'month'], ['Analytics Premium Annual', 49800, 'year'], ['Analytics Premium S', 4980, 'month'],
   ]);
   const pricing = sub['pricing/index.html'];
   for (const s of ['¥4,980', '¥2,980', '¥49,800', '¥44,820', 'renew automatically', 'bank transfer only']) assert.ok(pricing.includes(s), s);

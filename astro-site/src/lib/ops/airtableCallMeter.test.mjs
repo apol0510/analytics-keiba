@@ -15,12 +15,17 @@ test('Airtable の API URL だけを数える', () => {
 
 test('数える: Redis の日別 HASH に呼び出し元ごとに足す（回数だけ・URL は送らない）', async () => {
   const sent = [];
-  const fetchImpl = async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return { ok: true }; };
+  const fetchImpl = async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return { ok: true, json: async () => ({ result: 3 }) }; };
   const env = { UPSTASH_REDIS_REST_URL: 'https://redis.example', UPSTASH_REDIS_REST_TOKEN: 't' };
   const nowMs = Date.parse('2026-10-05T15:30:00Z'); // JST 10/6 00:30
   assert.equal(await countAirtableCalls('cron-x', 3, { env, fetchImpl, nowMs }), true);
-  assert.equal(sent[0].url, 'https://redis.example/pipeline');
-  assert.deepEqual(sent[0].body[0], ['HINCRBY', `${METER_KEY_PREFIX}2026-10-06`, 'cron-x', '3']);
+  assert.equal(sent[0].url, 'https://redis.example');
+  assert.deepEqual(sent[0].body, ['HINCRBY', `${METER_KEY_PREFIX}2026-10-06`, 'cron-x', '3']);
+  assert.equal(sent[1].body[0], 'EXPIRE', 'その日の 1 回目は寿命を付ける');
+  // 2 回目以降は 1 コマンドだけ（Upstash は 1 コマンドごとに課金）
+  const later = [];
+  await countAirtableCalls('cron-x', 1, { env, nowMs, fetchImpl: async (u, init) => { later.push(JSON.parse(init.body)[0]); return { ok: true, json: async () => ({ result: 9 }) }; } });
+  assert.deepEqual(later, ['HINCRBY']);
   assert.equal(jstDay(nowMs), '2026-10-06');
   // Redis 未設定・失敗は false（本処理を止めない）
   assert.equal(await countAirtableCalls('cron-x', 1, { env: {}, fetchImpl }), false);
@@ -30,7 +35,7 @@ test('数える: Redis の日別 HASH に呼び出し元ごとに足す（回数
 test('fetch を包んでも本体の応答・例外はそのまま返る', async () => {
   const calls = [];
   const orig = globalThis.fetch;
-  globalThis.fetch = async (url) => { calls.push(String(url)); if (String(url).includes('boom')) throw new Error('boom'); return { ok: true, url: String(url) }; };
+  globalThis.fetch = async (url) => { calls.push(String(url)); if (String(url).includes('boom')) throw new Error('boom'); return { ok: true, url: String(url), json: async () => ({ result: 5 }) }; };
   try {
     const env = { UPSTASH_REDIS_REST_URL: 'https://redis.example', UPSTASH_REDIS_REST_TOKEN: 't' };
     assert.equal(installAirtableCallMeter({ source: 's', env }), true);
@@ -39,7 +44,7 @@ test('fetch を包んでも本体の応答・例外はそのまま返る', async
     assert.equal(r.url, 'https://api.airtable.com/v0/a/b');
     await globalThis.fetch('https://other.example/');
     await assert.rejects(globalThis.fetch('https://api.airtable.com/boom'));
-    assert.equal(calls.filter((u) => u === 'https://redis.example/pipeline').length, 2, 'Airtable の 2 回だけ数える');
+    assert.equal(calls.filter((u) => u === 'https://redis.example').length, 2, 'Airtable の 2 回だけ数える');
   } finally {
     globalThis.fetch = orig;
     delete globalThis[Symbol.for('ak.airtableCallMeter.installed')];

@@ -83,9 +83,8 @@ test('両方の cron が同じ経路判定を使い、Stripe だけのゲート�
 test('案内文の決済代行は月額を受け付けている決済会社（名前は単一源）・7/31 版の /pricing/ は決済代行名を出さない', () => {
   // 受付先（ACTIVE）の名前と料金ページ向けの単一源（subscriptionProviderCopy）が一致する
   assert.equal(MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER], subscriptionProviderCopy().label);
-  // 7/31 版の /pricing/ は銀行振込だけ。決済代行の注記・決済会社名を直書きしない
+  // /pricing/ は決済代行の注記・決済会社名を直書きしない
   const page = expandProviderCopy(read('../../pages/pricing.astro')).replace(/<!--[\s\S]*?-->/g, '');
   assert.doesNotMatch(page, /決済代行は/);
   assert.doesNotMatch(page, new RegExp(MONTHLY_PROVIDER_LABEL[ACTIVE_SUBSCRIPTION_PROVIDER]));
-  assert.match(page, /現在、銀行振込のみ対応しております。/);
 });

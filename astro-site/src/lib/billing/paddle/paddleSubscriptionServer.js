@@ -16,6 +16,7 @@
 import { airtable, withSubscriptionLock, normalizeEmail } from '../stripeServer.js';
 import { resolveCardMode, resolveCardModeDelegated, subscriptionProviderGate, SUBSCRIPTION_SALES_OPEN } from '../cardSales.js';
 import { buildPremiumConversionFields } from '../../payments/premiumConversion.js';
+import { normalizePlan } from '../../auth/planNormalization.js';
 import { withdrawalFields } from '../stripeSubscriptionSync.js';
 import { PADDLE_CHECKOUT_CREATE_URL, PADDLE_SUBSCRIPTION_CANCEL_URL, SUBSCRIPTION_CHECKOUT_FLAG } from '../neutralCheckoutHost.js';
 import { resolveCheckoutRecord } from '../paypal/paypalSubscriptionServer.js';
@@ -391,6 +392,27 @@ export async function withdrawPaddleSubscriber({ env, origin, recordId, reason =
   });
   if (r && r.action === 'busy') return { ok: false, result: 'busy' };
   return r;
+}
+
+/**
+ * Light（カード月額）の会員が銀行振込で Premium になったとき、Light の自動更新を止める（二重のお支払いを防ぐ）。
+ * confirm-bank-payment が昇格の書込みに成功した後に呼ぶ。Premium の権利・期限には触れない。
+ * @param {{ before: object, after: object }} p before=昇格前の fields / after=昇格で書いた fields
+ * @returns {{ result: 'not_applicable'|'stopped'|'failed', code?: string }}
+ */
+export async function stopLightSubscriptionAfterUpgrade({ env, origin, recordId, before = {}, after = {}, redis, fetchImpl }) {
+  if (normalizePlan(String(after['プラン'] || '')) !== 'premium') return { result: 'not_applicable' };
+  if (normalizePlan(String(before['プラン'] || '')) !== 'light' || !isPaddleSubscriber(before)) return { result: 'not_applicable' };
+  if (!redis) return { result: 'failed', code: 'redis_missing' };
+  try {
+    const subscriptionId = await readOwnedSubId(redis, recordId);
+    if (!subscriptionId) return { result: 'not_applicable' };
+    const c = await cancelViaSite({ env, origin, subscriptionId, recordId, fetchImpl });
+    if (!c.ok) return { result: 'failed', code: c.code };
+    // 自動更新が無くなったので、支払い方法を今回のお支払い（銀行振込）に合わせる
+    await airtable(env, fetchImpl).patch(recordId, { PaymentMethod: 'Bank Transfer' });
+    return { result: 'stopped' };
+  } catch { return { result: 'failed', code: 'error' }; }
 }
 
 export const WITHDRAWAL_STATUS = Object.freeze({

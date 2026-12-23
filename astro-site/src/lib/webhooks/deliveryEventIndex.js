@@ -33,8 +33,16 @@
  * - 書き込み失敗で webhook を落とさない（呼び出し側が握る）
  */
 
+import { createHash } from 'node:crypto';
+
 /** 鍵の名前空間（他の用途と混ぜない） */
 export const DELIVERY_EVENT_ROOT = 'ak:delivery-events:';
+
+/** 索引が変わるたびに +1 する版と、`readCached` の写し（鍵は sha256・アドレスなし） */
+export const REVISION_KEY = `${DELIVERY_EVENT_ROOT}rev`;
+export const READ_CACHE_ROOT = `${DELIVERY_EVENT_ROOT}read:`;
+/** 写しの寿命。版を進められなかったとき（Redis の一時障害）でも、この時間で読み直す */
+export const READ_CACHE_TTL_SEC = 3 * 3600;
 
 /** スキーマ版。**形を変えたら上げる**（読み側は版違いを unknown として扱う） */
 export const DELIVERY_EVENT_SCHEMA = 1;
@@ -195,7 +203,44 @@ export function createDeliveryEventIndex(deps = {}) {
           out.failed += 1;   // 理由は載せない（PII / 接続情報の混入を避ける）
         }
       }
+      // 索引が変わった印。`readCached` の写しはこの版が同じ間だけ使われる
+      if (out.written > 0) {
+        try { await cmd(['INCR', REVISION_KEY]); } catch { /* 写しは READ_CACHE_TTL_SEC で切れる */ }
+      }
       return out;
+    },
+
+    /**
+     * `read` と同じ結果を、索引が変わっていなければ前回の写しから返す（定期 cron 用）。
+     *
+     * cron は 30 分ごとに同じ鍵を 1 通ずつ HMGET で読み直していた（Upstash は 1 コマンドごとに課金）。
+     * 版（`fold` のたびに +1）を**鍵を読む前に**取り、その版で写しを置く。読んでいる途中に
+     * 書き込みがあれば版が進むので、その写しは次回から使われない。
+     */
+    async readCached(deliveryKeys) {
+      const keys = (Array.isArray(deliveryKeys) ? deliveryKeys : []).filter(isSafeDeliveryKey);
+      if (keys.length < 2) return this.read(keys);
+      const cacheKey = `${READ_CACHE_ROOT}${createHash('sha256').update([...keys].sort().join(',')).digest('hex')}`;
+      let rev;
+      try {
+        const got = await cmd(['MGET', REVISION_KEY, cacheKey]);
+        if (!Array.isArray(got) || got.length !== 2) return this.read(keys);
+        rev = String(got[0] ?? '0');
+        const hit = got[1] ? JSON.parse(got[1]) : null;
+        if (hit && hit.rev === rev && hit.v === DELIVERY_EVENT_SCHEMA && Array.isArray(hit.rows)) {
+          return { ok: true, byKey: new Map(hit.rows) };
+        }
+      } catch {
+        return this.read(keys);
+      }
+      const res = await this.read(keys);
+      if (res.ok) {
+        try {
+          await cmd(['SET', cacheKey, JSON.stringify({ rev, v: DELIVERY_EVENT_SCHEMA, rows: [...res.byKey] }),
+            'EX', String(READ_CACHE_TTL_SEC)]);
+        } catch { /* 写しが置けないだけ */ }
+      }
+      return res;
     },
 
     /**

@@ -1,3 +1,43 @@
+# 🗓 支払い済みの期間が残る会員の PayPal 自動更新は、期間が終わってから請求（2026-12-24 MKD-0212 / **#1015 merge 済み 2026-12-23T16:27Z**・古い承認待ちの二重課金防止 MKD-0213 は続く PR・merge 待ち）
+
+| 項目 | 状態 |
+|---|---|
+| 目的 | Paddle の会員（Premium 月額 2 人・Light 月額 1 人）がマイページ「自動更新を続ける」で PayPal へ移るとき、払った日数を無駄にせず・重複課金しない。新しい方は今すぐ請求 |
+| 実施 | `deferredStartFor`（純粋）: 同じ種類（Premium→Premium 月額・Light→Light 月額）の有効な有料会員は PayPal の `start_time` を付ける。カード（Paddle・PayPal・Stripe）の `有効期限`＝支払い済み期間 + 猶予 2 日なので `有効期限` の日 0:00 JST、銀行振込は翌日 0:00 JST。最初の請求までは権利を書き換えず（`awaiting_payment`）、最初の請求の Webhook で次の期限へ続く |
+| 重複課金の防止 | 申込は会員ごとの排他（`withSubscriptionLock`）の中。作成後に `ak:paypal:sub:pending:{recordId}` を書き、承認待ちは 2 時間まで同じ承認リンクを出し直す・承認済み（最初の請求前）の購読があれば 409。Paddle の新規は閉じたまま（アカウント閉鎖で Paddle の更新も起きない） |
+| 古い承認待ち（MKD-0213） | 請求されうる購読は 1 会員 1 件。2 時間後・別の商品で申し込み直すと、新しい購読を作る前に古い承認待ちへ印（`ak:paypal:sub:superseded:{id}`）を付けて API で解約（承認待ちの解約を PayPal が受け付けなくても印で止める）。Webhook・戻り先は、印のある購読・最新の申込より古い購読・反映済みの購読が有効な間の 2 件目を、権限に触れず即時解約し、請求済みなら全額返金（売上ごとに 1 回・失敗は 500 で再送）・管理者へだけ通知。承認済み・最初の請求前の購読があるうちの商品の切替は置き換え（新しい方の承認時に古い方を解約・`ak:paypal:sub:replaces:{id}`）。戻り先は `superseded`。test は `paypalDuplicateGuard.test.mjs` |
+| 表示 | 申込の応答に最初の請求日（`startYmd`）・戻り先は `scheduled`（「お支払いは ◯年◯月◯日 から」）・マイページの案内は「いつでも手続きでき、お支払いは今のご契約の期間が終わってから」 |
+| 残り | MKD-0213 の PR の merge → 本番で承認画面まで（試験用の会員・承認しない）→ 会員へのお知らせ（MK の全文承認済み・送信は本番確認の後） |
+
+# 💳 Paddle のアカウント閉鎖 → Light のカードを予備の PayPal へ（2026-12-24 MKD-0204・MKD-0210 / **#1014 merge・本番反映済み 2026-12-23T16:05Z**）
+
+| 項目 | 状態 |
+|---|---|
+| 事実 | 2026-12-23 14:58 UTC に Paddle が TIROL DATA LABO のアカウントを閉鎖（AUP 9）。Live の鍵は全 endpoint 404。Light のカード（¥4,980）の新規受付が止まった |
+| 正本 | `astro-site/docs/CARD_PAYMENT_PROVIDERS.md` §0.5（冗長化・2026-10-13 MK 確定）・MKD-0198（Light はカード）・MKD-0204 |
+| 実施 | PayPal の Live Plan（Light・¥4,980・毎月・無期限）を 2026-12-24 に管理画面で作成し `PAYPAL_PLAN_IDS.live.light` へ。`SUBSCRIPTION_SALES_OPEN` を paypal=true・paddle=false、`ACTIVE_SUBSCRIPTION_PROVIDER='paypal'`。PayPal の反映に Paddle と同じ Light の基準（有効な Premium を下げない・期限のない Light を変えない・払い済みの Light の日数を縮めない）。特商法の支払方法を PayPal に |
+| 変えていない | 価格・商品・権利・料金ページ（カードは Light だけ）。Paddle の Webhook・反映コード（既存の Paddle 会員 3 人の権利は期限まで維持） |
+| 残り | 本番で Light の申込 → PayPal の承認画面まで確認済み（2026-12-24・試験用の宛先・承認しない）→ 最初の実購入を Webhook と台帳で確認（KAO）→ 既存の Paddle 会員へのお知らせ（MKD-0212 の PR の後・MK の全文承認後） |
+
+# 💴 Upstash のコマンド数の削減（2026-12-21 MK 承認・MKD-0144 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | `docs/decisions.md` 2026-12-21・`astro-site/docs/EMAIL_EVENT_LEDGER.md` §4-2 |
+| 変更前の実測 | 12/1〜12/21 で 914,280 コマンド・$1.85（1 日 約 4.5 万） |
+| 変えていない | メールの宛先・本文・送信の排他・決済メールの処理・反応と台帳の記録 |
+| 残り | merge → Upstash の管理画面で 1 日のコマンド数を比べる（目標: 全 DB の合計で月 50 万未満＝1 日 約 1.6 万） |
+
+# 📮 週 2 回の配信（AK Weekly）を Email API で送る（2026-12-20 MK 承認・MKD-0137 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | `docs/MARKETING_PLATFORM.md`「週 2 回の一斉配信」・`decisions.md` 2026-12-20 |
+| 実施 | `weeklyAudience.js`（宛先）・`weeklyMailSend.js`（予約と二重送信の防止）・`cron-sendgrid-weekly`・`sendgrid-webhook`・管理画面の数 |
+| 宛先 | 847 人を移した。送る人数は 752 人（12-19 の Single Send は 760 人。差は SendGrid が受け付け後に止めていた bounce など） |
+| 変えていない | 文面・宛先・曜日・時刻・回数・差出人・配信停止 |
+| 残り | merge → 最初の枠 12-23（水）19:00 JST の到達・開封を 12-19 の号と比べる → Marketing プランの解約を MK に聞く |
+
 # 🔎 検索・AI 向け: 公式の運営元の構造化データ・サイトマップの転送 URL・404（2026-12-17 / **PR 作成・人の merge 待ち**）
 
 | 項目 | 状態 |
@@ -18,6 +58,15 @@
 | test | `topCumulativeRecovery.test.mjs`（2026-05 以降の全開催日で月ページの日別カードと一致・最新日＝月ページ上部・月初から・後の日を含まない・単純平均でない・見出し）。`aiBetPoints.test.mjs`・`topHitsOnly.test.mjs`・ビルド後の確認の期待値を月間累積に |
 | 本番 | #989 merge（2026-12-09 09:52 JST・squash b6a42124）・09:54 本番反映。トップ・無料予想（南関・中央）・実績ショーケース（南関・中央）で南関 110%・中央 149.8%＝実績の月ページ 12 月の最新日のカード・上部の月間回収率と一致。1 日分の「📈 回収率」の見出しは無し。PC・幅 375px で崩れ・横スクロールなし |
 | 残り | なし |
+
+# 📊 銀行振込の入金を新規・更新に分けて数える（2026-12-16・KAO 0f2a263f / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | `docs/decisions.md` 2026-12-16（区分の定義） |
+| 実施 | 入金確認で区分を記録（`paymentFunnel.contractKind`）→ `revenueMonth` API が日別と区分を返す → `revenue-YYYY-MM-01.json` に `bank_contracts`・`contracts_daily` |
+| 変えていない | 画面・文言・価格・申込と昇格の処理・売上の金額 |
+| 残り | merge → 翌日 09:30 JST の `revenue-monthly` の file で 12 月の入金件数が `by_channel.bank_transfer.payments` と一致・区分なし 0 件を確認 → AI SALES ENGINE の週次の転換に出る。途中の段（振込先コピー）は #995 の merge 後 |
 
 # ✅ 実績アーカイブの日別カードを「月間累積回収率」に・日別の合計配当を外す（2026-12-08 MK 確定仕様 / **本番反映・確認済み**）
 

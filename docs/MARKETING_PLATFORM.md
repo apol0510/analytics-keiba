@@ -286,12 +286,12 @@ read-only で確認できたのは次の 2 点:
 
 | 役割 | 担い手 | 人手 |
 |---|---|---|
-| 大量配送・予約実行 | **SendGrid**（Single Send）| 0 |
+| 大量配送・予約実行 | **SendGrid**（Email API の予約送信）| 0 |
 | 反応の取り込み（delivered / open / 配信停止 / bounce / 苦情）| **既存 Event Webhook** | 0 |
 | 反応者を選別から外す | 同 webhook（`sendgridSelectionExit`）| 0 |
-| **反応者を次の導線へ渡す** | 同 webhook（`sendgridContinuation` → `ak-drm-engaged`）| 0 |
+| **反応者を次の導線へ渡す** | 同 webhook（`weeklyAudience` の宛先へ足す）| 0 |
 | delivered 10 通・無反応の打ち切り | 同 webhook（`applyDelivered`）| 0 |
-| 毎日の点検と異常通知 | `cron-sendgrid-selection-watch`（read-only ＋ 通知）| 0（異常時のみ読む）|
+| 選別中の毎日の点検 | `cron-sendgrid-selection-watch`（選別は 2026-09-30 に終了。以後は何もしない）| 0 |
 | 初回配信後の確認（送信人数・失敗・反応者除外・重複送信）| 同上（下記の 6 項目を毎日自動判定）| 0 |
 | 週 2 回の一斉配信 | `cron-sendgrid-weekly`（枠決め → 文面 → 予約）| 0 |
 | 予約前の照合・貼り替え | `reconcile`（cutover のときだけ）| 承認 1 回 |
@@ -347,14 +347,20 @@ read-only で確認できたのは次の 2 点:
 
 ### 週 2 回の一斉配信（選別後）
 
-- 宛先: **`ak-drm-engaged`**（反応した人。webhook が自動で入れる）
+- 送り方（2026-12-20 MK 承認・MKD-0137）: **SendGrid の Email API で当日 19:00 に予約**する。Marketing プラン（Contacts / Single Send）は使わない
+- 宛先: **反応した人**（`weeklyAudience.js`・Netlify Blobs `ak-weekly-audience`。webhook が自動で入れる）。
+  送る直前に SendGrid の記録（bounce・苦情・無効・全体停止・配信停止 group 34108）と照合して外す。**1 つでも読めなければ送らない**
 - 曜日・時刻: **水・土 19:00 JST**、1 週間に **2 通まで**
 - 作成: **配信当日にだけ作る**（その日 12:00 JST の cron が当日 19:00 の枠だけを予約する。先の枠は作らない・2026-12-02 MK）
 - 文面: **配信当日時点の最新の実績から自動で組む**（`weeklyNewsletterContent`）。実績が配信日より `WEEKLY_MAX_MATERIAL_AGE_DAYS`（3 日）超古ければ**送らない**。
   **数字は渡された実績だけ**を使い、素材が無ければ**送らない**
 - 品質: `emailCopyStandard` を通らない文面は**送らない**（着地先に無いものを約束しない）
-- 予約: Single Send を 1 本作って `schedule` するだけ。**自前 queue / dispatcher は持たない**
-- 名前は `AK Weekly YYYY-MM-DD` で、**同じ名前があれば作らない**（二重予約の防止）
+- 予約: `send_at` を付けて 1 回渡すだけ（1 回 1,000 人まで）。**自前 queue / dispatcher は持たない**
+- 名前は `AK Weekly YYYY-MM-DD`。Redis `ak:mkt:weekly:v1:sends` で**先に名前を取り**、取れなければ送らない（二重送信の防止）。
+  届いたか分からない失敗では名前を残し、送り直さない
+- 実績: SendGrid の category `ak-weekly`（号ごとは `AK Weekly YYYY-MM-DD`）
+- 止め方: 当日 18:50 までは、記録にある `batchId` を `POST /v3/user/scheduled_sends`（`status: cancel`）へ渡す。続けて止めるときは `SENDGRID_WEEKLY_ENABLED` を外す
+- 1 回だけの案内をこの枠で送るときは、同じ名前を Redis に先に入れる（cron はその日を作らない）
 
 ### 毎日の点検が見る 6 項目（**初回配信後の確認はここで済ませる**）
 
@@ -437,7 +443,7 @@ A「元々の会員への定期配信」は**この週次配信（SendGrid）に
 
 | 見るもの | 合格条件 |
 |---|---|
-| 宛先 | `ak-drm-engaged` が存在し、**1 人以上**いる |
+| 宛先 | `ak-weekly-audience` に **1 人以上**いる |
 | 文面 | 前日の実績から**実データで組める**（素材が無ければ不合格）|
 | CTA | 組んだ文面が `emailCopyStandard` を通る（着地先に無いものを約束していない）|
 | 配信停止 | unsubscribe group `AK Marketing` がある |
