@@ -3,7 +3,7 @@
   "repo": "analytics-keiba",
   "month": "2026-12",
   "currency": "JPY",
-  "generatedAt": "2026-12-22T00:42:50.442Z",
+  "generatedAt": "2026-12-23T00:44:03.661Z",
   "target_jpy": 1000000,
   "gross_jpy": 27880,
   "refunds_jpy": 0,
@@ -37,23 +37,23 @@
   "achieved": false,
   "sustained_months": 0,
   "data_quality": [
-    "月途中の速報値（2026-12-22 まで）— 月末の確定値ではない",
+    "月途中の速報値（2026-12-23 まで）— 月末の確定値ではない",
     "銀行振込: 返金は記録が無く差し引いていない"
   ],
   "next_tasks": [],
   "partial": true,
-  "period_end": "2026-12-22",
+  "period_end": "2026-12-23",
   "subscriptions": {
     "definition": "docs/decisions.md 2026-11-24",
     "new_subscriptions": 0,
     "new_reactivations": 0,
     "new_by_day": {},
-    "renewals_due": 3,
-    "renewed": 2,
+    "renewals_due": 4,
+    "renewed": 3,
     "churned": 1,
     "renewal_pending": 0,
-    "retention_rate": 0.6667,
-    "churn_rate": 0.3333,
+    "retention_rate": 0.75,
+    "churn_rate": 0.25,
     "active_at_start": 4,
     "churn_rate_of_start_active": 0.25,
     "active_at_end": 3,
@@ -71,8 +71,8 @@
       "paypal": {
         "measured": true,
         "new_subscriptions": 0,
-        "renewals_due": 1,
-        "renewed": 0,
+        "renewals_due": 2,
+        "renewed": 1,
         "churned": 1,
         "active_at_end": 1,
         "mrr_jpy": 4980
@@ -94,7 +94,7 @@
     ]
   },
   "bank_contracts": {
-    "reported": 3,
+    "reported": 4,
     "confirmed": 3,
     "new": 0,
     "reactivated": 0,
@@ -130,6 +130,14 @@
       "bank_confirmed": 2,
       "bank_new": 0,
       "bank_unclassified": 2,
+      "card_new": 0
+    },
+    {
+      "day": "2026-12-23",
+      "bank_reported": 1,
+      "bank_confirmed": 0,
+      "bank_new": 0,
+      "bank_unclassified": 0,
       "card_new": 0
     }
   ],
