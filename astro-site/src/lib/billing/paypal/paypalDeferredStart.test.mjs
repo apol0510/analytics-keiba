@@ -166,7 +166,8 @@ test('二重課金の防止: 承認済み（最初の請求前）の購読があ
     const c = await createPaypalSubscription(member(w, { planId }));
     w.subs[c.subscriptionId].status = 'ACTIVE'; // 承認済み・last_payment なし（最初の請求は有効期限の翌日）
     const before = w.creates;
-    for (const again of [planId, 'premium-jra', 'light', 'premium-annual']) {
+    // 別の商品への切替（会場版・Light→Premium）は置き換え（paypalDuplicateGuard.test.mjs）
+    for (const again of planId === 'premium' ? [planId, 'premium-annual', 'light'] : [planId]) {
       const r = await createPaypalSubscription(member(w, { planId: again }));
       assert.equal(r.ok, false, `${planId}→${again}`);
       assert.equal(r.status, 409, `${planId}→${again}`);

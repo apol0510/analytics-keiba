@@ -26,6 +26,7 @@ import {
   decidePaypalSubscriptionPurchase, decidePaypalWithdrawal, parseSubscriptionWebhook, isSubscriptionId,
   memberKey, LIVE_STATUSES, MEMBER_WITHDRAWAL_NOTE, PAYPAL_PLAN_IDS, LIFETIME_BANK_ONLY, subscriptionPlanById,
   deferredStartFor, pendingKey, pendingValue, parsePendingValue, PENDING_REUSE_MS, isScheduledSubscription,
+  supersededKey, replacesKey, duplicateRefundKey, DUPLICATE_CANCEL_NOTE, CHARGEABLE_STATUSES, refundableSaleIds,
 } from './paypalSubscriptionCore.js';
 
 /** このサイト・この鍵で月額を受け付けるか（本番は SUBSCRIPTION_SALES_OPEN.paypal のときだけ）*/
@@ -52,6 +53,8 @@ function apiFor(env, mode, fetchImpl) {
     getSubscription: (id) => call('GET', `/v1/billing/subscriptions/${encodeURIComponent(id)}`),
     cancelSubscription: (id, reason) => call('POST', `/v1/billing/subscriptions/${encodeURIComponent(id)}/cancel`, { reason }),
     getSale: (id) => call('GET', `/v1/payments/sale/${encodeURIComponent(id)}`),
+    listTransactions: (id, startIso, endIso) => call('GET', `/v1/billing/subscriptions/${encodeURIComponent(id)}/transactions?start_time=${encodeURIComponent(startIso)}&end_time=${encodeURIComponent(endIso)}`),
+    refundSale: (saleId, requestId) => call('POST', `/v1/payments/sale/${encodeURIComponent(saleId)}/refund`, {}, requestId),
   };
 }
 
@@ -146,15 +149,36 @@ export async function createPaypalSubscription({ env, origin, recordId, email = 
     let ownedSubLive = owned ? await isLive(api, owned) : false;
     // 最初の請求前の購読（承認待ち・請求を後ろへずらした購読）は memberKey にまだ無い → pendingKey で二重に作らない
     const pending = parsePendingValue(await redis(['GET', pendingKey(recordId)]));
+    let replaces = null;
+    let supersede = null;
     if (pending && !ownedSubLive) {
       let p = null;
       try { p = await api.getSubscription(pending.id); } catch (e) { if (e.status !== 404) return { ok: false, status: 503, code: 'busy' }; }
       const st = String(p?.status || '');
-      if (LIVE_STATUSES.includes(st)) ownedSubLive = true;
-      else if (st === 'APPROVAL_PENDING' && pending.planId === String(planId || '') && now.getTime() - pending.at < PENDING_REUSE_MS) {
-        const reuseUrl = approveUrlOf(p);
-        // 同じ申込の承認リンクをもう一度出す（新しい購読を作らない）
-        if (reuseUrl) return { ok: true, url: reuseUrl, subscriptionId: pending.id, provider: PROVIDER, recordId, guest, reused: true };
+      if (LIVE_STATUSES.includes(st)) {
+        const snap = snapshotPaypalSubscription(p);
+        // 承認済み・最初の請求前（請求を後ろへずらした申込）を別の商品へ替える: 新しい購読が承認された時点で古い方を解約する
+        if (pending.planId !== String(planId || '') && isScheduledSubscription(snap, now)) replaces = pending.id;
+        else ownedSubLive = true;
+      } else if (st === 'APPROVAL_PENDING') {
+        if (pending.planId === String(planId || '') && now.getTime() - pending.at < PENDING_REUSE_MS) {
+          const reuseUrl = approveUrlOf(p);
+          // 同じ申込の承認リンクをもう一度出す（新しい購読を作らない）
+          if (reuseUrl) return { ok: true, url: reuseUrl, subscriptionId: pending.id, provider: PROVIDER, recordId, guest, reused: true };
+        }
+        // 2 時間を過ぎた・別の商品の承認待ち: 新しい購読を作る直前に古い方を止める（下）
+        supersede = pending.id;
+        // 置き換えた申込が、承認済み・最初の請求前の購読の置き換えだったら、その購読を引き継いで扱う（見失って 2 件にしない）
+        const prev = await redis(['GET', replacesKey(pending.id)]);
+        if (isSubscriptionId(prev)) {
+          let q = null;
+          try { q = await api.getSubscription(prev); } catch (e) { if (e.status !== 404) return { ok: false, status: 503, code: 'busy' }; }
+          if (q && LIVE_STATUSES.includes(String(q.status || ''))) {
+            const snap = snapshotPaypalSubscription(q);
+            if (snap.planId !== String(planId || '') && isScheduledSubscription(snap, now)) replaces = prev;
+            else ownedSubLive = true;
+          }
+        }
       }
     }
     const deferred = ownedSubLive ? null : deferredStartFor({ planId, fields, now });
@@ -164,15 +188,63 @@ export async function createPaypalSubscription({ env, origin, recordId, email = 
     try {
       body = buildSubscriptionBody({ planId: d.plan.id, recordId, origin, mode: mode.mode, ids, startTime: deferred ? deferred.startTime : null });
     } catch (e) { return { ok: false, status: 503, code: e.code || 'plan_not_configured' }; }
+    if (supersede) {
+      // 新しい購読を作る前に古い承認待ちへ印を付ける（後で承認されても Webhook・戻り先が即時解約・請求済みなら返金）。
+      // 承認待ちの解約は PayPal が受け付けない場合があるので失敗しても進める（印と Webhook が止める）
+      await redis(['SET', supersededKey(supersede), recordId, 'EX', String(400 * 24 * 3600)]);
+      try { await api.cancelSubscription(supersede, DUPLICATE_CANCEL_NOTE); } catch { /* 印で止める */ }
+    }
     const sub = await api.createSubscription(body, `ak-sub-${recordId}-${d.plan.id}-${Date.now()}`);
     const url = approveUrlOf(sub);
     if (!isSubscriptionId(sub?.id) || !url) return { ok: false, status: 502, code: 'subscription_failed' };
+    if (replaces) await redis(['SET', replacesKey(sub.id), replaces, 'EX', String(120 * 24 * 3600)]);
     await redis(['SET', pendingKey(recordId), pendingValue(sub.id, now.getTime(), d.plan.id), 'EX', String(120 * 24 * 3600)]);
     // recordId は申込の Function が戻り先の鍵（subscriptionReturnToken.js）を作るためだけに使う。お客様へは返さない
     return { ok: true, url, subscriptionId: sub.id, provider: PROVIDER, recordId, guest, ...(deferred ? { startYmd: deferred.startYmd } : {}) };
   });
   if (r?.action === 'busy') return { ok: false, status: 503, code: 'busy' };
   return r;
+}
+
+/**
+ * 二重の購読を解約し、請求済みなら返金する（冪等・権限には触れない・顧客には送らず管理者へだけ知らせる）。
+ * 解約できず終了も確かめられないときは busy（Webhook は 500 で再送させる）。
+ */
+export async function cancelDuplicateSubscription({ api, redis, sub, notify = async () => {}, now = new Date(), reason }) {
+  let cancelled = false;
+  if (CHARGEABLE_STATUSES.includes(sub.status)) {
+    cancelled = true;
+    try { await api.cancelSubscription(sub.id, DUPLICATE_CANCEL_NOTE); } catch {
+      let again = null;
+      try { again = snapshotPaypalSubscription(await api.getSubscription(sub.id)); } catch { again = null; }
+      if (!again || !['CANCELLED', 'EXPIRED'].includes(again.status)) return { ok: false, action: 'busy', reason: 'duplicate_cancel_failed' };
+    }
+  }
+  await redis(['SET', supersededKey(sub.id), sub.recordId || '1', 'EX', String(400 * 24 * 3600)]);
+  let refunded = 0;
+  let refundFailed = false;
+  // 請求の有無は取引一覧で確かめる（購読の last_payment が載る前に売上が立つことがある）
+  {
+    const from = new Date((sub.createTime || sub.lastPayment?.time || new Date(now.getTime() - 400 * 24 * 3600 * 1000)).getTime() - 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const to = new Date(now.getTime() + 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    let saleIds = [];
+    try { saleIds = refundableSaleIds((await api.listTransactions(sub.id, from, to))?.transactions); } catch { refundFailed = true; }
+    for (const saleId of saleIds) {
+      const mark = await redis(['SET', duplicateRefundKey(saleId), '1', 'NX', 'EX', String(400 * 24 * 3600)]);
+      if (mark !== 'OK') continue; // 返金済み（または返金中）
+      try { await api.refundSale(saleId, `ak-dup-refund-${saleId}`); refunded += 1; } catch {
+        await redis(['DEL', duplicateRefundKey(saleId)]);
+        refundFailed = true;
+      }
+    }
+  }
+  // 管理者への通知は、何かをした（解約・返金・返金の失敗）ときだけ（再送の通知で同じ連絡を重ねない）
+  if (cancelled || refunded || refundFailed) {
+    await notify(refundFailed ? 'subscription_duplicate_refund_failed' : refunded ? 'subscription_duplicate_refunded' : 'subscription_duplicate_cancelled',
+      { provider: PROVIDER, reason, paymentId: sub.id, recordId: sub.recordId });
+  }
+  if (refundFailed) return { ok: false, action: 'busy', reason: 'duplicate_refund_failed', recordId: sub.recordId };
+  return { ok: true, action: 'skip', reason: 'duplicate_cancelled', recordId: sub.recordId };
 }
 
 /**
@@ -207,6 +279,35 @@ export async function applyPaypalSubscription({ env, origin, subscriptionId, red
     const fields = record?.fields || {};
     const ownedSubId = await readOwnedSubId(redis, sub.recordId);
     const otherSubscriptionLive = ownedSubId && ownedSubId !== sub.id ? await isLive(api, ownedSubId) : false;
+    // 二重課金の防止（MKD-0213）: 置き換えた古い申込・2 件目の請求されうる購読は、権限に触れずに即時解約（請求済みなら返金）
+    if (sub.id !== ownedSubId) {
+      const chargeable = CHARGEABLE_STATUSES.includes(sub.status);
+      let superseded = Boolean(await redis(['GET', supersededKey(sub.id)]));
+      if (!superseded && chargeable) {
+        // 印がなくても、会員の最新の申込より前に作られた請求されうる購読は古い申込（置き換え元の承認済みの購読は除く）。
+        // 請求されうる購読は memberKey になったことがない（他に請求されうる購読がある間は反映しない）ので、過去の正当な購読に触れない
+        const latest = parsePendingValue(await redis(['GET', pendingKey(sub.recordId)]));
+        if (latest && latest.id !== sub.id && sub.createTime && sub.createTime.getTime() < latest.at
+          && (await redis(['GET', replacesKey(latest.id)])) !== sub.id) superseded = true;
+      }
+      if (superseded || (chargeable && otherSubscriptionLive)) {
+        return cancelDuplicateSubscription({ api, redis, sub, notify, now, reason: superseded ? 'superseded_application' : 'second_live_subscription' });
+      }
+    }
+    // 商品の切替: 新しい購読が承認されたら、置き換え元（承認済み・最初の請求前）を解約する
+    if (CHARGEABLE_STATUSES.includes(sub.status)) {
+      const old = await redis(['GET', replacesKey(sub.id)]);
+      if (isSubscriptionId(old) && old !== sub.id) {
+        await redis(['SET', supersededKey(old), sub.recordId, 'EX', String(400 * 24 * 3600)]);
+        const oldRaw = await (async () => { try { return await api.getSubscription(old); } catch { return null; } })();
+        const oldSnap = oldRaw ? snapshotPaypalSubscription(oldRaw) : null;
+        if (oldSnap && (CHARGEABLE_STATUSES.includes(oldSnap.status) || oldSnap.lastPayment)) {
+          const c = await cancelDuplicateSubscription({ api, redis, sub: oldSnap, notify, now, reason: 'plan_switched' });
+          if (c.action === 'busy') return c;
+        }
+        await redis(['DEL', replacesKey(sub.id)]);
+      }
+    }
     const decision = decidePaypalSubscriptionSync({ fields, sub, mode: mode.mode, ownedSubId, otherSubscriptionLive, now, ids });
     if (decision.action === 'skip') return { ok: true, action: 'skip', reason: decision.reason, recordId: sub.recordId };
     if (decision.action === 'conflict') {
@@ -243,6 +344,8 @@ export async function handlePaypalSubscriptionEvent({ env, origin, event, redis,
   if (!isSubscriptionId(subId)) return { status: 200, result: 'subscription_unknown' };
   // 返金・リバーサル: 月額は返金しない方針（例外は管理者が手で行う）。権限は自動で戻さず管理者へ知らせる（Stripe 月額と同じ）
   if (p.refund) {
+    // 二重の購読への自動返金（cancelDuplicateSubscription）の通知は、返金したときに知らせ済み
+    if (redis && await redis(['GET', supersededKey(subId)])) return { status: 200, result: 'duplicate_refund_ack' };
     await notify('subscription_refunded', { provider: PROVIDER, paymentId: subId, reason: p.eventType });
     return { status: 200, result: 'refund_notified' };
   }
@@ -262,6 +365,8 @@ export async function confirmPaypalSubscription({ env, origin, subscriptionId, r
   const r = await applyPaypalSubscription({ env, origin, subscriptionId, redis, notify, fetchImpl, now, ids });
   const status = r.action === 'write' || (r.action === 'skip' && r.reason === 'renewed') ? 'active'
     : r.action === 'conflict' ? 'needs_support'
+      // 新しい申込に置き換えた古い承認リンクで承認された: 解約済み（請求済みなら返金）。最新の申込でお手続きいただく
+      : r.reason === 'duplicate_cancelled' ? 'superseded'
       // 請求を後ろへずらした申込: 承認済み・最初の請求は今の支払い済み期間が終わってから（MKD-0212）
       : isScheduledSubscription(sub, now || new Date()) ? 'scheduled'
         : ['APPROVAL_PENDING', 'APPROVED'].includes(sub.status) || r.reason === 'awaiting_payment' ? 'pending' : 'unknown';
