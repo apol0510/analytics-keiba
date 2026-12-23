@@ -45,6 +45,11 @@ function meterAirtable(n = 1) {
     .then((m) => m.countAirtableCalls('auth-user', n)).catch(() => false);
 }
 
+// 書き込みを Cloudflare D1 の写しへも送る（src/lib/ops/airtableMirror.js）。読み込めなくてもログインは止めない。
+function withMirror(base) {
+  return import('../../src/lib/ops/airtableMirror.js').then((m) => m.mirrorSdkBase(base)).catch(() => base);
+}
+
 exports.handler = async (event) => {
   const request = { method: event.httpMethod };
   const headers = {
@@ -72,7 +77,7 @@ exports.handler = async (event) => {
       return { statusCode: 500, headers: jsonHeaders, body: JSON.stringify({ error: 'Airtable env not configured' }) };
     }
 
-    const base = new Airtable({ apiKey: process.env.AIRTABLE_API_KEY }).base(process.env.AIRTABLE_BASE_ID);
+    const base = await withMirror(new Airtable({ apiKey: process.env.AIRTABLE_API_KEY }).base(process.env.AIRTABLE_BASE_ID));
 
     const authLib = await loadAuthLib();
     const {

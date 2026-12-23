@@ -1,3 +1,14 @@
+# 🔁 会員 base（Airtable）の書き込みを Cloudflare D1 の写しへも送る（2026-12-21・MKD-0145 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | keiba-agent-orchestrator `docs/airtable-exit.md` §4（移行の手順と戻し方）・互換 API は `apol0510/airtable-d1`（README「会員の base」） |
+| 実施 | `src/lib/ops/airtableMirror.js`。Airtable が書き込みに成功して返した応答を、そのまま写しへ送る。fetch 経由は `airtableCallMeter` の包みから、airtable SDK 経由は `mirrorSdkBase`（ログイン 3 本・交換申請・期限通知 2 本・ポイント）から |
+| 変えていない | 正本は Airtable のまま。画面・文言・ログイン・決済・配信の動きは同じ。写しが落ちても本体は止めない（最大 1.5 秒・続けて 3 回失敗したら 1 分送らない） |
+| 確認 | 控え 28,029 件と D1 相当の hash 差 0・本番の問い合わせ 73 種を Airtable と互換 API に投げて差 0（2026-12-21） |
+| 止め方 | `airtableMirror.js` の `MIRROR_ENABLED` を false にする |
+| 残り | merge → D1 へ残りの表を投入（無料枠は 1 日 10 万行なので 2 日に分ける）→ 毎日の全件照合を 2 週間・差 0 → KEIBA AI で切り替えを試す → AK の切り替え |
+
 # 💴 Upstash のコマンド数の削減（2026-12-21 MK 承認・MKD-0144 / **PR 作成・merge 待ち**）
 
 | 項目 | 状態 |
