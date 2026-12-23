@@ -127,6 +127,34 @@ export const CANCELLABLE_STATUSES = Object.freeze(['APPROVED', 'ACTIVE', 'SUSPEN
 export const memberKey = (recordId) => `ak:paypal:sub:member:${recordId}`;
 
 /**
+ * 二重課金の防止（MKD-0212・MKD-0213「承認待ちの古い申込みについて、2時間経過後やプラン変更時にも重複課金が発生しない」）。
+ * 1 人の会員が請求されうる購読（APPROVED / ACTIVE / SUSPENDED。承認待ち APPROVAL_PENDING も承認されればこれになる）は最大 1 件。
+ *   - supersededKey: 新しい申込に置き換えた古い購読の印（値は recordId）。新しい購読を作る前に書く。
+ *     この印の購読が承認・請求されたら、Webhook / 戻り先が権限に触れずに即時解約し、請求済みなら返金する。
+ *   - replacesKey: 承認済みで最初の請求前の購読（請求を後ろへずらした申込）を別の商品へ替えるとき、新しい購読 → 古い購読。
+ *     新しい購読が承認された時点で古い購読を解約する（承認されないまま放置されても、元の自動更新は残る）。
+ */
+export const supersededKey = (subscriptionId) => `ak:paypal:sub:superseded:${subscriptionId}`;
+export const replacesKey = (subscriptionId) => `ak:paypal:sub:replaces:${subscriptionId}`;
+/** 二重の購読の返金を 1 回だけにする印（売上 ID ごと）*/
+export const duplicateRefundKey = (saleId) => `ak:paypal:sub:dup-refund:${saleId}`;
+/** 二重の購読を解約したときの status_change_note（退会の印とは別・退会扱いにしない）*/
+export const DUPLICATE_CANCEL_NOTE = 'ak_duplicate_subscription';
+/** 請求されうる購読の状態（承認済み以降。LIVE_STATUSES と同じ）*/
+export const CHARGEABLE_STATUSES = LIVE_STATUSES;
+
+/**
+ * 二重の購読の返金対象の売上（純粋）。購読の取引一覧から、完了した売上だけを返す（一部返金済み・返金済みは除く）。
+ * @param {Array<object>} transactions GET /v1/billing/subscriptions/{id}/transactions の transactions
+ * @returns {string[]} 売上 ID
+ */
+export function refundableSaleIds(transactions = []) {
+  return (Array.isArray(transactions) ? transactions : [])
+    .filter((t) => String(t?.status || '') === 'COMPLETED' && /^[A-Z0-9]{6,40}$/.test(String(t?.id || '')))
+    .map((t) => String(t.id));
+}
+
+/**
  * PayPal に出す Plan の名前・説明（2026-10-15 MK 確定の許可リストだけ。Stripe の productName には依存しない）。
  * 説明も名前と同じ文字列（中立・何も足さない）。
  */
@@ -229,6 +257,7 @@ export function snapshotPaypalSubscription(s) {
       : null,
     memberWithdrawal: String(o.status_change_note || '') === MEMBER_WITHDRAWAL_NOTE,
     startTime: (() => { const t = o.start_time ? new Date(o.start_time) : null; return t && !Number.isNaN(t.getTime()) ? t : null; })(),
+    createTime: (() => { const t = o.create_time ? new Date(o.create_time) : null; return t && !Number.isNaN(t.getTime()) ? t : null; })(),
   };
 }
 
