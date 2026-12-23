@@ -38,17 +38,17 @@ test('stripe-create-checkout: 何にも触れる前に 410 monthly_sales_ended�
   }
 });
 
-test('/pricing/（7/31 版）: Stripe 月額・カードの申込は無い。全プランが銀行振込（Premium 月払いのカードは 7/31 版どおり非表示）', () => {
+test('/pricing/: Stripe 月額は無い。カードは Light だけ（MKD-0198）・ほかは銀行振込（Premium 月払いのカードは 7/31 版どおり非表示）', () => {
   const page = read('../../pages/pricing.astro');
   const code = page.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.equal(/data-checkout=/.test(code), false);
   assert.equal(/stripe-create-checkout/.test(code), false);
-  assert.equal(/monthly-create-checkout|paypal-create-subscription|paddle-create-checkout|paypal-create-order/.test(code), false, 'カード決済の入口を呼ばない');
+  assert.equal(/paypal-create-subscription|paddle-create-checkout|paypal-create-order/.test(code), false, '決済会社ごとの入口を直接呼ばない（共通入口だけ）');
   const cards = code.slice(code.indexOf('<div class="plans-container'), code.indexOf('<!-- FAQ -->'));
   assert.ok(cards.length > 0);
   assert.match(cards, /openBankModal\('Premium Annual', 49800, 'annual'\)/);
   assert.match(cards, /openBankModal\('Premium Annual - Campaign', 44820, 'annual'\)/);
-  assert.match(cards, /openBankModal\('Light', 4980, 'monthly'\)/);
+  assert.deepEqual([...cards.matchAll(/data-monthly="([^"]+)"/g)].map((m) => m[1]), ['light']);
   assert.match(cards, /openBankModal\('Premium Lifetime', 78000, 'lifetime'\)/);
   // Premium 月払い ¥18,000 のカードは 7/31 版どおり {false && (...)} の中（画面に出さない・申込はサーバーが受け付ける）
   const hidden = cards.slice(cards.indexOf('{false && ('), cards.indexOf(')}', cards.indexOf('{false && (')));

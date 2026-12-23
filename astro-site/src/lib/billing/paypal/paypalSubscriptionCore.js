@@ -81,10 +81,20 @@ export const ANNUAL_SUBSCRIPTION_PLANS = Object.freeze([
   }),
 ]);
 
-/** 定期課金で売る全商品（月額 3 本は stripePlans が正本・年額 2 本）。買い切りは含めない（銀行振込だけ） */
+/**
+ * Light 月額（2026-12-23 MK 決定 MKD-0198「AK4980円はクレジット決済にしたい」）。受付は Paddle だけ（PayPal の Plan は作らない）。
+ * 会員に付けるプランは Light（tier: 'Light'）。ほかの商品は Premium。
+ */
+export const LIGHT_SUBSCRIPTION_PLAN = Object.freeze({
+  id: 'light', label: 'Light（自動更新）', tier: 'Light', amountYen: 4980, interval: 'MONTH', months: 1, planType: 'Monthly',
+  venues: Object.freeze(['jra', 'nankan']), bankProductName: 'Light',
+});
+
+/** 定期課金で売る全商品（Premium 月額 3 本は stripePlans が正本・年額 2 本・Light 月額）。買い切りは含めない（銀行振込だけ） */
 export const SUBSCRIPTION_PLANS = Object.freeze([
   ...STRIPE_PLANS.map((p) => Object.freeze({ ...p, interval: 'MONTH', months: 1, planType: 'Monthly' })),
   ...ANNUAL_SUBSCRIPTION_PLANS,
+  LIGHT_SUBSCRIPTION_PLAN,
 ]);
 export function subscriptionPlanById(id) {
   return SUBSCRIPTION_PLANS.find((p) => p.id === String(id || '')) || null;
@@ -155,7 +165,7 @@ export function planFromPaypalPlanId(paypalPlanId, mode, ids = PAYPAL_PLAN_IDS) 
 }
 
 /** custom_id の商品コード（決済会社へ会場名・商品 ID を渡さない）*/
-export const PAYPAL_PLAN_CODES = Object.freeze({ 'premium': 'A', 'premium-jra': 'J', 'premium-nankan': 'N', 'premium-annual': 'Y', 'premium-annual-light': 'L' });
+export const PAYPAL_PLAN_CODES = Object.freeze({ 'premium': 'A', 'premium-jra': 'J', 'premium-nankan': 'N', 'premium-annual': 'Y', 'premium-annual-light': 'L', 'light': 'S' });
 const PLAN_BY_CODE = Object.freeze(Object.fromEntries(Object.entries(PAYPAL_PLAN_CODES).map(([id, c]) => [c, id])));
 /** custom_id の後ろ半分 → 内部の商品 ID。旧形式（商品 ID そのまま・2026-10-15 以前の購読）も読む。それ以外は null */
 export function planIdFromCustomCode(code) {
@@ -323,7 +333,7 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
   }
 
   const out = {
-    'プラン': 'Premium',
+    'プラン': plan.tier || 'Premium',
     PlanType: plan.planType || 'Monthly',
     Status: 'active',
     '有効期限': expiration,

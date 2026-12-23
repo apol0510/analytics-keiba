@@ -174,12 +174,12 @@ test('ログイン中は従来どおりセッションの会員（メールは�
 });
 
 const root = (p) => fileURLToPath(new URL(`../../../../${p}`, import.meta.url));
-test('入口: セッションがあればメールを渡さない・料金ページ（7/31 版）は未ログインでも振込フォームのメール入力で進む（ログインの往復にしない）', () => {
+test('入口: セッションがあればメールを渡さない・料金ページは未ログインでもメール入力だけで進む（カードも振込もログインの往復にしない）', () => {
   const fn = readFileSync(root('netlify/functions/monthly-create-checkout.js'), 'utf8');
   assert.match(fn, /const email = recordId \? '' : String\(body\.email \|\| ''\)/);
   const page = readFileSync(root('src/pages/pricing.astro'), 'utf8');
-  // カード申込（ログイン必須・?plan= の再開）を持たない
-  assert.doesNotMatch(page, /monthly-create-checkout|\/login\/\?next=\/pricing\/|askEmail/);
+  // Light のカード申込: サーバーが email_required を返したら、その場でメールアドレスを入力して進む
+  assert.match(page, /if \(err === 'email_required'\) return askEmail\(planId, btn\);/);
   // 振込フォームはメール入力を持ち、ログインを求めずに申込 Function へ送る
   assert.match(page, /<input type="email" id="email"/);
   assert.match(page, /email: document\.getElementById\('email'\)\.value,/);

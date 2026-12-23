@@ -49,6 +49,7 @@ export const EXCLUDED_STATUSES = Object.freeze(['test', 'pending', 'suspended', 
 export const SKIP = Object.freeze({
   NOT_LIGHT: 'not_light',
   NOT_MONTHLY: 'not_monthly',
+  AUTO_RENEW: 'auto_renew',
   NOT_PAID: 'not_paid',
   EXCLUDED_STATUS: 'excluded_status',
   FORCE_LOGOUT: 'force_logout',
@@ -94,6 +95,8 @@ export function isPaidLightMonthly(fields = {}) {
   const f = fields || {};
   if (normalizePlan(f['プラン']) !== 'light') return { ok: false, reason: SKIP.NOT_LIGHT };
   if (String(f.PlanType || '').trim().toLowerCase() !== 'monthly') return { ok: false, reason: SKIP.NOT_MONTHLY };
+  // カードの定期課金は自動更新なので、期限・更新の案内を送らない
+  if (['stripe', 'paypal', 'paddle'].includes(String(f.PaymentMethod || '').trim().toLowerCase())) return { ok: false, reason: SKIP.AUTO_RENEW };
   if (isBlank(f.PaidAt)) return { ok: false, reason: SKIP.NOT_PAID };
   if (EXCLUDED_STATUSES.includes(String(f.Status || '').trim().toLowerCase())) return { ok: false, reason: SKIP.EXCLUDED_STATUS };
   if (isTrue(f.ForceLogout)) return { ok: false, reason: SKIP.FORCE_LOGOUT };

@@ -152,19 +152,20 @@ test('計測本体は GA4 の測定 ID を持たない（読み込みは BaseLay
     'ローカルだけ止める（本番・Deploy Preview は送る）');
 });
 
-// ---- 7/31 版の料金ページ: カード決済は無い。申込開始は global の openBankModal、成功は振込フォームの完了画面で拾う
-test('pricing (7/31): no card checkout; application start is the global openBankModal and success is the bank form result screen', () => {
+// ---- 料金ページ: カード決済は Light 月額だけ（2026-12-23 MKD-0198）。銀行振込の申込開始は global の openBankModal、成功は振込フォームの完了画面で拾う
+test('pricing (7/31): card checkout is only for Light; bank application start is the global openBankModal and success is the bank form result screen', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  assert.equal(/checkoutStart\(|monthly-create-checkout|if \(res\.ok && data\.url\)/.test(src), false, 'card checkout remains');
+  assert.deepEqual([...src.matchAll(/data-monthly="([^"]+)"/g)].map((m) => m[1]), ['light'], 'card checkout is Light only');
+  assert.match(src, /if \(res\.ok && data\.url\)[\s\S]{0,600}checkoutStart\(planId, provider/, 'begin_checkout only after the server returned a URL');
   const inline = src.slice(src.indexOf('<script is:inline>'));
   assert.ok(src.indexOf('<script is:inline>') > 0, 'openBankModal must be defined in an is:inline script (global for onclick)');
   assert.match(inline, /function openBankModal\(planName, amount, planType = 'monthly'\)/);
   assert.match(inline, /window\.SubmissionResult && window\.SubmissionResult\.showSuccessScreen\(\{/);
 });
 
-test('pricing (7/31): no card checkout steps are measured and no e-mail address is passed to analytics', () => {
+test('pricing (7/31): card checkout steps carry only the plan and no e-mail address is passed to analytics', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  assert.equal(/cardCheckoutStep|AkFunnel/.test(src), false, 'card checkout step tracking remains');
+  assert.match(src, /window\.AkFunnel\.cardCheckoutStep\(planId, name\)/);
   assert.equal(/gtag\([^)]*email/.test(src), false);
 });
 
@@ -172,7 +173,7 @@ test('pricing (7/31): plan order is Premium annual (recommended) → Light → F
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
   assert.equal(/<section class="monthly-section"|<details class="bank-plans"|data-bank-plan=|data-card-link/.test(src), false);
   const annual = src.indexOf("openBankModal('Premium Annual', 49800, 'annual')");
-  const light = src.indexOf("openBankModal('Light', 4980, 'monthly')");
+  const light = src.indexOf('data-monthly="light"');
   const free = src.indexOf('<a href="/free-signup/" class="plan-button plan-button-free">');
   assert.ok(annual > 0 && light > annual && free > light, 'plan order differs from 7/31');
   assert.ok(src.indexOf('<div class="plan-card plan-card-recommended" data-plan-tier="2">') < annual, 'annual is the recommended card');

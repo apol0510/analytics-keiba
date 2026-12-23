@@ -24,19 +24,19 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (rel) => readFileSync(`${ROOT}${rel}`, 'utf8');
 const pricing = read('src/pages/pricing.astro');
 
-test('サイト全体で Light の購入ボタン（openBankModal Light）は /pricing/ の更新用カード 1 か所だけ', () => {
-  const out = execFileSync('git', ['grep', '-n', '-E', "openBankModal\\(\\s*'(Light|Standard|ライト)", '--', 'src/pages', 'src/components', 'src/layouts', 'public'], { cwd: ROOT, encoding: 'utf8' })
+test('サイト全体で Light の購入ボタン（カード・data-monthly）は /pricing/ の 1 か所だけ・振込のボタンは無い（MKD-0198）', () => {
+  const out = execFileSync('git', ['grep', '-n', '-E', "openBankModal\\(\\s*'(Light|Standard|ライト)|data-monthly=.light", '--', 'src/pages', 'src/components', 'src/layouts', 'public'], { cwd: ROOT, encoding: 'utf8' })
     .trim().split('\n').filter(Boolean);
   assert.deepEqual(out.map((l) => l.split(':')[0]), ['src/pages/pricing.astro'], out.join('\n'));
 });
 
-test('/pricing/（7/31 版）の Light ¥4,980/30日 はプラン一覧の通常のカード（新規も申し込める・Light 会員には上位だけを出す）', () => {
-  const i = pricing.indexOf("openBankModal('Light', 4980, 'monthly')");
+test('/pricing/（7/31 版）の Light ¥4,980/月 はプラン一覧の通常のカード（新規も申し込める・Light 会員には上位だけを出す）', () => {
+  const i = pricing.indexOf('data-monthly="light"');
   assert.ok(i > 0, 'Light の申込ボタンが無い');
   const cardStart = pricing.lastIndexOf('<div class="plan-card', i);
   assert.equal(pricing.slice(cardStart, pricing.indexOf('>', cardStart) + 1), '<div class="plan-card" data-plan-tier="1">', 'Light のカードがプラン一覧の通常のカードでない');
   const card = pricing.slice(cardStart, i);
-  assert.match(card, /<span class="price-amount">¥4,980<\/span>\s*<span class="price-period">\/30日<\/span>/);
+  assert.match(card, /<span class="price-amount">¥4,980<\/span>\s*<span class="price-period">\/月<\/span>/);
   assert.equal(/data-only-for|style="display: none;"/.test(card), false, 'Light のカードが一部の人にしか見えない');
   // Light 会員（tier 1）には現在プランと無料のカードを出さず、上位（Premium 年払い）だけを出す
   assert.match(pricing, /:global\(:root\[data-plan-tier="1"\]\) \.plan-card\[data-plan-tier="1"\]/);
@@ -54,10 +54,10 @@ test('有料 Light 会員には Premium 年払い（乗り換え特典 ¥44,820�
   assert.match(pricing, /data-only-for="light" onclick="openBankModal\('Premium Annual - Campaign', 44820, 'annual'\)"/);
 });
 
-test('新規・無料向けの有料 CTA は銀行振込の年払い・買い切りだけ（新規の月払いは全面停止・2026-10-11 MK 確定）', () => {
+test('新規・無料向けの有料 CTA: Premium は銀行振込の年払い・買い切り、Light はカード（Stripe の月額は出さない）', () => {
   assert.equal(/data-checkout=/.test(pricing), false, 'Stripe 月額の申込ボタンが残っている');
   assert.equal(/stripe-create-checkout'/.test(pricing.replace(/\/\/.*$/gm, '')), false, 'ブラウザから Checkout を呼んでいる');
-  assert.equal(/¥2,980|¥4,980<\/span>\s*<span class="price-period">\/月/.test(pricing), false, '月額の価格カードが残っている');
+  assert.equal(/¥2,980/.test(pricing), false, '会場版の月額カードが残っている');
   assert.match(pricing, /openBankModal\('Premium Annual', 49800, 'annual'\)/);
   assert.match(pricing, /openBankModal\('Premium Lifetime', 78000, 'lifetime'\)/);
 });

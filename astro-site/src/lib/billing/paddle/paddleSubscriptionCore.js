@@ -78,6 +78,8 @@ const endOfJstDayMs = (ymd) => {
   return Number.isFinite(ms) ? ms : null;
 };
 const PREMIUM_TIERS = ['premium', 'premium-predictions', 'premium-sanrenpuku', 'premium-combo'];
+/** Light の定期課金か（ほかの商品はすべて Premium）*/
+export const isLightPlan = (plan) => plan?.tier === 'Light';
 const BILLING_INTERVAL = Object.freeze({ MONTH: 'month', YEAR: 'year' });
 
 /** Paddle に出す名前（許可リストだけ・説明も同じ文字列）*/
@@ -207,6 +209,9 @@ export function decidePaddleSubscriptionSync({ fields = {}, sub, ownedSubId = nu
   if (!sub || !isPaddleSubscriptionId(sub.id)) return { action: 'skip', reason: 'no_subscription' };
   const f = fields || {};
   const owned = String(ownedSubId || '') === sub.id;
+  // Light の購読を持つ会員が、別のお支払いで Premium になった後の通知（更新・終了）では会員の記録を変えない
+  // （書くと Light へ下がる・Premium の期限が縮む）。購読は昇格時に止める（stopLightSubscriptionAfterUpgrade）
+  if (owned && isLightPlan(subscriptionPlanById(sub.planId)) && hasValidPaidPremium(f, now)) return { action: 'skip', reason: 'superseded_by_premium' };
 
   if (sub.status === 'canceled') {
     if (!owned) return { action: 'skip', reason: 'ended_not_owned' };
@@ -245,6 +250,12 @@ export function decidePaddleSubscriptionSync({ fields = {}, sub, ownedSubId = nu
         return { action: 'conflict', reason: 'not_eligible', plan };
       }
     }
+    // Light: 有効な有料 Premium を Light へ下げない・期限のない Light を月額に変えない
+    if (isLightPlan(plan)) {
+      if (hasValidPaidPremium(f, now)) return { action: 'conflict', reason: 'existing_paid_membership', plan };
+      if (tier === 'light' && String(f.Status || '').trim().toLowerCase() === 'active'
+        && isPermanentMembership({ planType: f.PlanType, expiration: f['有効期限'] })) return { action: 'conflict', reason: 'existing_lifetime', plan };
+    }
     const planType = String(f.PlanType || '').trim().toLowerCase();
     const status = String(f.Status || '').trim().toLowerCase();
     if (isPremiumTier && planType === 'lifetime' && status === 'active') return { action: 'conflict', reason: 'existing_lifetime', plan };
@@ -259,7 +270,7 @@ export function decidePaddleSubscriptionSync({ fields = {}, sub, ownedSubId = nu
   }
 
   const out = {
-    'プラン': 'Premium',
+    'プラン': plan.tier || 'Premium',
     PlanType: plan.planType || 'Monthly',
     Status: 'active',
     '有効期限': expiration,
@@ -271,6 +282,10 @@ export function decidePaddleSubscriptionSync({ fields = {}, sub, ownedSubId = nu
     const current = String(f['有効期限'] || '').trim();
     if (current && current > expiration) out['有効期限'] = current;
   } else {
+    // 銀行振込でお支払い済みの Light の日数が残っていれば縮めない
+    const current = String(f['有効期限'] || '').trim();
+    if (isLightPlan(plan) && normalizePlan(String(f['プラン'] || '')) === 'light' && !isTruthy(f.WithdrawalRequested)
+      && /^\d{4}-\d{2}-\d{2}$/.test(current) && current > expiration) out['有効期限'] = current;
     out.PaidAt = now.toISOString();
     out.CancelledAt = null;
     out.WithdrawalRequested = false;

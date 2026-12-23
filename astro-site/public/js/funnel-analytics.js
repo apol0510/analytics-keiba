@@ -253,6 +253,8 @@
   /** PayPal（2026-10-15〜）・Paddle（2026-11-02〜）の定期課金: 月額 3 本は Stripe と同じ商品・年額 2 本（paypalSubscriptionCore.SUBSCRIPTION_PLANS）。 */
   var ANNUAL_PLAN_LABELS = { 'premium-annual': 'Premium Annual', 'premium-annual-light': 'Premium Annual Light' };
   var ANNUAL_PLAN_YEN = { 'premium-annual': 49800, 'premium-annual-light': 44820 };
+  /** Light 月額（Paddle・2026-12-23〜）*/
+  var LIGHT_PLAN_YEN = 4980;
   var PAYMENT_METHODS = { stripe: 'stripe', paypal: 'paypal', paddle: 'paddle' };
 
   /** サーバーが返した実際の請求額（特別価格・2026-11-11）。整数の円で、表の通常価格を超えない値だけ使う（それ以外は表の値）*/
@@ -270,6 +272,7 @@
     if (m !== 'stripe' && ANNUAL_PLAN_LABELS[planId]) {
       return { plan: ANNUAL_PLAN_LABELS[planId], plan_type: 'Annual', payment_method: m, currency: 'JPY', value: ANNUAL_PLAN_YEN[planId] };
     }
+    if (m !== 'stripe' && planId === 'light') return { plan: 'Light', plan_type: 'Monthly', payment_method: m, currency: 'JPY', value: LIGHT_PLAN_YEN };
     var label = STRIPE_PLAN_LABELS[planId] || 'other';
     return { plan: label, plan_type: 'Monthly', payment_method: m, currency: 'JPY', value: STRIPE_PLAN_YEN[planId] || 0 };
   }

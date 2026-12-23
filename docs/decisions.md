@@ -1,3 +1,14 @@
+# 2026-12-23 — Light ¥4,980 をクレジットカードで受け付ける（MK 決定・MKD-0198）
+
+- MK の原文:「AK4980円はクレジット決済にしたい」。価格・見られる内容は変えない。Premium 年払いは銀行振込のまま
+- Claude の判断: カードは毎月の自動更新（Paddle・既存の Premium 月額と同じ仕組み）。/pricing/ の Light のボタンを銀行振込からカードへ置き換え、表示の期間を「/30日」から「/月」へ。
+  サーバーは Light の振込の申込を引き続き受け付ける（今の振込会員の更新）。初回の特別価格は付けない
+- 実装: 商品 `light`（`paypalSubscriptionCore.LIGHT_SUBSCRIPTION_PLAN`・決済会社に渡す名前は `Analytics Premium S`・符号 S）。会員には プラン=Light・PlanType=Monthly・PaymentMethod=Paddle
+- 守ること: 有効な有料 Premium・期限のない Light には作らない。振込済みの Light の残り日数は縮めない。カードの Light 会員が銀行振込で Premium になったら
+  `confirm-bank-payment` が Light の自動更新を止める（`stopLightSubscriptionAfterUpgrade`・止められなければ管理者へ通知）。その後の Light の通知は Premium を変えない。カードの Light 会員へ期限・更新の案内メールを送らない
+- 反映の順: main の本番 deploy → 中立サイト（checkout.tirol.link）を同じ main から deploy（商品表を両方が持つ。先に押された申込は「お申し込みを開始できませんでした」になる）
+- テスト: `paddleSubscription.test.mjs` の Light 3 件・`npm run test:billing`
+
 # 2026-12-21 — Upstash のコマンド数を減らす（MK 承認・MKD-0144）
 
 - **実測**（Upstash の管理画面・2026-12-01〜21）: AK の Redis（`analytics-keiba-payment-email-v2`）は 914,280 コマンド・$1.85。1 日 約 3〜5 万。

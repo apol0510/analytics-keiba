@@ -36,9 +36,9 @@ test('料金ページ（FAQ より前）に退会・解約の方法や支払い�
   const beforeFaq = visible.slice(0, visible.indexOf('class="faq-section"'));
   assert.ok(beforeFaq.length > 1000);
   assert.doesNotMatch(beforeFaq, /annualStop|確認メール[^。]*解約|支払い済み[^。]*(終わる|まで)|「退会する」でも止められます/);
-  // 7/31 版: 銀行振込だけ（自動更新・継続課金なし）。購入時の料金と期間は出し続ける
+  // 自動更新の説明は FAQ・規約に置く。購入時の料金と期間は出し続ける
   assert.doesNotMatch(beforeFaq, /自動的に更新|自動更新|継続課金/);
-  for (const re of [/¥49,800<\/span>\s*<span class="price-period">\/年/, /¥44,820<\/span>\s*<span class="price-period">\/年/, /¥4,980<\/span>\s*<span class="price-period">\/30日/]) {
+  for (const re of [/¥49,800<\/span>\s*<span class="price-period">\/年/, /¥44,820<\/span>\s*<span class="price-period">\/年/, /¥4,980<\/span>\s*<span class="price-period">\/月/]) {
     assert.match(beforeFaq, re);
   }
 });

@@ -35,9 +35,8 @@ test('入口（monthly-create-checkout）は checkoutResponseBody で返す（pr
   assert.doesNotMatch(src, /\{ url: r\.url, subscription: r\.subscriptionId, provider: r\.provider \}/);
 });
 
-test('料金ページ（7/31 版）はカード申込の入口を呼ばず、画面で特別価格や begin_checkout の金額を作らない', () => {
+test('料金ページのカード申込（Light）は、請求額をサーバーの返した値だけから使う（画面で金額・特別価格を作らない）', () => {
   const src = readFileSync(fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
-  assert.doesNotMatch(src, /monthly-create-checkout/);
-  assert.doesNotMatch(src, /checkoutStart\(/);
-  assert.doesNotMatch(src, /data\.price/);
+  assert.match(src, /checkoutStart\(planId, provider, data\.price && data\.price\.firstYen\)/);
+  assert.doesNotMatch(src, /data-campaign-first|specialYen/);
 });

@@ -148,7 +148,7 @@ test('Paddle の定期課金（2026-11-02 MK 確定）: 受付の切替と同時
   assert.doesNotMatch(all, /no subscriptions that renew|does not renew\s+automatically|Plans do not renew|not available yet/i);
   // 料金: 月額 3・年額・Light 会員の年額（名前は決済会社へ渡す許可リスト・金額は商品表）・買い切りは銀行振込だけ
   assert.deepEqual(SUBSCRIPTION_SITE_PLANS.map((p) => [p.name, p.priceYen, p.period]), [
-    ['Analytics Premium', 4980, 'month'], ['Analytics Premium J', 2980, 'month'], ['Analytics Premium N', 2980, 'month'], ['Analytics Premium Annual', 49800, 'year'],
+    ['Analytics Premium', 4980, 'month'], ['Analytics Premium J', 2980, 'month'], ['Analytics Premium N', 2980, 'month'], ['Analytics Premium Annual', 49800, 'year'], ['Analytics Premium S', 4980, 'month'],
   ]);
   const pricing = sub['pricing/index.html'];
   for (const s of ['¥4,980', '¥2,980', '¥49,800', '¥44,820', 'renew automatically', 'bank transfer only']) assert.ok(pricing.includes(s), s);

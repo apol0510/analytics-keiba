@@ -2015,6 +2015,11 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                     setTimeout(function () { _pp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
                 }
             }
+            // Light（カード）購入直後: Light 予想の枠まで送る
+            if (window.location.hash === '#standard-predictions') {
+                const _lp = document.getElementById('standard-predictions');
+                if (_lp && _lp.style.display === 'block') setTimeout(function () { _lp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
+            }
             // Premium 期限切れ → 契約期間終了カード（予想リンクは出さない・再契約導線のみ）。馬単ページは canViewPremium で別途拒否。
             if (_view.showPremiumExpiredCard) {
                 console.log('Premium予想（契約期間終了）を表示');
