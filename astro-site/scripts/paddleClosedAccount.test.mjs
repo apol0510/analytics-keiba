@@ -22,6 +22,8 @@ const apis = ({ list = [], listStatus = 200, details = [] } = {}) => async (url)
   if (u.pathname === '/v1/reporting/transactions') {
     return json(200, { total_pages: 1, transaction_details: details.map((d) => ({ transaction_info: { paypal_reference_id: d.id, paypal_reference_id_type: 'RP' } })) });
   }
+  // PayPal の仕様: statuses は ACTIVE / SUSPENDED / CANCELLED / EXPIRED だけ（APPROVED は 400・実測 2026-12-24）
+  if (u.pathname === '/v1/billing/subscriptions' && u.searchParams.get('statuses') !== 'ACTIVE') return json(400, {});
   if (u.pathname === '/v1/billing/subscriptions') return json(listStatus, { subscriptions: list });
   const d = details.find((x) => u.pathname === `/v1/billing/subscriptions/${x.id}`);
   if (d) return json(200, d);

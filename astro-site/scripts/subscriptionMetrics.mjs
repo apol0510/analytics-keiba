@@ -283,19 +283,19 @@ async function paypalAuth({ clientId, clientSecret, fetchImpl, apiBase }) {
   return { Authorization: `Bearer ${access}` };
 }
 
-/** 承認済みで最初の請求がこれからの購読 → 最初の請求日（JST）ごとの件数。GET /v1/billing/subscriptions（AK の Plan だけ） */
+/** 承認済みで最初の請求がこれからの購読 → 最初の請求日（JST）ごとの件数。GET /v1/billing/subscriptions（AK の Plan だけ・承認すると ACTIVE になる。statuses は APPROVED を受け付けない） */
 export async function fetchPaypalScheduledStarts({ clientId, clientSecret, nowMs, fetchImpl = fetch, apiBase = PAYPAL_API }) {
   const auth = await paypalAuth({ clientId, clientSecret, fetchImpl, apiBase });
   const byDay = {};
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const q = new URLSearchParams({ plan_ids: Object.values(PAYPAL_PLAN_IDS.live).filter(Boolean).join(','), statuses: 'ACTIVE,APPROVED', page_size: '20', page: String(page) });
-    const res = await fetchImpl(`${apiBase}/v1/billing/subscriptions?${q}`, { method: 'GET', headers: auth });
+    const q = new URLSearchParams({ plan_ids: Object.values(PAYPAL_PLAN_IDS.live).filter(Boolean).join(','), statuses: 'ACTIVE', page_size: '20', page: String(page) });
+    const res = await fetchImpl(`${apiBase}/v1/billing/subscriptions?${q}`, { method: 'GET', headers: { ...auth, 'Content-Type': 'application/json' } });
     if (!res.ok) throw new RevenueError(`paypal subscriptions list: HTTP ${res.status}`);
     const list = (await res.json())?.subscriptions;
     if (!Array.isArray(list)) throw new RevenueError('paypal subscriptions list: unexpected response');
     for (const s of list) {
       const startMs = ms(s?.start_time);
-      if (!['ACTIVE', 'APPROVED'].includes(s?.status) || !planFromPaypalPlanId(s?.plan_id, 'live') || startMs === null || startMs <= nowMs) continue;
+      if (s?.status !== 'ACTIVE' || !planFromPaypalPlanId(s?.plan_id, 'live') || startMs === null || startMs <= nowMs) continue;
       const day = new Date(startMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
       byDay[day] = (byDay[day] || 0) + 1;
     }
