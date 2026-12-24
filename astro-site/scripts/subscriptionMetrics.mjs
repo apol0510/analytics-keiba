@@ -14,12 +14,15 @@
  *     支払い済み期間 = start_time から暦の周期 × 完了した周期数、更新額・周期 = Plan ID に対応する AK の商品。
  *   - Stripe: GET /v1/subscriptions（status=all）と支払い済みの請求書（GET /v1/invoices?status=paid）の明細の期間。
  *   鍵が無い・取得に失敗した決済会社は 0 件として数えず、subscriptions.data_quality に「未計上」と書く。
+ *   Paddle は 2026-12-23 に閉鎖。読めないときは閉鎖までの確定記録で数え、PayPal へ移った会員は同じ契約の継続とする（paddleClosedAccount.mjs）。
+ *   scheduled_starts = PayPal で承認済み・最初の請求がこれからの購読（支払い済みの期間が残る会員の自動更新・MKD-0212）の最初の請求日ごとの件数。
  *
  * 🔴 決済会社へ書き込まない。出力は件数・割合・金額の集計値だけ（会員 ID・購読 ID・メール・取引 ID を出さない）。
  *    会員 ID は再開の判定に関数内で使うだけ。例外文に鍵・識別子を含めない。
  */
 import { RevenueError, paddleList, stripeListAll } from './revenueMonthly.mjs';
-import { planFromPaypalPlanId } from '../src/lib/billing/paypal/paypalSubscriptionCore.js';
+import { PAYPAL_PLAN_IDS, planFromPaypalPlanId } from '../src/lib/billing/paypal/paypalSubscriptionCore.js';
+import { closedPaddleSubscriptions, isPaddleClosed, joinMovedToPaypal, PADDLE_CLOSED_NOTE } from './paddleClosedAccount.mjs';
 
 const DAY_MS = 24 * 3600 * 1000;
 /** 更新日と次の期間の始まりのずれの許容（決済会社の処理時刻の差） */
@@ -269,7 +272,7 @@ export function paypalSearchWindows(nowMs) {
   return windows;
 }
 
-export async function fetchPaypalSubscriptions({ clientId, clientSecret, nowMs, fetchImpl = fetch, apiBase = PAYPAL_API }) {
+async function paypalAuth({ clientId, clientSecret, fetchImpl, apiBase }) {
   const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
   const tok = await fetchImpl(`${apiBase}/v1/oauth2/token`, {
     method: 'POST', headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials',
@@ -277,7 +280,32 @@ export async function fetchPaypalSubscriptions({ clientId, clientSecret, nowMs, 
   if (!tok.ok) throw new RevenueError(`paypal token: HTTP ${tok.status}`);
   const access = (await tok.json())?.access_token;
   if (!access) throw new RevenueError('paypal token: unexpected response');
-  const auth = { Authorization: `Bearer ${access}` };
+  return { Authorization: `Bearer ${access}` };
+}
+
+/** 承認済みで最初の請求がこれからの購読 → 最初の請求日（JST）ごとの件数。GET /v1/billing/subscriptions（AK の Plan だけ） */
+export async function fetchPaypalScheduledStarts({ clientId, clientSecret, nowMs, fetchImpl = fetch, apiBase = PAYPAL_API }) {
+  const auth = await paypalAuth({ clientId, clientSecret, fetchImpl, apiBase });
+  const byDay = {};
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const q = new URLSearchParams({ plan_ids: Object.values(PAYPAL_PLAN_IDS.live).filter(Boolean).join(','), statuses: 'ACTIVE,APPROVED', page_size: '20', page: String(page) });
+    const res = await fetchImpl(`${apiBase}/v1/billing/subscriptions?${q}`, { method: 'GET', headers: auth });
+    if (!res.ok) throw new RevenueError(`paypal subscriptions list: HTTP ${res.status}`);
+    const list = (await res.json())?.subscriptions;
+    if (!Array.isArray(list)) throw new RevenueError('paypal subscriptions list: unexpected response');
+    for (const s of list) {
+      const startMs = ms(s?.start_time);
+      if (!['ACTIVE', 'APPROVED'].includes(s?.status) || !planFromPaypalPlanId(s?.plan_id, 'live') || startMs === null || startMs <= nowMs) continue;
+      const day = new Date(startMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      byDay[day] = (byDay[day] || 0) + 1;
+    }
+    if (list.length < 20) return byDay;
+  }
+  throw new RevenueError('paypal subscriptions list: too many pages');
+}
+
+export async function fetchPaypalSubscriptions({ clientId, clientSecret, nowMs, fetchImpl = fetch, apiBase = PAYPAL_API }) {
+  const auth = await paypalAuth({ clientId, clientSecret, fetchImpl, apiBase });
   const ids = new Set();
   const seen = { payments: 0, refTypes: new Map() };
   const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -348,7 +376,20 @@ export async function buildSubscriptionMetrics({ env, period, nowMs = Date.now()
       providers[p] = `取得失敗: ${e instanceof RevenueError ? e.message : 'unexpected'}`;
     }
   }
-  const metrics = computeSubscriptionMetrics({ subs, period, nowMs, providers });
+  let all = subs;
+  if (providers.paddle !== true && isPaddleClosed(nowMs)) {
+    all = joinMovedToPaypal(closedPaddleSubscriptions(), subs);
+    providers.paddle = true;
+    diagnostics.push(PADDLE_CLOSED_NOTE);
+  }
+  const metrics = computeSubscriptionMetrics({ subs: all, period, nowMs, providers });
+  if (ppId && ppSecret) {
+    try {
+      metrics.scheduled_starts = await fetchPaypalScheduledStarts({ clientId: ppId, clientSecret: ppSecret, nowMs, fetchImpl });
+    } catch (e) {
+      diagnostics.push(`PayPal: 最初の請求がこれからの購読は未計上（取得失敗: ${e instanceof RevenueError ? e.message : 'unexpected'}）`);
+    }
+  }
   metrics.data_quality.push(...diagnostics);
   return metrics;
 }
