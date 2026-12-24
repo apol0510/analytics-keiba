@@ -3,17 +3,17 @@
   "repo": "analytics-keiba",
   "month": "2026-12",
   "currency": "JPY",
-  "generatedAt": "2026-12-23T00:44:03.661Z",
+  "generatedAt": "2026-12-24T00:43:29.922Z",
   "target_jpy": 1000000,
-  "gross_jpy": 27880,
+  "gross_jpy": 24900,
   "refunds_jpy": 0,
-  "net_jpy": 27880,
+  "net_jpy": 24900,
   "by_channel": {
     "bank_transfer": {
-      "gross_jpy": 14940,
+      "gross_jpy": 19920,
       "refunds_jpy": 0,
-      "net_jpy": 14940,
-      "payments": 3
+      "net_jpy": 19920,
+      "payments": 4
     },
     "stripe": {
       "gross_jpy": 0,
@@ -28,45 +28,37 @@
       "payments": 1
     },
     "paddle": {
-      "gross_jpy": 7960,
-      "refunds_jpy": 0,
-      "net_jpy": 7960,
-      "payments": 2
+      "measured": false
     }
   },
   "achieved": false,
   "sustained_months": 0,
   "data_quality": [
-    "月途中の速報値（2026-12-23 まで）— 月末の確定値ではない",
-    "銀行振込: 返金は記録が無く差し引いていない"
+    "月途中の速報値（2026-12-24 まで）— 月末の確定値ではない",
+    "銀行振込: 返金は記録が無く差し引いていない",
+    "Paddle: 未計上（取得失敗: paddle transactions: HTTP 404）"
   ],
   "next_tasks": [],
   "partial": true,
-  "period_end": "2026-12-23",
+  "period_end": "2026-12-24",
   "subscriptions": {
     "definition": "docs/decisions.md 2026-11-24",
     "new_subscriptions": 0,
     "new_reactivations": 0,
     "new_by_day": {},
-    "renewals_due": 4,
-    "renewed": 3,
+    "renewals_due": 2,
+    "renewed": 1,
     "churned": 1,
     "renewal_pending": 0,
-    "retention_rate": 0.75,
-    "churn_rate": 0.25,
-    "active_at_start": 4,
-    "churn_rate_of_start_active": 0.25,
-    "active_at_end": 3,
-    "mrr_jpy": 12940,
+    "retention_rate": 0.5,
+    "churn_rate": 0.5,
+    "active_at_start": 2,
+    "churn_rate_of_start_active": 0.5,
+    "active_at_end": 1,
+    "mrr_jpy": 4980,
     "by_provider": {
       "paddle": {
-        "measured": true,
-        "new_subscriptions": 0,
-        "renewals_due": 2,
-        "renewed": 2,
-        "churned": 0,
-        "active_at_end": 2,
-        "mrr_jpy": 7960
+        "measured": false
       },
       "paypal": {
         "measured": true,
@@ -89,23 +81,26 @@
     },
     "data_quality": [
       "月途中の速報値 — 継続・解約・MRR は集計時点まで",
+      "Paddle: 未計上（取得失敗: paddle transactions: HTTP 404）",
       "再開は同じ会員 ID の過去の購読（決済会社をまたいで）で判定 — 会員 ID の無い購読は新規に数える",
       "PayPal: 入金 4 件（T0002/RP=4）・購読 ID 2 件・AK の Plan 2 件・支払い済み 2 件"
     ]
   },
   "bank_contracts": {
     "reported": 4,
-    "confirmed": 3,
-    "new": 0,
+    "confirmed": 4,
+    "new": 1,
     "reactivated": 0,
     "renewed": 1,
     "plan_changed": 0,
     "addon": 0,
     "unclassified": 2,
     "confirmed_by_plan": {
-      "light/Monthly": 3
+      "light/Monthly": 4
     },
-    "new_by_plan": {}
+    "new_by_plan": {
+      "light": 1
+    }
   },
   "contracts_daily": [
     {
@@ -114,7 +109,7 @@
       "bank_confirmed": 0,
       "bank_new": 0,
       "bank_unclassified": 0,
-      "card_new": 0
+      "card_new": null
     },
     {
       "day": "2026-12-11",
@@ -122,7 +117,7 @@
       "bank_confirmed": 1,
       "bank_new": 0,
       "bank_unclassified": 0,
-      "card_new": 0
+      "card_new": null
     },
     {
       "day": "2026-12-17",
@@ -130,16 +125,16 @@
       "bank_confirmed": 2,
       "bank_new": 0,
       "bank_unclassified": 2,
-      "card_new": 0
+      "card_new": null
     },
     {
       "day": "2026-12-23",
       "bank_reported": 1,
-      "bank_confirmed": 0,
-      "bank_new": 0,
+      "bank_confirmed": 1,
+      "bank_new": 1,
       "bank_unclassified": 0,
-      "card_new": 0
+      "card_new": null
     }
   ],
-  "card_new_measured": true
+  "card_new_measured": false
 }
