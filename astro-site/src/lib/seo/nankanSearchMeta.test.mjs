@@ -37,9 +37,9 @@ test('トップ: title・説明は 7/31 版、本文の会場別導線に南関�
   for (const v of VENUES) assert.ok(body.includes(v), v);
 });
 
-test('BaseLayout: 組織名の別表記を構造化データで示す（7/31 版: WebSite の alternateName に「競馬アナリティクス」）', () => {
+test('BaseLayout: 組織名の別表記・運営元は organizationSchema.mjs の構造化データで示す', () => {
   const s = read('src/layouts/BaseLayout.astro');
-  assert.match(s, /"@type": "WebSite"/);
-  assert.match(s, /"alternateName": SITE_BRAND_JA/);
+  assert.match(s, /JSON\.stringify\(buildWebSiteSchema\(description\)\)/);
+  assert.match(s, /JSON\.stringify\(buildOrganizationSchema\(\)\)/);
   assert.match(s, /const SITE_BRAND_JA = '競馬アナリティクス';/);
 });
