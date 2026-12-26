@@ -46,3 +46,21 @@ test('外部の参照元（feeder サイト）はそのまま GA4 に任せる',
   const c = run('https://analytics.keiba.link/seo/x/?utm_source=a&utm_medium=referral', 'https://feeder.example/page/');
   assert.equal(JSON.stringify(c[2]), '{}');
 });
+
+test('ポイント受け取りリンク: /points/start/ の t を外し、utm_* は残す（2026-12-18）', () => {
+  const c = run('https://analytics.keiba.link/points/start/?t=SECRETVALUE&utm_source=mail&utm_medium=email');
+  assert.equal(c[2].page_location, 'https://analytics.keiba.link/points/start/?utm_source=mail&utm_medium=email');
+  assert.ok(!JSON.stringify(c).includes('SECRETVALUE'));
+});
+
+test('ポイント受け取りの次のページ: page_referrer からも t を外す', () => {
+  const c = run('https://analytics.keiba.link/dashboard/', 'https://analytics.keiba.link/points/start/?t=SECRETVALUE');
+  assert.equal(c[2].page_location, undefined);
+  assert.equal(c[2].page_referrer, 'https://analytics.keiba.link/points/start/');
+  assert.ok(!JSON.stringify(c).includes('SECRETVALUE'));
+});
+
+test('/points/start/ 以外の t はそのまま（外すのはこのパスだけ）', () => {
+  const c = run('https://analytics.keiba.link/pricing/?t=abc&utm_source=a');
+  assert.equal(JSON.stringify(c[2]), '{}');
+});
