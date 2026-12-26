@@ -3,11 +3,11 @@
   "repo": "analytics-keiba",
   "month": "2026-12",
   "currency": "JPY",
-  "generatedAt": "2026-12-25T00:43:55.187Z",
+  "generatedAt": "2026-12-26T00:43:27.583Z",
   "target_jpy": 1000000,
-  "gross_jpy": 24900,
+  "gross_jpy": 29880,
   "refunds_jpy": 0,
-  "net_jpy": 24900,
+  "net_jpy": 29880,
   "by_channel": {
     "bank_transfer": {
       "gross_jpy": 19920,
@@ -22,10 +22,10 @@
       "payments": 0
     },
     "paypal": {
-      "gross_jpy": 4980,
+      "gross_jpy": 9960,
       "refunds_jpy": 0,
-      "net_jpy": 4980,
-      "payments": 1
+      "net_jpy": 9960,
+      "payments": 2
     },
     "paddle": {
       "measured": false
@@ -34,18 +34,20 @@
   "achieved": false,
   "sustained_months": 0,
   "data_quality": [
-    "月途中の速報値（2026-12-25 まで）— 月末の確定値ではない",
+    "月途中の速報値（2026-12-26 まで）— 月末の確定値ではない",
     "銀行振込: 返金は記録が無く差し引いていない",
     "Paddle: 未計上（取得失敗: paddle transactions: HTTP 404）"
   ],
   "next_tasks": [],
   "partial": true,
-  "period_end": "2026-12-25",
+  "period_end": "2026-12-26",
   "subscriptions": {
     "definition": "docs/decisions.md 2026-11-24",
-    "new_subscriptions": 0,
+    "new_subscriptions": 1,
     "new_reactivations": 0,
-    "new_by_day": {},
+    "new_by_day": {
+      "2026-12-25": 1
+    },
     "renewals_due": 2,
     "renewed": 1,
     "churned": 1,
@@ -54,20 +56,20 @@
     "churn_rate": 0.5,
     "active_at_start": 2,
     "churn_rate_of_start_active": 0.5,
-    "active_at_end": 1,
-    "mrr_jpy": 4980,
+    "active_at_end": 2,
+    "mrr_jpy": 9960,
     "by_provider": {
       "paddle": {
         "measured": false
       },
       "paypal": {
         "measured": true,
-        "new_subscriptions": 0,
+        "new_subscriptions": 1,
         "renewals_due": 2,
         "renewed": 1,
         "churned": 1,
-        "active_at_end": 1,
-        "mrr_jpy": 4980
+        "active_at_end": 2,
+        "mrr_jpy": 9960
       },
       "stripe": {
         "measured": true,
@@ -83,7 +85,7 @@
       "月途中の速報値 — 継続・解約・MRR は集計時点まで",
       "Paddle: 未計上（取得失敗: paddle transactions: HTTP 404）",
       "再開は同じ会員 ID の過去の購読（決済会社をまたいで）で判定 — 会員 ID の無い購読は新規に数える",
-      "PayPal: 入金 4 件（T0002/RP=4）・購読 ID 2 件・AK の Plan 2 件・支払い済み 2 件"
+      "PayPal: 入金 5 件（T0002/RP=5）・購読 ID 3 件・AK の Plan 3 件・支払い済み 3 件"
     ]
   },
   "bank_contracts": {
