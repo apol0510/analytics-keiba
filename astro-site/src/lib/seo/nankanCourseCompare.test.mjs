@@ -84,7 +84,8 @@ test('コース記事に古い「【2025年最新版】」表記を残さない'
   assert.equal(read('src/pages/blog.astro').includes('2025年最新版'), false, 'blog.astro');
 });
 
-test('競馬場ページ・コース記事に書いた直線の長さは比較表の直線と一致する（大井は内回り 286m も可）', () => {
+test('競馬場ページ・コース記事に書いた直線の長さは比較表の直線と一致する（大井は内回り 286m、左回り 1650m は 300m も可）', () => {
+  // 左回り（1650m）の直線は 300m: 南関東公式 https://www.nankankeiba.com/course_info/20.do「最後の直線は300メートル」
   const allowed = { ooi: [386, 286] };
   const files = (v) => [
     `src/pages/course/${v}.astro`,
@@ -94,9 +95,10 @@ test('競馬場ページ・コース記事に書いた直線の長さは比較�
   for (const v of VENUES) {
     const ok = allowed[v.id] ?? [v.straight];
     for (const f of files(v.id)) {
+      const okHere = f.endsWith('/ooi-1650m.astro') ? [...ok, 300] : ok;
       for (const m of read(f).matchAll(re)) {
         const n = Number(m[1] ?? m[2]);
-        assert.ok(ok.includes(n), `${f}: 「${m[0]}」は ${v.name} の直線 ${v.straight}m と食い違う`);
+        assert.ok(okHere.includes(n), `${f}: 「${m[0]}」は ${v.name} の直線 ${v.straight}m と食い違う`);
       }
     }
   }
