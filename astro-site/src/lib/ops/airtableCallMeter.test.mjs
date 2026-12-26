@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  isAirtableApiUrl, countAirtableCalls, installAirtableCallMeter, jstDay, METER_KEY_PREFIX, projectMonthly,
+  isAirtableApiUrl, countAirtableCalls, installAirtableCallMeter, jstDay, METER_KEY_PREFIX, projectMonthly, dropReason,
 } from './airtableCallMeter.js';
 import { evaluateApiUsage, evaluateRecords } from './airtableCapacityWatch.js';
 
@@ -30,6 +30,29 @@ test('数える: Redis の日別 HASH に呼び出し元ごとに足す（回数
   // Redis 未設定・失敗は false（本処理を止めない）
   assert.equal(await countAirtableCalls('cron-x', 1, { env: {}, fetchImpl }), false);
   assert.equal(await countAirtableCalls('cron-x', 1, { env, fetchImpl: async () => { throw new Error('x'); } }), false);
+});
+
+test('数え落とし: 打ち切り・HTTP 失敗・例外を Function log に 1 行ずつ出す（URL・token は出さない）', async () => {
+  const env = { UPSTASH_REDIS_REST_URL: 'https://redis.secret-host.example', UPSTASH_REDIS_REST_TOKEN: 'tok-secret' };
+  const lines = [];
+  const log = (l) => lines.push(l);
+  const timeoutErr = Object.assign(new Error('t'), { name: 'TimeoutError' });
+  assert.equal(await countAirtableCalls('login-x', 2, { env, log, fetchImpl: async () => { throw timeoutErr; } }), false);
+  assert.equal(await countAirtableCalls('cron-y', 1, { env, log, fetchImpl: async () => ({ ok: false, status: 429 }) }), false);
+  assert.equal(await countAirtableCalls('a b\nc', 1, { env, log, fetchImpl: async () => { throw new Error('ECONNRESET https://redis.secret-host.example'); } }), false);
+  assert.deepEqual(lines, [
+    '[airtable-meter] drop source=login-x n=2 reason=timeout',
+    '[airtable-meter] drop source=cron-y n=1 reason=http_429',
+    '[airtable-meter] drop source=a_b_c n=1 reason=error',
+  ]);
+  for (const l of lines) { assert.ok(!l.includes('secret'), 'URL・token を出さない'); }
+  // 成功・Redis 未設定は出さない（未設定は計測そのものが無効で、落としではない）
+  await countAirtableCalls('ok', 1, { env, log, fetchImpl: async () => ({ ok: true, json: async () => ({ result: 5 }) }) });
+  await countAirtableCalls('nocfg', 1, { env: {}, log, fetchImpl: async () => { throw timeoutErr; } });
+  assert.equal(lines.length, 3);
+  assert.equal(dropReason(Object.assign(new Error(), { name: 'AbortError' })), 'abort');
+  // log が投げても本体は false を返すだけ
+  assert.equal(await countAirtableCalls('z', 1, { env, log: () => { throw new Error('x'); }, fetchImpl: async () => { throw timeoutErr; } }), false);
 });
 
 test('fetch を包んでも本体の応答・例外はそのまま返る', async () => {
