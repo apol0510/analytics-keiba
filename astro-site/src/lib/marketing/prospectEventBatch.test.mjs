@@ -412,6 +412,29 @@ test('【6】過去の部分書き込み（5 名型 / 18 名型）が次のイ�
   assert.equal(r.setOf(BLOCKED_INDEX).has(h18), true);
 });
 
+test('【6】索引と一緒に書いた後の更新は、所属が変わらなければ索引へ書かない（Upstash は 1 コマンドごとに課金）', async () => {
+  const r = fakeRedis();
+  const h = seed(r, 'a@example.test', { delivered: 1 });
+  const items = [];
+  const store = storeOf(r);
+  const watched = { ...store, casMany: (list) => { items.push(...list); return store.casMany(list); } };
+  const apply = (type, id) => applyProspectEventBatch({
+    updates: plan([ev('a@example.test', type, id)]), store: watched, nowMs: NOW, env: ENV,
+  });
+  await apply('delivered', 'sg-evt-0000000113');
+  assert.deepEqual([items[0].act, items[0].eng], ['1', '0'], '印が無いレコードは索引を揃える');
+  await apply('delivered', 'sg-evt-0000000114');
+  assert.deepEqual([items[1].act, items[1].eng], ['-', '-']);
+  await apply('open', 'sg-evt-0000000115');
+  assert.deepEqual([items[2].act, items[2].eng], ['0', '1'], '所属が変わるときは索引も同じ EVAL で動かす');
+  assertConsistent(r);
+  // 印が付いた後に索引だけが壊れても、反映済みの再送で揃う
+  r.setOf(ENGAGED_INDEX).delete(h);
+  await apply('open', 'sg-evt-0000000115');
+  assert.deepEqual([items[3].act, items[3].eng], ['0', '1']);
+  assertConsistent(r);
+});
+
 test('【6】再送（反映済み）のときも、数え直さずに索引だけ張り直す', async () => {
   const r = fakeRedis();
   const h = seed(r, 'a@example.test', { delivered: 10, state: PROSPECT_STATE.EXHAUSTED, appliedEventIds: ['sg-evt-0000000121'] });

@@ -79,6 +79,8 @@ export const PROSPECT_FIELDS = Object.freeze([
    * 上限は `APPLIED_EVENT_IDS_CAP`（古いものから落とす）。
    */
   'appliedEventIds',
+  /** 最後に**同じ EVAL で**書いた索引（`casItem` だけが付ける。`indexClassOf` の値） */
+  'indexed',
 ]);
 
 /** 1 レコードに残す反映済みイベント ID の上限（再送の窓より十分長く・レコードを太らせない） */
@@ -114,6 +116,12 @@ const pick = (obj, allow) => {
  */
 export const isSendableState = (state) => state === PROSPECT_STATE.NEW
   || state === PROSPECT_STATE.SENDING;
+
+/** その状態が入るべき索引（送信候補 / 反応済み / どちらでもない） */
+export const indexClassOf = (state) => {
+  if (isSendableState(state)) return 'active';
+  return state === PROSPECT_STATE.ENGAGED ? 'engaged' : 'none';
+};
 
 /**
  * ⚠️ **prospect レコードに TTL は付けない。**
@@ -275,6 +283,10 @@ export function createProspectStore({ cmd, pipeline } = {}) {
    *   - `expectRaw`: 読んだ生の値（`null` なら「無いこと」を期待）
    *   - `next`: 書くレコード（無ければ**索引と台帳だけ**を今の state に合わせる）
    *   - `onlyChanges`: 索引の一部だけ動かすとき（`null` = 触らない）
+   *
+   * レコードには「どの索引と一緒に書いたか」（`indexed`）を残す。次に同じ所属のまま更新するときは
+   * 索引へ書かない（Upstash は Lua の中の 1 コマンドごとに課金される）。印が無いレコード
+   * （この印より前・部分書き込みで食い違ったもの）は、従来どおり次のイベントで索引を揃える。
    */
   const casItem = ({ hash, expectRaw, next = null, del = false, nowMs, onlyChanges = null }) => {
     const current = parse(expectRaw);
@@ -284,7 +296,13 @@ export function createProspectStore({ cmd, pipeline } = {}) {
     let active; let engaged;
     if (del) { active = false; engaged = false; }
     else if (onlyChanges) { active = onlyChanges.active ?? null; engaged = onlyChanges.engaged ?? null; }
-    else { active = isSendableState(basis.state); engaged = basis.state === PROSPECT_STATE.ENGAGED; }
+    else {
+      active = isSendableState(basis.state); engaged = basis.state === PROSPECT_STATE.ENGAGED;
+      if (d) {
+        d.indexed = indexClassOf(basis.state);
+        if (current && current.indexed === d.indexed) { active = null; engaged = null; }
+      }
+    }
     const block = (!del && !onlyChanges) ? blockEntryFor(hash, basis, nowMs) : null;
     return {
       hash,

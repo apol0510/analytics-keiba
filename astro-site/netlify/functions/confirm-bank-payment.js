@@ -48,6 +48,9 @@ import { readReopenCoupon } from '../../src/lib/premiumPlus/premiumPlusReopenCou
 import { recordPlusPurchase } from '../../src/lib/premiumPlus/premiumPlusFunnelServer.js';
 import { recordPaymentConfirmation } from '../../src/lib/payments/paymentFunnelServer.js';
 import { contractKind } from '../../src/lib/payments/paymentFunnel.js';
+import { stopLightSubscriptionAfterUpgrade } from '../../src/lib/billing/paddle/paddleSubscriptionServer.js';
+import { PRODUCTION_ORIGIN } from '../../src/lib/billing/cardSales.js';
+import { makeRedisCmd } from '../../src/lib/premiumPlus/premiumPlusFunnelServer.js';
 import { buildV2ConfirmationFields } from '../../src/lib/payments/promotionV2.js';
 import { parseGatesFromEnv, shouldConfirmUseV2 } from '../../src/lib/payments/paymentEmailState.js';
 import {
@@ -381,6 +384,20 @@ exports.handler = async (event) => {
       // 識別子（recordId / メール / 氏名）は載せない
       const line = `${PREMIUM_CONVERSION_TAG} ${JSON.stringify({ outcome: conversionOutcome, promotion: 'kept' })}`;
       if (conversionOutcome === 'recorded') console.log(line); else console.warn(line);
+    }
+
+    // ── Step 4.45: Light（カード月額）→ Premium（銀行振込）: Light の自動更新を止める（二重のお支払いを防ぐ）──
+    // ⚠️ 昇格・メールは巻き戻さない。止められなかったときだけ管理者へ知らせる
+    const lightStop = await stopLightSubscriptionAfterUpgrade({
+      env: process.env, origin: PRODUCTION_ORIGIN, recordId, before: fields, after: confirmation.fields, redis: makeRedisCmd(process.env),
+    });
+    if (lightStop.result !== 'not_applicable') console.log(`[light-subscription-stop] ${JSON.stringify(lightStop)}`);
+    if (lightStop.result === 'failed' && SENDGRID_API_KEY) {
+      await sendMail({
+        apiKey: SENDGRID_API_KEY, to: ADMIN_EMAIL,
+        subject: '【要手動対応】Light の自動更新を止められませんでした',
+        html: `<p>recordId: ${recordId} は銀行振込で Premium になりましたが、Light（カード月額）の自動更新が残っています。Paddle で購読を解約してください。</p><p>理由: ${lightStop.code}</p>`,
+      }).catch((e) => console.error('管理者通知メール失敗:', e.message));
     }
 
     // ── Step 4.5: Premium Plus 販売資格の初期化（三連複購入時のみ・best effort）──

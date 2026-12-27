@@ -34,6 +34,7 @@ const PAID = (over = {}) => ({
 test('対象: 実際に支払った Light 月払いだけ（無料付与のみ・年払い・Premium は対象外）', () => {
   assert.equal(isPaidLightMonthly(PAID()).ok, true);
   assert.equal(isPaidLightMonthly(PAID({ 'プラン': 'Standard' })).ok, true, '旧 Standard は Light 扱い');
+  assert.equal(isPaidLightMonthly(PAID({ PaymentMethod: 'Paddle' })).reason, SKIP.AUTO_RENEW, 'カードの自動更新');
   assert.equal(isPaidLightMonthly(PAID({ PaidAt: '' })).reason, SKIP.NOT_PAID, '無料付与のみ（入金なし）');
   assert.equal(isPaidLightMonthly(PAID({ PlanType: 'Annual' })).reason, SKIP.NOT_MONTHLY);
   assert.equal(isPaidLightMonthly(PAID({ 'プラン': 'Premium' })).reason, SKIP.NOT_LIGHT);

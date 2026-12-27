@@ -48,6 +48,8 @@ export const PAYPAL_PLAN_NAMES = Object.freeze({
   // 年額の定期課金（2026-10-20 MK 決定）。同じ禁止語ルール・完全一致。Light 会員特典は J/N と同じく 1 文字の接尾辞
   'premium-annual': 'Analytics Premium Annual',
   'premium-annual-light': 'Analytics Premium Annual L',
+  // Light 月額（2026-12-23 MKD-0198）。基本名称＋1 文字の接尾辞（J/N/L と同じ付け方）
+  'light': 'Analytics Premium S',
 });
 
 const norm = (t) => String(t ?? '').normalize('NFKC').toUpperCase();

@@ -1140,7 +1140,10 @@ export async function runSequenceTick({
     campaign: base, recipients: selected, deliveries: allDeliveries,
     brand: BRAND, fromEmail,
     providerSuppressed: suppressed, softBounced: new Set(),
-    makeIndex: () => createDeliveryEventIndex({ cmd: makeRedisCmd(env) }),
+    makeIndex: () => {
+      const index = createDeliveryEventIndex({ cmd: makeRedisCmd(env) });
+      return { read: (keys) => index.readCached(keys) };
+    },
   });
   if (!response.ok) {
     // 効かなかったこと自体をログに残す（黙って線形に戻ると「効いている」と誤認する）

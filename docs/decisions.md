@@ -1,3 +1,39 @@
+# 2026-12-23 — 銀行振込の着金があったら自動で本登録する（MK 決定・MKD-0197）
+
+- MK の原文:「銀行振込があったら本登録してほしい」
+- 流れ: 振込の報告フォーム → 申込を Airtable に反映できた時点で、名義・金額・振込日の控えを Netlify Blobs `ak-bank-payer` に残す（`src/lib/payments/bankPayerRecord.js`）
+  → 運用側の照合（MK の Mac の `~/ops/bank-match`・10 分ごと）が freee の入金明細と突き合わせる → 1 件だけに一致し、金額がプランの価格と合うときだけ `PaymentConfirmed` を立てる
+  → 昇格と確認メールは従来どおり `confirm-bank-payment`
+- 銀行の明細はカナの名義だけなので、フォームに「お振込みの名義（カタカナ）」を足した（漢字のお名前では照合できない）
+- 自動で決められない申込（着金なし・同名同額が複数・価格表に無い金額）は登録しない。`PaymentConfirmed` の手動操作は今までどおり使える
+- Premium Plus は専用の注文台帳（管理画面の入金確認）のまま・対象外
+- 価格を変えるときは `~/ops/bank-match/match-core.mjs` の `priceOk` も同じ変更をする
+
+# 2026-12-23 — Light ¥4,980 をクレジットカードで受け付ける（MK 決定・MKD-0198）
+
+- MK の原文:「AK4980円はクレジット決済にしたい」。価格・見られる内容は変えない。Premium 年払いは銀行振込のまま
+- Claude の判断: カードは毎月の自動更新（Paddle・既存の Premium 月額と同じ仕組み）。/pricing/ の Light のボタンを銀行振込からカードへ置き換え、表示の期間を「/30日」から「/月」へ。
+  サーバーは Light の振込の申込を引き続き受け付ける（今の振込会員の更新）。初回の特別価格は付けない
+- 実装: 商品 `light`（`paypalSubscriptionCore.LIGHT_SUBSCRIPTION_PLAN`・決済会社に渡す名前は `Analytics Premium S`・符号 S）。会員には プラン=Light・PlanType=Monthly・PaymentMethod=Paddle
+- 守ること: 有効な有料 Premium・期限のない Light には作らない。振込済みの Light の残り日数は縮めない。カードの Light 会員が銀行振込で Premium になったら
+  `confirm-bank-payment` が Light の自動更新を止める（`stopLightSubscriptionAfterUpgrade`・止められなければ管理者へ通知）。その後の Light の通知は Premium を変えない。カードの Light 会員へ期限・更新の案内メールを送らない
+- 反映の順: main の本番 deploy → 中立サイト（checkout.tirol.link）を同じ main から deploy（商品表を両方が持つ。先に押された申込は「お申し込みを開始できませんでした」になる）
+- テスト: `paddleSubscription.test.mjs` の Light 3 件・`npm run test:billing`
+
+# 2026-12-21 — Upstash のコマンド数を減らす（MK 承認・MKD-0144）
+
+- **実測**（Upstash の管理画面・2026-12-01〜21）: AK の Redis（`analytics-keiba-payment-email-v2`）は 914,280 コマンド・$1.85。1 日 約 3〜5 万。
+  約半分が SendGrid の Event Webhook（1 バッチ 約 12 コマンド）、残りは 5 分ごとの cron の空振りと見込み客の索引の書き直し。
+- **決定**: 次の呼び出しをやめる・まとめる。メールの宛先・本文・送信の排他・決済メールの処理は変えない。
+  - Event Webhook: 読む処理が無い campaign 別カウンタを廃止。観測用の書き込みを間引く（反応と台帳 blob は全件・失敗は全件）
+  - cron: 緊急停止中の展開と、起動するジョブが無い配信は、鍵を取らずに終わる。起動するときは鍵を取り、鍵の中で読み直す
+  - 配信結果の索引: 変わっていなければ前回の写しを使う（版は書き込みのたびに進む）
+  - 見込み客: 索引と一緒に書いた印（`indexed`）があり、所属が変わらない更新では索引へ書かない。印が無いレコードは次のイベントで揃える
+  - Airtable の回数の計測: 寿命の設定は、その日の 1 回目だけ
+- **課金の前提**: 従量課金の DB に無料分は無く、コマンド数に比例して下がる。無料プラン（月 50 万）は上限を超えるとコマンドがエラーになる。
+  この DB は決済メールの排他にも使うので、実測で十分な余裕を確かめるまで無料プランへ移さない。
+- **戻し方**: この PR を revert する（保存形式は前後どちらの版でも読める）。
+
 # 2026-12-20 — 週 2 回の配信（AK Weekly）を Email API で送る（MK 承認・MKD-0137）
 
 - 事実: SendGrid の Marketing プラン（月 15 ドル）の用途は AK Weekly（週 2 回・約 760 人）と KI の連絡先の保存だけだった。本体のプランは月 10 万通で、12 月の見込みは約 8 万通（Weekly の約 6,000 通を含む）

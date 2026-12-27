@@ -12,6 +12,7 @@
  * MK 2026-12-07: 7/31 版へ回帰。/pricing/ の通常価格の 1 件で、銀行振込の Premium 月払い ¥18,000 を
  *   「無い」から「7/31 版どおり非表示の枠（{false && (...)}）の中にだけある」へ書き換えた。他の価格の突き合わせは不変。
  */
+import { subscriptionPlanById } from '../billing/paypal/paypalSubscriptionCore.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -87,10 +88,13 @@ test('通常価格が pricing.astro（7/31 版）の実装と一致する（ズ�
     fileURLToPath(new URL('../../pages/pricing.astro', import.meta.url)), 'utf8');
   const calls = [...page.matchAll(/openBankModal\('([^']+)',\s*(\d+),\s*'(\w+)'\)/g)]
     .map((m) => ({ plan: m[1], amount: Number(m[2]), term: m[3] }));
+  // Light はカードの申込（data-monthly="light"・MKD-0198）。表示価格を読む
+  const lightShown = page.match(/<h3 class="plan-name">Light<\/h3>[\s\S]*?class="price-amount">¥([\d,]+)</);
   assert.ok(calls.length >= 3, 'pricing.astro の申込ボタンを読み取れない（テストの前提が壊れた）');
 
   const find = (plan) => calls.find((c) => c.plan === plan);
-  assert.equal(find('Light').amount, REGULAR_PRICE.light_monthly, 'Light の通常価格がズレている');
+  assert.equal(Number(lightShown[1].replace(/,/g, '')), REGULAR_PRICE.light_monthly, 'Light の通常価格がズレている');
+  assert.equal(REGULAR_PRICE.light_monthly, subscriptionPlanById('light').amountYen, 'Light の請求額がズレている');
   // 7/31 版: 銀行振込の Premium 月払い ¥18,000 のカードは {false && (...)} の中（画面に出さない）。カードの月額申込は無い
   const hiddenStart = page.indexOf('{false && (');
   const monthlyAt = page.indexOf("openBankModal('Premium Monthly', 18000, 'monthly')");

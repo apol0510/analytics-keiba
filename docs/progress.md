@@ -1,3 +1,33 @@
+# 🗓 支払い済みの期間が残る会員の PayPal 自動更新は、期間が終わってから請求（2026-12-24 MKD-0212 / **#1015 merge 済み 2026-12-23T16:27Z**・古い承認待ちの二重課金防止 MKD-0213 は続く PR・merge 待ち）
+
+| 項目 | 状態 |
+|---|---|
+| 目的 | Paddle の会員（Premium 月額 2 人・Light 月額 1 人）がマイページ「自動更新を続ける」で PayPal へ移るとき、払った日数を無駄にせず・重複課金しない。新しい方は今すぐ請求 |
+| 実施 | `deferredStartFor`（純粋）: 同じ種類（Premium→Premium 月額・Light→Light 月額）の有効な有料会員は PayPal の `start_time` を付ける。カード（Paddle・PayPal・Stripe）の `有効期限`＝支払い済み期間 + 猶予 2 日なので `有効期限` の日 0:00 JST、銀行振込は翌日 0:00 JST。最初の請求までは権利を書き換えず（`awaiting_payment`）、最初の請求の Webhook で次の期限へ続く |
+| 重複課金の防止 | 申込は会員ごとの排他（`withSubscriptionLock`）の中。作成後に `ak:paypal:sub:pending:{recordId}` を書き、承認待ちは 2 時間まで同じ承認リンクを出し直す・承認済み（最初の請求前）の購読があれば 409。Paddle の新規は閉じたまま（アカウント閉鎖で Paddle の更新も起きない） |
+| 古い承認待ち（MKD-0213） | 請求されうる購読は 1 会員 1 件。2 時間後・別の商品で申し込み直すと、新しい購読を作る前に古い承認待ちへ印（`ak:paypal:sub:superseded:{id}`）を付けて API で解約（承認待ちの解約を PayPal が受け付けなくても印で止める）。Webhook・戻り先は、印のある購読・最新の申込より古い購読・反映済みの購読が有効な間の 2 件目を、権限に触れず即時解約し、請求済みなら全額返金（売上ごとに 1 回・失敗は 500 で再送）・管理者へだけ通知。承認済み・最初の請求前の購読があるうちの商品の切替は置き換え（新しい方の承認時に古い方を解約・`ak:paypal:sub:replaces:{id}`）。戻り先は `superseded`。test は `paypalDuplicateGuard.test.mjs` |
+| 表示 | 申込の応答に最初の請求日（`startYmd`）・戻り先は `scheduled`（「お支払いは ◯年◯月◯日 から」）・マイページの案内は「いつでも手続きでき、お支払いは今のご契約の期間が終わってから」 |
+| 残り | MKD-0213 の PR の merge → 本番で承認画面まで（試験用の会員・承認しない）→ 会員へのお知らせ（MK の全文承認済み・送信は本番確認の後） |
+
+# 💳 Paddle のアカウント閉鎖 → Light のカードを予備の PayPal へ（2026-12-24 MKD-0204・MKD-0210 / **#1014 merge・本番反映済み 2026-12-23T16:05Z**）
+
+| 項目 | 状態 |
+|---|---|
+| 事実 | 2026-12-23 14:58 UTC に Paddle が TIROL DATA LABO のアカウントを閉鎖（AUP 9）。Live の鍵は全 endpoint 404。Light のカード（¥4,980）の新規受付が止まった |
+| 正本 | `astro-site/docs/CARD_PAYMENT_PROVIDERS.md` §0.5（冗長化・2026-10-13 MK 確定）・MKD-0198（Light はカード）・MKD-0204 |
+| 実施 | PayPal の Live Plan（Light・¥4,980・毎月・無期限）を 2026-12-24 に管理画面で作成し `PAYPAL_PLAN_IDS.live.light` へ。`SUBSCRIPTION_SALES_OPEN` を paypal=true・paddle=false、`ACTIVE_SUBSCRIPTION_PROVIDER='paypal'`。PayPal の反映に Paddle と同じ Light の基準（有効な Premium を下げない・期限のない Light を変えない・払い済みの Light の日数を縮めない）。特商法の支払方法を PayPal に |
+| 変えていない | 価格・商品・権利・料金ページ（カードは Light だけ）。Paddle の Webhook・反映コード（既存の Paddle 会員 3 人の権利は期限まで維持） |
+| 残り | 本番で Light の申込 → PayPal の承認画面まで確認済み（2026-12-24・試験用の宛先・承認しない）→ 最初の実購入を Webhook と台帳で確認（KAO）→ 既存の Paddle 会員へのお知らせ（MKD-0212 の PR の後・MK の全文承認後） |
+
+# 💴 Upstash のコマンド数の削減（2026-12-21 MK 承認・MKD-0144 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | `docs/decisions.md` 2026-12-21・`astro-site/docs/EMAIL_EVENT_LEDGER.md` §4-2 |
+| 変更前の実測 | 12/1〜12/21 で 914,280 コマンド・$1.85（1 日 約 4.5 万） |
+| 変えていない | メールの宛先・本文・送信の排他・決済メールの処理・反応と台帳の記録 |
+| 残り | merge → Upstash の管理画面で 1 日のコマンド数を比べる（目標: 全 DB の合計で月 50 万未満＝1 日 約 1.6 万） |
+
 # 📮 週 2 回の配信（AK Weekly）を Email API で送る（2026-12-20 MK 承認・MKD-0137 / **PR 作成・merge 待ち**）
 
 | 項目 | 状態 |

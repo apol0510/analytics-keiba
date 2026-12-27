@@ -69,7 +69,7 @@ test('guard: pricing.astro は Light 会員に無料・Light カードを隠し�
     src.includes(':global(:root[data-plan-tier="1"]) .plan-card[data-plan-tier="1"]'),
     'Light 会員に Light カードを出している（7/31 版は上位だけを出す）',
   );
-  assert.ok(/<div class="plan-card" data-plan-tier="1">[\s\S]{0,2500}openBankModal\('Light', 4980, 'monthly'\)/.test(src), 'Light のカード（全員向け）が無い');
+  assert.ok(/<div class="plan-card" data-plan-tier="1">[\s\S]{0,2500}¥4,980<\/span>[\s\S]{0,2500}data-monthly="light"/.test(src), 'Light のカード（全員向け）が無い');
   assert.ok(/class="plan-card" data-plan-tier="0"/.test(src), '無料カードに tier 属性が無い');
 });
 
@@ -165,7 +165,7 @@ test('guard: FAQ の Light 年間換算がカード表示価格と整合する',
   assert.equal(lightMonthly * 12, 59760);
   assert.equal(premiumAnnual / 12, 4150); // カードの「月額換算 ¥4,150」
 
-  assert.ok(src.includes("openBankModal('Light', 4980, 'monthly')"), 'Light の価格が変わった');
+  assert.ok(/¥4,980<\/span>\s*<span class="price-period">\/月/.test(src), 'Light の価格が変わった');
   assert.ok(src.includes("openBankModal('Premium Annual', 49800, 'annual')"), 'プレミアム年払いの価格が変わった');
   // 7/31 版の Light 会員向け FAQ: Light を 1 年続けた額（¥4,980 × 12）と乗り換え特典価格の比較・切り替え手順
   assert.ok(src.includes('<strong>¥59,760</strong>'), 'Light の年間換算がカード価格と合わない');
