@@ -34,7 +34,7 @@ import {
 import { verifySendgridEventWebhookSignatureWebCrypto } from './sendgridSignatureWebCrypto.js';
 import { buildLedgerBatch, isLedgerWriteEnabled } from './emailEventLedger.js';
 import {
-  resolveEventSinkMode, writeEventBatch, EVENT_SINK, SINK_HEALTH_KEY, toSinkEvent,
+  resolveEventSinkMode, writeEventBatch, EVENT_SINK, recordSinkHealth, toSinkEvent,
 } from './emailEventSink.js';
 import { createEmailEventBlobStore } from './emailEventBlobStore.js';
 import { createEngagementSignalStore } from '../marketing/engagementSignalStore.js';
@@ -179,14 +179,6 @@ export async function writeLedgerOnlyBatch({ events, env, nowFn = Date.now, deps
         const blob = createEmailEventBlobStore({ setBlob, hashFn: sha256Hex });
         return blob.writeBatch({ events: evs, receivedAtMs: at });
       },
-      writeCounters: async (tally) => {
-        for (const [key, byType] of Object.entries(tally)) {
-          for (const [type, n] of Object.entries(byType)) {
-            // eslint-disable-next-line no-await-in-loop
-            await redisCmd(['HINCRBY', key, type, String(n)]);
-          }
-        }
-      },
     });
   } catch {
     // blob モードで Blob に書けない = 記録先が無い。200 を返さない（呼び出し側が Function へ渡す）
@@ -210,25 +202,7 @@ export async function writeLedgerOnlyBatch({ events, env, nowFn = Date.now, deps
   }
 
   // 観測カウンタ（Function と同じ項目）＋ Edge で処理した件数（edge_ledger）
-  try {
-    const bumps = [
-      ['mode_' + sinkMode, 1],
-      ['airtable_' + sink.airtable, 1],
-      ['blob_' + sink.blob, 1],
-      ['counters_' + sink.counters, 1],
-      ['edge_ledger', 1],
-    ];
-    for (const [field, n] of bumps) {
-      // eslint-disable-next-line no-await-in-loop
-      await redisCmd(['HINCRBY', SINK_HEALTH_KEY, field, String(n)]);
-    }
-    if (sink.degraded.length > 0) {
-      await redisCmd(['HSET', SINK_HEALTH_KEY, 'last_degraded', sink.degraded.join(',')]);
-    }
-    if (sink.blobKey) await redisCmd(['HSET', SINK_HEALTH_KEY, 'last_blob_written_at', new Date().toISOString()]);
-  } catch {
-    // 観測できないだけ
-  }
+  await recordSinkHealth({ redisCmd, sinkMode, sink, extraFields: ['edge_ledger'] });
 
   return {
     ok: true,
@@ -237,7 +211,7 @@ export async function writeLedgerOnlyBatch({ events, env, nowFn = Date.now, deps
       accepted: batch.accepted,
       byResolution: batch.byResolution,
       sink: {
-        mode: sinkMode, airtable: sink.airtable, blob: sink.blob, counters: sink.counters,
+        mode: sinkMode, airtable: sink.airtable, blob: sink.blob,
         engagementSignal, deliveryIndex,
       },
     },

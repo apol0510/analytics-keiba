@@ -304,16 +304,19 @@ async function probeNankanChain() {
  *
  *  - 当日分を引ける                       → ok
  *  - 引けない × ソースにも当日が無い      → warn（本日開催なし / 未取込。ページは正しく「未公開」表示）
- *  - 引けない × **ソースには当日が在る**  → ng（prune が消した＝退行）
+ *  - 引けない × 会場は全部そろい、ソースでも該当馬 0 頭 → ok（穴馬の条件に合う馬がいない開催日）
+ *  - 引けない × 上のどちらでもない        → ng（prune が消した＝退行）
  */
 async function probeDarkHorseChain() {
   let today;
   let loadComputerEntriesForDate;
   let selectTodaysEntries;
+  let isZeroDarkHorseDay;
   try {
     ({ loadComputerEntriesForDate } = await lib('darkHorse/loadComputerEntriesForDate.js'));
     const m = await lib('darkHorse/selectTodaysDarkHorses.js');
     selectTodaysEntries = m.selectTodaysEntries;
+    isZeroDarkHorseDay = m.isZeroDarkHorseDay;
     today = m.jstDateString(new Date());
   } catch (e) {
     return ng(`dark-horse loader の読み込みに失敗: ${e.message}`);
@@ -335,8 +338,13 @@ async function probeDarkHorseChain() {
 
   // ページと同じ経路（loader → selectTodaysEntries）を実際に実行する
   let selected = [];
+  let zeroDay = false;
   try {
-    selected = selectTodaysEntries(loadComputerEntriesForDate(today), today);
+    const artifactEntries = loadComputerEntriesForDate(today);
+    selected = selectTodaysEntries(artifactEntries, today);
+    zeroDay = isZeroDarkHorseDay({
+      sourceEntries: loadComputerEntriesForDate(today, { projectRoot }), artifactEntries, todayJst: today,
+    });
   } catch (e) {
     return ng(`dark-horse loader の実行に失敗: ${e.message}`);
   }
@@ -344,6 +352,9 @@ async function probeDarkHorseChain() {
   if (selected.length > 0) {
     const venues = selected.map((e) => `${e.category}:${e.venueCode}`).join('/');
     return ok(`dark-horse: ${today} × ${venues} OK（当日 ${selected.length} 会場）`);
+  }
+  if (zeroDay && artCount >= srcCount) {
+    return ok(`dark-horse: ${today} は ${artCount} 会場そろい、該当馬 0 頭（ソースも同じ）`);
   }
   if (srcCount > 0) {
     return ng(`dark-horse: ${today} 分はソースに ${srcCount} 件あるのに成果物から引けない`

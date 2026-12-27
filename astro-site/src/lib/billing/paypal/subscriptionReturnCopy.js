@@ -10,12 +10,19 @@ const LINKS = Object.freeze({
   nankan: ['南関の Premium 予想へ', '/premium-prediction/nankan/'],
 });
 
+/** Light はメインレースの予想ページへ */
+const LIGHT_LINKS = Object.freeze({
+  jra: ['中央の Light 予想へ', '/light-predictions-jra/'],
+  nankan: ['南関の Light 予想へ', '/light-predictions/'],
+});
+
 const NAMES = Object.freeze({
   'premium': 'Premium（中央＋南関）',
   'premium-jra': 'Premium 中央版',
   'premium-nankan': 'Premium 南関版',
   'premium-annual': 'Premium 年払い（中央＋南関）',
   'premium-annual-light': 'Premium 年払い（中央＋南関）',
+  'light': 'Light（中央＋南関）',
 });
 
 /** 確認できない・時間がかかるときの問い合わせ導線（再決済は促さない） */
@@ -31,7 +38,7 @@ export function buildSubscriptionReturnCopy(plans = SUBSCRIPTION_PLANS) {
     const renewal = RENEWAL[p.interval];
     if (!name || !renewal) throw new Error(`subscription return copy missing for ${p.id}`);
     const venues = Array.isArray(p.venues) ? p.venues : [];
-    out[p.id] = { text: `${name}をご利用いただけます（${renewal}）。`, links: venues.map((v) => LINKS[v]).filter(Boolean) };
+    out[p.id] = { text: `${name}をご利用いただけます（${renewal}）。`, links: venues.map((v) => (p.tier === 'Light' ? LIGHT_LINKS : LINKS)[v]).filter(Boolean) };
   }
   return out;
 }
@@ -48,7 +55,7 @@ const LOGIN_HOW = 'ログイン画面でお申し込みのメールアドレス�
 // 購入完了（反映済み）の未ログイン購入者: ログイン画面へ自動で移る（2026-10-22 MK 確定）。ログイン後はサーバーの購入直後の印で Premium へ届く
 const LOGIN_AFTER_PURCHASE = Object.freeze(['ログインする', '/login/?from=paypal']);
 export const SUBSCRIPTION_RETURN_GUEST = Object.freeze({
-  activeNext: 'まもなくログイン画面へ移動します。メールは自動では届きませんので、ログイン画面でお申し込みのメールアドレスを入力してください。届いたログインリンクを開くと、そのまま Premium 予想へご案内します。',
+  activeNext: 'まもなくログイン画面へ移動します。メールは自動では届きませんので、ログイン画面でお申し込みのメールアドレスを入力してください。届いたログインリンクを開くと、そのまま予想ページへご案内します。',
   activeLinks: Object.freeze([LOGIN_AFTER_PURCHASE]),
   activeRedirect: LOGIN_AFTER_PURCHASE[1],
   loginRequired: Object.freeze({

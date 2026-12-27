@@ -43,6 +43,8 @@ test('PayPal のプラン名は許可リストの 3 つだけ（大文字小文�
     'premium': 'Analytics Premium', 'premium-jra': 'Analytics Premium J', 'premium-nankan': 'Analytics Premium N',
     // 年額の定期課金（2026-10-20 MK 決定）
     'premium-annual': 'Analytics Premium Annual', 'premium-annual-light': 'Analytics Premium Annual L',
+    // Light 月額（2026-12-23 MKD-0198・Paddle だけ）
+    'light': 'Analytics Premium S',
   });
   for (const [id, name] of Object.entries(PAYPAL_PLAN_NAMES)) assert.equal(assertPaypalPlanName(id, name), name);
   for (const [id, bad] of [['premium-jra', 'Analytics Premium j'], ['premium-jra', 'Analytics Premium  J'], ['premium-nankan', 'Analytics Premium N（月額）'],

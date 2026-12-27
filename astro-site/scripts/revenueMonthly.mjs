@@ -24,6 +24,10 @@
  * 5. subscriptions（任意）: 月額継続課金の 4 指標（新規月額契約数・継続率・解約率・MRR）を同じ鍵で数える（scripts/subscriptionMetrics.mjs・
  *    定義は docs/decisions.md 2026-11-24）。売上の合計・判定・data_quality には影響しない（失敗は subscriptions 側に書く）。
  *
+ * 6. bank_contracts・contracts_daily: 銀行振込の入金を 新規・再開・更新・プラン変更・単品 に分けた件数と、日別の 報告・入金・新規有料
+ *    （振込＋カード）の件数。公開の料金ページは銀行振込だけなので、subscriptions（カードの定期課金だけ）では新規の契約が数えられない。
+ *    区分は入金確認の時に paymentFunnel.contractKind が記録する。集計値だけ。
+ *
  * 🔴 read-only。決済会社へ書き込まない（課金・返金・購読変更・顧客連絡をしない）。PayPal の OAuth は token 取得のみ。
  * 🔴 集計値だけを出す（顧客・メール・charge / 取引 ID・明細を出さない）。例外文に鍵を含めない。
  * ⚠️ 当月（JST）を指定したときは月途中の速報値として `partial: true`・`period_end` を付け、data_quality に明記する
@@ -313,6 +317,67 @@ export function readPrevious(dir) {
   return out;
 }
 
+/**
+ * 区分の記録（2026-12-16〜）より前の入金確認のうち、会員の記録で区分を確かめたもの（日付|プラン → 区分）。
+ * その日のそのプランに区分の無い入金があるときだけ使う。
+ */
+export const CONFIRMED_KIND_BEFORE_RECORDING = Object.freeze({
+  '2026-12-11|light': 'renewed', // Light 月額の継続の入金（1 件）
+});
+
+const CONTRACT_KIND_KEYS = ['new', 'reactivated', 'renewed', 'plan_changed', 'addon'];
+
+/**
+ * 決済ファネルの日別（summary.days）とカードの新しい契約（subscriptions.new_by_day）→ 振込の区分別の件数と日別の表。
+ * 本番の API が日別を返さない間は null（0 件として書かない）。
+ */
+export function buildContracts({ summary, subscriptions = null }) {
+  if (!Array.isArray(summary?.days)) return null;
+  const totals = Object.fromEntries(CONTRACT_KIND_KEYS.map((k) => [k, 0]));
+  const newByPlan = {};
+  let reported = 0;
+  let confirmed = 0;
+  let unclassified = 0;
+  const rows = new Map();
+  const row = (day) => {
+    if (!rows.has(day)) rows.set(day, { day, bank_reported: 0, bank_confirmed: 0, bank_new: 0, bank_unclassified: 0, card_new: 0 });
+    return rows.get(day);
+  };
+  for (const d of summary.days) {
+    const r = row(d.day);
+    r.bank_reported += d.received;
+    r.bank_confirmed += d.confirmed;
+    reported += d.received;
+    confirmed += d.confirmed;
+    const kinds = { ...d.kinds };
+    const known = () => Object.values(kinds).reduce((a, b) => a + b, 0);
+    for (const [key, kind] of Object.entries(CONFIRMED_KIND_BEFORE_RECORDING)) {
+      const [day, plan] = key.split('|');
+      if (day === d.day && known() < d.confirmed) kinds[`${plan}|${kind}`] = (kinds[`${plan}|${kind}`] || 0) + 1;
+    }
+    for (const [key, n] of Object.entries(kinds)) {
+      const [plan, kind] = key.split('|');
+      if (!CONTRACT_KIND_KEYS.includes(kind)) continue;
+      totals[kind] += n;
+      if (kind === 'new' || kind === 'reactivated') {
+        r.bank_new += n;
+        newByPlan[plan] = (newByPlan[plan] || 0) + n;
+      }
+    }
+    r.bank_unclassified = Math.max(0, d.confirmed - known());
+    unclassified += r.bank_unclassified;
+  }
+  // 1 社でも未計上なら、カードの新規は日別に出さない（0 件と書かない）
+  const providers = Object.values(subscriptions?.by_provider ?? {});
+  const cardMeasured = providers.length > 0 && providers.every((p) => p?.measured === true);
+  if (cardMeasured) for (const [day, n] of Object.entries(subscriptions.new_by_day ?? {})) row(day).card_new += n;
+  return {
+    bank_contracts: { reported, confirmed, ...totals, unclassified, confirmed_by_plan: summary.confirmedByPlan ?? {}, new_by_plan: newByPlan },
+    contracts_daily: [...rows.values()].sort((a, b) => a.day.localeCompare(b.day)).map((r) => (cardMeasured ? r : { ...r, card_new: null })),
+    card_new_measured: cardMeasured,
+  };
+}
+
 const CHANNEL_LABEL = { stripe: 'Stripe', paypal: 'PayPal', paddle: 'Paddle' };
 
 /**
@@ -402,6 +467,8 @@ export async function buildRevenueMonth({ month, env, fetchImpl = fetch, previou
   } catch (e) {
     doc.subscriptions = { measured: false, reason: e instanceof RevenueError ? e.message : 'unexpected' };
   }
+  const contracts = buildContracts({ summary, subscriptions: doc.subscriptions });
+  if (contracts) Object.assign(doc, contracts);
   return doc;
 }
 
@@ -409,7 +476,8 @@ export async function buildRevenueMonth({ month, env, fetchImpl = fetch, previou
 export function summaryLine(doc) {
   const ch = Object.fromEntries(Object.entries(doc.by_channel).map(([k, v]) => [k, v.measured === false ? 'unmeasured' : { net_jpy: v.net_jpy, payments: v.payments }]));
   return { status: 'ok', month: doc.month, partial: Boolean(doc.partial), net_jpy: doc.net_jpy, gross_jpy: doc.gross_jpy, refunds_jpy: doc.refunds_jpy,
-    by_channel: ch, data_quality: doc.data_quality, ...(doc.subscriptions ? { subscriptions: doc.subscriptions } : {}) };
+    by_channel: ch, data_quality: doc.data_quality, ...(doc.subscriptions ? { subscriptions: doc.subscriptions } : {}),
+    ...(doc.bank_contracts ? { bank_contracts: doc.bank_contracts, contracts_daily: doc.contracts_daily } : {}) };
 }
 
 async function main(argv) {

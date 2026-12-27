@@ -4,6 +4,8 @@
 
 ## 0. いまの状態（2026-10-15）
 
+> **2026-12-24 更新（MKD-0204）**: Paddle が 2026-12-23 にアカウントを閉鎖（AUP 9・Live 鍵は全 endpoint 404）。§0.5 の冗長化どおり、新規の定期課金（Light 月額 ¥4,980）の受付を PayPal へ切り替えた（`SUBSCRIPTION_SALES_OPEN.paypal=true`・`.paddle=false`・`ACTIVE_SUBSCRIPTION_PROVIDER='paypal'`・Live Plan `P-337274263H745320LNMV6XPI`）。Paddle の Webhook・反映コードは既存会員の期限まで残す。下表は 2026-10 時点の記録。
+
 | 項目 | Paddle（第一優先） | PayPal（予備） |
 |---|---|---|
 | アカウント | TIROL DATA LABO 名義で新規開設済み | 新規ビジネスアカウント開設済み |
@@ -67,7 +69,7 @@ Sandbox 実測（2026-10-13・PR #794 の Deploy Preview 経由 `sandbox.checkou
 - **二重購入の疑い**: 同じ会員に別決済の付与が 30 分以内にあれば、権限を変えず管理者へ（返金判断）。一度疑いにした決済は再送でも付与しない。返金で戻した決済は対象外（返金→再購入は通る）。
 - **期限**: 年払いは Premium の残りの翌日から 1 年（縮めない）。買い切りは 2099-12-31。
 - **返金**: 全額返金・取消・チャージバックだけ付与前へ戻す。一部返金は戻さず管理者へ。付与後に別の変更があれば戻さず管理者へ（誤失効を作らない）。
-- **通知**: AK から顧客へは送らない（決済会社の完了メールと完了画面）。管理者通知だけ。
+- **通知**: 購入の完了は AK から顧客へ送らない（決済会社の完了メールと完了画面）。管理者通知だけ。自動更新の支払い失敗だけは本人へ 1 通案内する（§3.5）。
 
 ## 2. Paddle（Billing・一回払い）
 
@@ -168,6 +170,7 @@ env（Deploy Preview の Sandbox 用だけ）: `PAYPAL_CLIENT_ID`・`PAYPAL_CLIE
 | 書かないケース | 二重契約（別の PayPal 購読・Stripe 月額が生きている）・買い切り・期間の長い銀行振込 Premium・登録外の Plan・金額不一致 | 申込前に 409（`already_subscribed` / `already_premium`）。成立してしまったら権限は書かず管理者へ（`subscription_conflict`）|
 | 退会 | 即時（2026-10-07 の月額退会と同じ）。マイページ「登録変更」（2026-11-02 に「アカウント管理」から改名）→ 確認 → 確定 | `paypal-withdraw` → `withdrawPaypalSubscriber`: 購読を `reason=ak_member_withdrawal` で cancel → 退会状態（期限を昨日・退会フラグ）。書込みが失敗しても CANCELLED 通知が印（status_change_note）で同じ状態へ収束 |
 | 退会以外の終了 | 決済失敗の上限（SUSPENDED は書かない＝期限で止まる）・管理者の解約 | CANCELLED / EXPIRED で、支払い済み最終日の翌日まで（縮めるだけ）|
+| 更新の支払い失敗（2026-12-27）| PayPal は 5 日おきに再試行し、加盟店へ `BILLING.SUBSCRIPTION.PAYMENT.FAILED` を通知する。この通知を受けたら本人へ「お支払い方法のご確認」を 1 通送る（失敗が続く間は 1 通・回復後の次の失敗でまた 1 通・Redis `ak:paypal:dunning:{sub}:{最後の支払い}`・送信失敗は印を戻して次の通知で再送）。対象は会員の今の購読と、今の期間の終わりから請求が始まる購読の初回。退会済み・ほかの支払い方法へ移った会員・すぐ請求の新規申込には送らない。リンクは PayPal の「自動支払い」。管理者へ `subscription_payment_failed`。期限は延ばさない（回復の支払いで延びる）| `paypal/paypalDunningMail.js`・`applyPaypalSubscription`（dunning）|
 | 返金 | 月額は返金しない方針（例外は管理者が手で）| `PAYMENT.SALE.REFUNDED / REVERSED` は権限を自動で戻さず管理者へ通知 |
 | 更新リマインド | 自動更新なので送らない | `premiumRenewalPolicy`（PaymentMethod=PayPal を除外）|
 | メールだけの退会 | 購読を操作せずマイページへ案内 | `process-withdrawal`（`isPaypalSubscriber`）|
@@ -227,7 +230,6 @@ Sandbox の Product `PROD-1DB142038K1860725`／Plan: premium `P-67290333XA263552
 | 退会（マイページ）| 即時（「登録変更」→「退会する」→ 確認 → 確定。料金ページでは退会方法を訴求しない＝decisions 2026-11-02「退会の案内と導線」）。退会の印（`ak:paddle:sub:withdrawn:{sub}`）→ 中立サイトが本人の購読か確かめて `effective_from=immediately` で解約 → 照会し直して canceled を確認 → 退会状態。**解約に失敗したら会員の状態を変えない**（印も外す）。canceled の通知は印で退会へ収束、遅れた active では権限を戻さない | `withdrawPaddleSubscriber`・中立サイト `paddle-subscription-cancel.mjs`・`member-withdraw`（kind `paddle`）|
 | Paddle 側の解約 | お客様が Paddle のメールのリンク等で解約 → 期間の終わりに終了（予約中は利用継続）。終了の通知で支払い済み期間の終わりの翌日まで（縮めるだけ・退会フラグなし） | `decidePaddleSubscriptionSync`（ended）|
 | 返金・チャージバック | 定期課金は自動で権限を戻さず管理者へ（§3.5 と同じ方針）。購読の状態で再判定する | `applyPaddleSubscription`（refund）|
-| 更新の支払い失敗（2026-12-13）| Paddle は Retain なしでは顧客へ知らせず再試行するだけ（最大 30 日で解約）。購読の写しが `past_due` のとき、その会員の今の Paddle 購読（退会の印なし・`PaymentMethod=Paddle`）なら本番が本人へ「お支払い方法のご確認」を 1 通送る（1 購読・1 請求期間に 1 回・Redis `ak:paddle:dunning:{sub}:{期間の開始}`・送信失敗は印を戻して次の通知で再送）。リンクは固定の Paddle カスタマーポータル（購入時のメール＋確認コードでログイン → カード変更・一時 URL は載せない）。管理者へ `subscription_past_due`。期限は延ばさない（回復の支払いで延びる）| `paddle/paddleDunningMail.js`・`applyPaddleSubscription`（dunning）|
 | 管理 | Customers の `PaymentMethod`（Paddle / PayPal / Stripe）で区別。管理者通知（新規・競合・返金）は provider 付き。マイページの「アカウント管理」も別カード | `cardNotify`・`viewerEntitlements.billing='paddle'`・`dashboard.astro #paddle-billing-card` |
 | 売上 | `revenue-monthly` に Paddle の取引（completed / paid の grand_total）・承認済み返金を追加。読み取り専用の鍵 `PADDLE_READ_KEY`（GitHub secret）が無い間は「未計上」と明記 | `scripts/revenueMonthly.mjs fetchPaddleMonth` |
 | 切替 | `cardSales.js`: `ACTIVE_SUBSCRIPTION_PROVIDER='paddle'`・`SUBSCRIPTION_SALES_OPEN={ paypal:false, paddle:true }` を変える PR だけ。料金ページの決済会社別の文（`subscriptionProviderCopy.js`）・中立サイトの英文（`SUBSCRIPTION_PAYMENTS_AVAILABLE`）・更新リマインドの決済代行名も同じ値で切り替わる | guard: `cardSales.guard.test.mjs`（新規の受付は ACTIVE の 1 社だけ）|

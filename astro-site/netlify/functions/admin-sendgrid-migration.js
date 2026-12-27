@@ -66,6 +66,8 @@ import {
   planWeeklySend, validateWeeklyContent, summarizeWeeklyPlan,
 } from '../../src/lib/marketing/weeklyNewsletterPlan.js';
 import { buildWeeklyContent } from '../../src/lib/marketing/weeklyNewsletterContent.js';
+import { openAudienceStore, countWeeklyAudience, WEEKLY_AUDIENCE_STORE } from '../../src/lib/marketing/weeklyAudience.js';
+import { readWeeklySendNames } from '../../src/lib/marketing/weeklyMailSend.js';
 import { collectMarketingOverview } from '../../src/lib/marketing/marketingOverview.js';
 import { buildLatestShowcase } from '../../src/lib/resultsShowcase.js';
 import { AK_MARKETING_GROUP } from '../../src/lib/unsubscribe/akMarketingGroup.js';
@@ -256,7 +258,7 @@ export const handler = async (event) => {
     if (action === 'overview') {
       const apiKey = process.env.SENDGRID_API_KEY;
       if (!apiKey) return json(503, { ok: false, reason: 'sendgrid_api_key_missing', sideEffects: 'none' });
-      const overview = await collectMarketingOverview({ apiKey, redisCmd, env: process.env });
+      const overview = await collectMarketingOverview({ apiKey, redisCmd, env: process.env, audienceStore: await openAudienceStore(event) });
       return json(200, {
         mode: 'sendgrid-marketing-overview',
         ok: true,
@@ -277,13 +279,9 @@ export const handler = async (event) => {
       const apiKey = process.env.SENDGRID_API_KEY;
       if (!apiKey) return json(503, { ok: false, reason: 'sendgrid_api_key_missing', sideEffects: 'none' });
       const api = createSendGridMarketingApi({ apiKey });
-      const lists = await api.getLists();
-      const cont = lists.find((l) => l.name === CONTINUATION_LIST_NAME) || null;
-
-      const sendsRaw = await fetch('https://api.sendgrid.com/v3/marketing/singlesends?page_size=100', {
-        headers: { Authorization: `Bearer ${apiKey}` },
-      }).then((r) => r.json()).catch(() => ({}));
-      const existingNames = ((sendsRaw && sendsRaw.result) || []).map((x) => String(x.name || ''));
+      const audienceStore = await openAudienceStore(event);
+      const audienceCount = audienceStore ? await countWeeklyAudience({ store: audienceStore }) : 0;
+      const existingNames = await readWeeklySendNames({ redis: redisCmd });
 
       const selectionEndsAt = String(process.env.SENDGRID_SELECTION_ENDS_AT || '').trim();
       const selectionEndsMs = Date.parse(selectionEndsAt);
@@ -291,8 +289,7 @@ export const handler = async (event) => {
         nowMs: Date.now(),
         selectionEndsMs: Number.isFinite(selectionEndsMs) ? selectionEndsMs : null,
         existingNames,
-        audienceCount: cont ? cont.contactCount : 0,
-        listId: cont ? cont.id : null,
+        audienceCount,
       });
 
       /** 文面は**実データで**組んでみて、品質基準に通るかまで見る */
@@ -310,10 +307,10 @@ export const handler = async (event) => {
 
       const checks = {
         宛先: {
-          ok: !!cont && cont.contactCount > 0,
-          list: CONTINUATION_LIST_NAME,
-          人数: cont ? cont.contactCount : null,
-          詳細: cont ? null : 'list_missing',
+          ok: audienceCount > 0,
+          list: WEEKLY_AUDIENCE_STORE,
+          人数: audienceCount,
+          詳細: audienceCount > 0 ? null : 'empty_audience',
         },
         文面: { ok: content.ok === true, 詳細: content.ok ? null : content.reason },
         CTA: {

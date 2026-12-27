@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   buildDoc, buildRevenueMonth, fetchPaypalMonth, fetchRevenueMonth, measurementPeriod, monthRangeJst, previousMonthJst, readPrevious,
-  summarizePaypal, summarizeStripe, summaryLine, sustainedMonths, RevenueError, TARGET_JPY, summarizePaddle, fetchPaddleMonth, refundTransactionIdsToLookup,
+  summarizePaypal, summarizeStripe, summaryLine, sustainedMonths, RevenueError, TARGET_JPY, summarizePaddle, fetchPaddleMonth, refundTransactionIdsToLookup, buildContracts,
 } from './revenueMonthly.mjs';
 
 const summary = (over = {}) => ({ month: '2026-10', confirmedCount: 3, pricedCount: 3, confirmedYen: 1_200_000, yenByPlan: {}, firstPricedDay: '20261001', ...over });
@@ -282,4 +282,48 @@ test('Paddle: KL・HIBI（custom_data.svc・checkout.tirol.link）の取引と�
   assert.deepEqual(r, { gross: 7960, refunds: 7960, payments: 2 });
   assert.ok(calls.every((c) => c.method === 'GET'));
   assert.deepEqual(calls.filter((c) => c.id).map((c) => c.id), ['txn_kl_old,txn_ak_old']);
+});
+
+test('銀行振込の区分と日別: 新規＋再開を新規有料に数え、記録の前の入金は確かめた区分だけ補う', () => {
+  const subscriptions = { by_provider: { paddle: { measured: true }, paypal: { measured: true }, stripe: { measured: true } }, new_by_day: { '2026-12-18': 1, '2026-12-19': 1 } };
+  const s = summary({ month: '2026-12', confirmedByPlan: { 'light/Monthly': 3, 'premium/Annual': 2 }, days: [
+    { day: '2026-12-10', received: 1, confirmed: 0, kinds: {} },
+    { day: '2026-12-11', received: 0, confirmed: 1, kinds: {} },
+    { day: '2026-12-18', received: 2, confirmed: 3, kinds: { 'light|new': 1, 'premium|reactivated': 1, 'light|renewed': 1 } },
+    { day: '2026-12-20', received: 0, confirmed: 1, kinds: {} },
+  ] });
+  const c = buildContracts({ summary: s, subscriptions });
+  assert.deepEqual(c.bank_contracts, { reported: 3, confirmed: 5, new: 1, reactivated: 1, renewed: 2, plan_changed: 0, addon: 0, unclassified: 1,
+    confirmed_by_plan: { 'light/Monthly': 3, 'premium/Annual': 2 }, new_by_plan: { light: 1, premium: 1 } });
+  assert.deepEqual(c.contracts_daily, [
+    { day: '2026-12-10', bank_reported: 1, bank_confirmed: 0, bank_new: 0, bank_unclassified: 0, card_new: 0 },
+    { day: '2026-12-11', bank_reported: 0, bank_confirmed: 1, bank_new: 0, bank_unclassified: 0, card_new: 0 },
+    { day: '2026-12-18', bank_reported: 2, bank_confirmed: 3, bank_new: 2, bank_unclassified: 0, card_new: 1 },
+    { day: '2026-12-19', bank_reported: 0, bank_confirmed: 0, bank_new: 0, bank_unclassified: 0, card_new: 1 },
+    { day: '2026-12-20', bank_reported: 0, bank_confirmed: 1, bank_new: 0, bank_unclassified: 1, card_new: 0 },
+  ]);
+  // 記録が始まった後の同じ日（区分がそろっている）には補わない
+  const kept = buildContracts({ summary: summary({ days: [{ day: '2026-12-11', received: 0, confirmed: 1, kinds: { 'light|new': 1 } }] }), subscriptions });
+  assert.equal(kept.bank_contracts.renewed, 0);
+  assert.equal(kept.bank_contracts.new, 1);
+});
+
+test('カードの決済会社が 1 社でも未計上なら、カードの新規は 0 と書かない・日別を返さない API では区分を出さない', () => {
+  const days = [{ day: '2026-12-18', received: 0, confirmed: 1, kinds: { 'light|new': 1 } }];
+  const c = buildContracts({ summary: summary({ days }), subscriptions: { by_provider: { paddle: { measured: true }, paypal: { measured: false } }, new_by_day: {} } });
+  assert.equal(c.card_new_measured, false);
+  assert.equal(c.contracts_daily[0].card_new, null);
+  assert.equal(c.contracts_daily[0].bank_new, 1);
+  assert.equal(buildContracts({ summary: summary(), subscriptions: null }), null);
+});
+
+test('buildRevenueMonth: 区分と日別が file に入り、入金の件数は売上の件数と一致する（識別子なし）', async () => {
+  const now = Date.parse('2026-12-18T12:00:00Z');
+  const fetchImpl = async () => ({ ok: true, json: async () => ({ ...summary({ month: '2026-12', confirmedCount: 1, pricedCount: 1, confirmedYen: 4980, firstPricedDay: '20261005' }),
+    confirmedByPlan: { 'light/Monthly': 1 }, days: [{ day: '2026-12-11', received: 0, confirmed: 1, kinds: {} }] }) });
+  const d = await buildRevenueMonth({ month: '2026-12', env: { PAYMENT_FUNNEL_READ_SECRET: 's' }, fetchImpl, nowMs: now });
+  assert.equal(d.bank_contracts.confirmed, d.by_channel.bank_transfer.payments);
+  assert.deepEqual([d.bank_contracts.renewed, d.bank_contracts.new, d.bank_contracts.unclassified], [1, 0, 0]);
+  assert.equal(d.card_new_measured, false);
+  assert.deepEqual(summaryLine(d).bank_contracts, d.bank_contracts);
 });

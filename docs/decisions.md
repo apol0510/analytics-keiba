@@ -1,3 +1,68 @@
+# 2026-12-23 — 銀行振込の着金があったら自動で本登録する（MK 決定・MKD-0197）
+
+- MK の原文:「銀行振込があったら本登録してほしい」
+- 流れ: 振込の報告フォーム → 申込を Airtable に反映できた時点で、名義・金額・振込日の控えを Netlify Blobs `ak-bank-payer` に残す（`src/lib/payments/bankPayerRecord.js`）
+  → 運用側の照合（MK の Mac の `~/ops/bank-match`・10 分ごと）が freee の入金明細と突き合わせる → 1 件だけに一致し、金額がプランの価格と合うときだけ `PaymentConfirmed` を立てる
+  → 昇格と確認メールは従来どおり `confirm-bank-payment`
+- 銀行の明細はカナの名義だけなので、フォームに「お振込みの名義（カタカナ）」を足した（漢字のお名前では照合できない）
+- 自動で決められない申込（着金なし・同名同額が複数・価格表に無い金額）は登録しない。`PaymentConfirmed` の手動操作は今までどおり使える
+- Premium Plus は専用の注文台帳（管理画面の入金確認）のまま・対象外
+- 価格を変えるときは `~/ops/bank-match/match-core.mjs` の `priceOk` も同じ変更をする
+
+# 2026-12-23 — Light ¥4,980 をクレジットカードで受け付ける（MK 決定・MKD-0198）
+
+- MK の原文:「AK4980円はクレジット決済にしたい」。価格・見られる内容は変えない。Premium 年払いは銀行振込のまま
+- Claude の判断: カードは毎月の自動更新（Paddle・既存の Premium 月額と同じ仕組み）。/pricing/ の Light のボタンを銀行振込からカードへ置き換え、表示の期間を「/30日」から「/月」へ。
+  サーバーは Light の振込の申込を引き続き受け付ける（今の振込会員の更新）。初回の特別価格は付けない
+- 実装: 商品 `light`（`paypalSubscriptionCore.LIGHT_SUBSCRIPTION_PLAN`・決済会社に渡す名前は `Analytics Premium S`・符号 S）。会員には プラン=Light・PlanType=Monthly・PaymentMethod=Paddle
+- 守ること: 有効な有料 Premium・期限のない Light には作らない。振込済みの Light の残り日数は縮めない。カードの Light 会員が銀行振込で Premium になったら
+  `confirm-bank-payment` が Light の自動更新を止める（`stopLightSubscriptionAfterUpgrade`・止められなければ管理者へ通知）。その後の Light の通知は Premium を変えない。カードの Light 会員へ期限・更新の案内メールを送らない
+- 反映の順: main の本番 deploy → 中立サイト（checkout.tirol.link）を同じ main から deploy（商品表を両方が持つ。先に押された申込は「お申し込みを開始できませんでした」になる）
+- テスト: `paddleSubscription.test.mjs` の Light 3 件・`npm run test:billing`
+
+# 2026-12-21 — Upstash のコマンド数を減らす（MK 承認・MKD-0144）
+
+- **実測**（Upstash の管理画面・2026-12-01〜21）: AK の Redis（`analytics-keiba-payment-email-v2`）は 914,280 コマンド・$1.85。1 日 約 3〜5 万。
+  約半分が SendGrid の Event Webhook（1 バッチ 約 12 コマンド）、残りは 5 分ごとの cron の空振りと見込み客の索引の書き直し。
+- **決定**: 次の呼び出しをやめる・まとめる。メールの宛先・本文・送信の排他・決済メールの処理は変えない。
+  - Event Webhook: 読む処理が無い campaign 別カウンタを廃止。観測用の書き込みを間引く（反応と台帳 blob は全件・失敗は全件）
+  - cron: 緊急停止中の展開と、起動するジョブが無い配信は、鍵を取らずに終わる。起動するときは鍵を取り、鍵の中で読み直す
+  - 配信結果の索引: 変わっていなければ前回の写しを使う（版は書き込みのたびに進む）
+  - 見込み客: 索引と一緒に書いた印（`indexed`）があり、所属が変わらない更新では索引へ書かない。印が無いレコードは次のイベントで揃える
+  - Airtable の回数の計測: 寿命の設定は、その日の 1 回目だけ
+- **課金の前提**: 従量課金の DB に無料分は無く、コマンド数に比例して下がる。無料プラン（月 50 万）は上限を超えるとコマンドがエラーになる。
+  この DB は決済メールの排他にも使うので、実測で十分な余裕を確かめるまで無料プランへ移さない。
+- **戻し方**: この PR を revert する（保存形式は前後どちらの版でも読める）。
+
+# 2026-12-20 — 週 2 回の配信（AK Weekly）を Email API で送る（MK 承認・MKD-0137）
+
+- 事実: SendGrid の Marketing プラン（月 15 ドル）の用途は AK Weekly（週 2 回・約 760 人）と KI の連絡先の保存だけだった。本体のプランは月 10 万通で、12 月の見込みは約 8 万通（Weekly の約 6,000 通を含む）
+- 決定: 宛先・文面・曜日・時刻・回数・差出人・配信停止は同じまま、送り方を Single Send から Email API の予約送信に替える。宛先は SendGrid の list `ak-drm-engaged` から Netlify Blobs `ak-weekly-audience` へ移す（2026-12-20 に 847 人を移した）
+- 置き換える決定: 2026-09-18「prospect 選別配信を SendGrid Marketing Campaigns へ移す」のうち、選別後の週 2 回の配信の送り方。選別そのものは 2026-09-30 に終わっている。「自前 queue / dispatcher を作らない」は変えない
+- Build vs Buy: 配るのは引き続き SendGrid。AK が持つのは宛先の一覧と「その日の枠を取ったか」の記録だけ
+- 二重送信の防止: 枠の名前を Redis の `HSETNX` で先に取る。届いたか分からない失敗では送り直さない
+- 照合: 送る直前に bounce・苦情・無効・全体停止・配信停止 group 34108 を外す。どれか 1 つでも読めなければ送らない。一時的な受信拒否（blocks）は Single Send と同じく外さない
+- 選別の終了後（`SENDGRID_SELECTION_ENDS_AT` の後）は、webhook・毎日の点検・管理画面も Marketing API を使わない
+- Marketing プランの解約: 新しい送り方で 1 回届くことを確かめてから、改めて MK に聞く
+- 戻し方: この PR の revert で Single Send に戻る（解約するまで）。**送った当日の 12:00 より前に戻さない**（同じ号が 2 回届く）
+
+# 2026-12-16 — 銀行振込の入金を「新規有料」に数える（区分の定義・KAO 0f2a263f）
+
+- 事実: 新規の契約を数える計測は GA4 の `purchase` とカードの定期課金（`subscriptions`）だけだった。公開の料金ページは 12-07 から銀行振込だけなので、振込で契約が取れても「新規 0」と出る（12 月は振込の入金 1 件・4,980 円）
+- 決定: 入金確認のときに、昇格 PATCH の前に読んだ会員の値で区分を決め、決済ファネル（`ak:pay:funnel:v1:daily` の `confirm_kind`）に件数だけを残す。単一源 `paymentFunnel.contractKind`
+
+| 区分 | 条件 | 新規有料に数える |
+|---|---|---|
+| 新規 `new` | 有料の利用が一度も無い（無料の付与だけの会員も含む）| ○ |
+| 再開 `reactivated` | 以前は有料で、有効期限から 31 日を過ぎた・退会して無料に戻った | ○ |
+| 更新 `renewed` | 同じプランの継続（期限前と、期限後 31 日まで）| — |
+| プラン変更 `plan_changed` | 利用中の会員の別プラン・三連複 | — |
+| 単品 `addon` | Premium Plus | — |
+
+- 出力: `docs/measurements/revenue-YYYY-MM-01.json` の `bank_contracts`（区分別・プラン別の件数。`confirmed` は `by_channel.bank_transfer` の入金件数と同じ記録）と `contracts_daily`（日別の 報告・入金・振込の新規・カードの新規）。集計値だけ。AI SALES ENGINE が週次の転換に使う
+- 記録の開始前の入金は「区分なし」。12-11 の 1 件は会員の記録で Light の継続と確かめて `renewed` にした（`CONFIRMED_KIND_BEFORE_RECORDING`）
+- 変えないもの: 画面・文言・価格・昇格の処理・売上の金額の数え方・`subscriptions`（カードの 4 指標）の定義
+
 # 2026-12-09 — トップ等の最新の開催日の回収率も月間累積回収率（MK 指示）
 
 - 事実: トップ「最新の的中結果」の回収率がその日 1 日分（例 南関 12/8 133.7%）で、実績の月ページの月間累積回収率（110%）と違った。MK「トップページの的中結果回収率が積み上げになっていません」

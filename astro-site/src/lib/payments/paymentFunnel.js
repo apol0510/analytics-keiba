@@ -23,7 +23,9 @@
  * event: `application_received`（報告を受理）/ `payment_confirmed`（入金確認で昇格）/
  *        `confirm_lead`（報告→入金確認の日数。planType の位置に日数の区分）/
  *        `payment_confirmed_yen`（入金確認した金額の合計・円。KAO D-158 の月間売上）/
- *        `payment_confirmed_priced`（金額が記録できた入金確認の件数。金額記録の網羅率に使う）
+ *        `payment_confirmed_priced`（金額が記録できた入金確認の件数。金額記録の網羅率に使う）/
+ *        `confirm_kind`（入金確認の区分。planType の位置に 新規 new / 再開 reactivated / 更新 renewed /
+ *        プラン変更 plan_changed / 単品 addon。2026-12-16〜。それより前の入金確認には区分が無い）
  *
  * ⚠️ 計測の失敗で申込・昇格を止めない（呼び出し側で握りつぶす）。
  * ⚠️ Premium Plus の既存ファネル（`ak:pp:funnel:v1`）とは別の名前空間。あちらの集計を変えない。
@@ -43,7 +45,39 @@ export const PAYMENT_FUNNEL_EVENT = Object.freeze({
   LEAD: 'confirm_lead',
   CONFIRMED_YEN: 'payment_confirmed_yen',
   CONFIRMED_PRICED: 'payment_confirmed_priced',
+  KIND: 'confirm_kind',
 });
+
+/**
+ * 入金確認の区分（閉じた語彙）。「新規有料」に数えるのは new と reactivated。
+ *   new          … 有料の利用が一度も無かった人の最初の入金
+ *   reactivated  … 以前は有料で、期限が切れて RENEWAL_LAPSE_DAYS 日を超えた後の入金
+ *   renewed      … 同じプランの継続（期限前・期限後 RENEWAL_LAPSE_DAYS 日まで）
+ *   plan_changed … 利用中（同じ猶予つき）の会員の別プラン・三連複の購入
+ *   addon        … Premium Plus（1 日 1 鞍の単品）
+ */
+export const CONTRACT_KINDS = Object.freeze(['new', 'reactivated', 'renewed', 'plan_changed', 'addon']);
+/** 手で振り込む更新は期限を少し過ぎることがある。この日数までは「続けている」とみなす */
+export const RENEWAL_LAPSE_DAYS = 31;
+
+/**
+ * 入金確認の区分を決める（純粋）。`before` は**昇格 PATCH の前に読んだ** Customers の値。
+ * 申込の時点で Status は pending・PaymentMethod は Bank Transfer に変わっているので、この 2 つは判定に使わない。
+ * 無料の付与（LightGrantUntil 等）は プラン・有効期限・PaidAt を書かないので、有料の利用とは数えない。
+ */
+export function contractKind({ requestedPlan, before = {}, nowMs = Date.now() }) {
+  const plan = funnelPlan(requestedPlan);
+  if (plan === 'premium-plus') return 'addon';
+  const current = normalizePlan(String(before['プラン'] ?? '').trim());
+  const hadPaidPlan = Boolean(current) && current !== 'free';
+  const sanrenpuku = before.LifetimeSanrenpuku === true;
+  if (!hadPaidPlan && !sanrenpuku) return before.PaidAt ? 'reactivated' : 'new';
+  // 有効期限の日の終わり（JST 24:00）から数える。期限が空の有料会員は利用中とみなす（bankPaymentFlow と同じ）
+  const exp = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(String(before['有効期限'] || before.ExpiryDate || '').trim());
+  const endMs = exp ? Date.UTC(Number(exp[1]), Number(exp[2]) - 1, Number(exp[3]) + 1) - 9 * 3600000 : null;
+  if (!sanrenpuku && endMs !== null && Number(nowMs) - endMs > RENEWAL_LAPSE_DAYS * DAY_MS) return 'reactivated';
+  return hadPaidPlan && funnelPlan(current) === plan ? 'renewed' : 'plan_changed';
+}
 
 /** 1 件の入金額として受け付ける上限（円）。これを超える・整数でない・0 以下は記録しない（誤入力で売上を水増ししない） */
 export const MAX_CONFIRMED_YEN = 10_000_000;
@@ -122,7 +156,7 @@ export function createPaymentFunnelStore({ redisCmd } = {}) {
      * `onceKey`（注文 ID 等）を渡すと、同じ確定は**日をまたいでも 1 回だけ**数える
      * （Premium Plus 注文の入金確認・修復の再実行で売上を二重計上しない）。
      */
-    async recordConfirmation({ recordId, planName, planType, amountYen, onceKey, nowMs = Date.now() }) {
+    async recordConfirmation({ recordId, planName, planType, amountYen, onceKey, kind, nowMs = Date.now() }) {
       const plan = funnelPlan(planName);
       const type = funnelPlanType(planType);
       const day = jstDay(nowMs);
@@ -134,6 +168,11 @@ export function createPaymentFunnelStore({ redisCmd } = {}) {
         return { counted: false, reason: 'duplicate_today' };
       }
       await cmd(['HINCRBY', PAYMENT_FUNNEL_KEY.DAILY, dailyField(day, PAYMENT_FUNNEL_EVENT.CONFIRMED, plan, type), '1']);
+      // 区分（新規・更新など）。語彙に無い・渡されていないものは記録しない（読む側で「区分なし」になる）
+      const contract = plan === 'premium-plus' ? 'addon' : kind;
+      if (CONTRACT_KINDS.includes(contract)) {
+        await cmd(['HINCRBY', PAYMENT_FUNNEL_KEY.DAILY, dailyField(day, PAYMENT_FUNNEL_EVENT.KIND, plan, contract), '1']);
+      }
       // 金額（KAO D-158）: 申込時のサーバー確定値（RequestedAmount）。読めなければ件数だけ数える
       const yen = funnelAmountYen(amountYen);
       if (yen !== null) {
@@ -217,6 +256,8 @@ export function summarize({ daily, open, days = 30, nowMs = Date.now() }) {
  * 月（JST）の入金確認の件数と金額（純粋）。KAO D-158 の月間売上。
  * `pricedCount < confirmedCount` なら金額が記録されなかった入金確認がある（未計上分）。
  * `firstPricedDay` は金額の記録が始まった最初の日（それより前の入金確認は金額を持たない）。
+ * `confirmedByPlan`（プラン/支払い区分 → 件数）と `days`（日別の 報告・入金確認・区分の件数。何かあった日だけ）は
+ * 新規と更新を分けて数えるため（2026-12-16〜）。
  */
 export function summarizeMonth({ daily, month }) {
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(month))) throw new Error('paymentFunnel: month must be YYYY-MM');
@@ -226,12 +267,28 @@ export function summarizeMonth({ daily, month }) {
   let pricedCount = 0;
   let firstPricedDay = null;
   const yenByPlan = {};
+  const confirmedByPlan = {};
+  const byDay = new Map();
+  const dayRow = (day) => {
+    if (!byDay.has(day)) byDay.set(day, { day: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`, received: 0, confirmed: 0, kinds: {} });
+    return byDay.get(day);
+  };
   for (let i = 0; i + 1 < daily.length; i += 2) {
     const [day, event, plan, second] = String(daily[i]).split('|');
     const n = Number(daily[i + 1]) || 0;
     if (event === PAYMENT_FUNNEL_EVENT.CONFIRMED_PRICED && (firstPricedDay === null || day < firstPricedDay)) firstPricedDay = day;
     if (!day || !day.startsWith(prefix)) continue;
-    if (event === PAYMENT_FUNNEL_EVENT.CONFIRMED) confirmedCount += n;
+    if (event === PAYMENT_FUNNEL_EVENT.RECEIVED) dayRow(day).received += n;
+    if (event === PAYMENT_FUNNEL_EVENT.CONFIRMED) {
+      confirmedCount += n;
+      dayRow(day).confirmed += n;
+      confirmedByPlan[`${plan}/${second}`] = (confirmedByPlan[`${plan}/${second}`] || 0) + n;
+    }
+    if (event === PAYMENT_FUNNEL_EVENT.KIND && CONTRACT_KINDS.includes(second)) {
+      const row = dayRow(day);
+      const key = `${plan}|${second}`;
+      row.kinds[key] = (row.kinds[key] || 0) + n;
+    }
     if (event === PAYMENT_FUNNEL_EVENT.CONFIRMED_PRICED) pricedCount += n;
     if (event === PAYMENT_FUNNEL_EVENT.CONFIRMED_YEN) {
       confirmedYen += n;
@@ -239,5 +296,6 @@ export function summarizeMonth({ daily, month }) {
       yenByPlan[key] = (yenByPlan[key] || 0) + n;
     }
   }
-  return { month: String(month), confirmedCount, pricedCount, confirmedYen, yenByPlan, firstPricedDay };
+  const days = [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
+  return { month: String(month), confirmedCount, pricedCount, confirmedYen, yenByPlan, firstPricedDay, confirmedByPlan, days };
 }

@@ -13,7 +13,7 @@ import {
   expirationFromPeriodEnd, memberKey, withdrawalMarkKey, checkoutMarkKey, txnResultKey, isPaddleSubscriber, hasLivePaypalSubscription,
   SUBSCRIPTION_PLANS, PADDLE_PLAN_CODES,
 } from './paddleSubscriptionCore.js';
-import {
+import { stopLightSubscriptionAfterUpgrade,
   createPaddleSubscriptionCheckout, applyPaddleSubscription, confirmPaddleSubscription, withdrawPaddleSubscriber,
   resolvePaddleSubscriptionMode, resolvePaddleSubscriptionSettleMode, openCheckoutKey,
 } from './paddleSubscriptionServer.js';
@@ -122,9 +122,9 @@ function world({ fields = { 'プラン': 'Free', Email: 'a+card-e2e@example.com'
 }
 const checkout = (w, over = {}) => createPaddleSubscriptionCheckout({ env: ENV, origin: PREVIEW, recordId: REC, planId: 'premium', entry: 'monthly', redis: w.redisCmd, fetchImpl: w.fetch, now: NOW, ...over });
 
-test('商品: 月額 3・年額 2 は既存の金額と請求周期・名前は許可リストだけ（PayPal と同じ）・custom_data は会員 ID と商品コードだけ・買い切りは作らない', () => {
+test('商品: Premium 月額 3・年額 2・Light 月額は既存の金額と請求周期・名前は許可リストだけ（PayPal と同じ）・custom_data は会員 ID と商品コードだけ・買い切りは作らない', () => {
   assert.deepEqual(SUBSCRIPTION_PLANS.map((p) => [p.id, p.amountYen, p.interval]), [
-    ['premium', 4980, 'MONTH'], ['premium-jra', 2980, 'MONTH'], ['premium-nankan', 2980, 'MONTH'], ['premium-annual', 49800, 'YEAR'], ['premium-annual-light', 44820, 'YEAR'],
+    ['premium', 4980, 'MONTH'], ['premium-jra', 2980, 'MONTH'], ['premium-nankan', 2980, 'MONTH'], ['premium-annual', 49800, 'YEAR'], ['premium-annual-light', 44820, 'YEAR'], ['light', 4980, 'MONTH'],
   ]);
   assert.equal(SUBSCRIPTION_PLAN_NAMES, PAYPAL_PLAN_NAMES);
   for (const p of SUBSCRIPTION_PLANS) {
@@ -703,102 +703,56 @@ test('特別価格 安全策: 中立サイトが古い（campaignApplied を返�
   assert.equal(r.price.firstYen, 2980);
 });
 
-// ───────────────────────────────── 更新の支払い失敗（past_due）→ お支払い方法の更新のご案内（1 期間 1 通）
-import { notifyPaddlePastDueOnce, dunningMarkKey, buildPaddleDunningHtml, DUNNING_SUBJECT, PADDLE_CUSTOMER_PORTAL_URL } from './paddleDunningMail.js';
+// ── Light 月額（2026-12-23 MK 決定 MKD-0198「AK4980円はクレジット決済にしたい」）───────────────
+const payLight = async (w) => {
+  const r = await checkout(w, { planId: 'light' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const sid = w.pay(r.subscriptionId);
+  await w.handle(w.event('subscription.activated', { id: sid }));
+  return { r, sid };
+};
 
-async function pastDueWorld() {
+test('Light: 申込 → 支払い → Light（Premium ではない）が付く・¥4,980 月額・特別価格なし・更新で延びる', async () => {
   const w = world();
-  const { subscriptionId: txn } = await checkout(w);
-  const sid = w.pay(txn);
-  await w.handle(w.event('transaction.completed', { id: txn }));
-  const sent = [];
-  w.sendOk = true;
-  w.mail = async (env, email) => { if (!w.sendOk) throw new Error('sendgrid_down'); sent.push(email); };
-  w.apply = (s = sid) => applyPaddleSubscription({ env: ENV, apply: { kind: 'subscription', provider: 'paddle', subscription: snapshotPaddleSubscription(w.subs[s]) }, redis: w.redisCmd, notify: w.notify, fetchImpl: w.fetch, now: NOW, sendDunning: w.mail });
-  return { w, sid, sent };
-}
-
-test('past_due: 本人へ 1 通だけ案内・重複通知で再送しない・期限は延ばさない・管理者へも 1 回', async () => {
-  const { w, sid, sent } = await pastDueWorld();
-  const before = w.f()['有効期限'];
-  w.renew(sid, { ok: false });
-  const r = await w.apply();
-  assert.equal(r.result, 'skip_status_past_due');
-  assert.equal(r.dunning, 'sent');
-  assert.deepEqual(sent, ['a+card-e2e@example.com']);
-  assert.equal(w.f()['有効期限'], before, '支払い失敗では延ばさない');
-  for (let i = 0; i < 3; i++) assert.equal((await w.apply()).dunning, 'already_sent');
-  const [x, y] = await Promise.all([w.apply(), w.apply()]);
-  assert.ok([x.dunning, y.dunning].every((d) => d === 'already_sent'));
-  assert.equal(sent.length, 1, '同じ請求期間で 2 通目を送らない');
-  assert.equal(w.notes.filter(([k]) => k === 'subscription_past_due').length, 1);
-  assert.ok(w.redis.has(dunningMarkKey(sid, w.subs[sid].current_billing_period.starts_at)));
+  const { r, sid } = await payLight(w);
+  assert.deepEqual(r.price, { firstYen: 4980, regularYen: 4980, discountYen: 0, campaign: false });
+  assert.deepEqual([w.f()['プラン'], w.f().PlanType, w.f().Status, w.f().PaymentMethod, w.f().VenueAccess, w.f()['有効期限']], ['Light', 'Monthly', 'active', 'Paddle', '', '2026-12-04']);
+  assert.equal(w.f().PremiumConvertedAt, undefined, 'Premium 転換として数えない');
+  w.renew(sid);
+  await w.handle(w.event('subscription.updated', { id: sid }));
+  assert.deepEqual([w.f()['プラン'], w.f()['有効期限']], ['Light', '2027-01-04']);
+  assert.equal((await checkout(w, { planId: 'light' })).code, 'already_subscribed');
 });
 
-test('past_due: 送信失敗は印を戻して次の通知で送り直す・反映は止めない', async () => {
-  const { w, sid, sent } = await pastDueWorld();
-  w.renew(sid, { ok: false });
-  w.sendOk = false;
-  const r = await w.apply();
-  assert.equal(r.dunning, 'send_failed');
-  assert.equal(r.result, 'skip_status_past_due');
-  assert.equal(w.notes.filter(([k]) => k === 'subscription_past_due').length, 0);
-  w.sendOk = true;
-  assert.equal((await w.apply()).dunning, 'sent');
-  assert.equal(sent.length, 1);
+test('Light: 有効な有料 Premium・期限のない Light には作らない・振込済みの残り日数は縮めない', async () => {
+  const p = (fields) => decidePaddleSubscriptionPurchase({ planId: 'light', fields, now: NOW });
+  assert.equal(p({ 'プラン': 'Premium', PlanType: 'Annual', Status: 'active', '有効期限': '2027-05-01' }).code, 'already_premium');
+  assert.equal(p({ 'プラン': 'Premium', PlanType: 'Lifetime', Status: 'active' }).code, 'already_premium');
+  assert.equal(p({ 'プラン': 'Light', PlanType: 'Lifetime', Status: 'active', '有効期限': '2099-12-31' }).code, 'already_premium');
+  assert.equal(p({ 'プラン': 'Premium', PlanType: 'Annual', Status: 'active', '有効期限': '2026-10-01' }).ok, true, '期限切れの Premium は申し込める');
+  const w = world({ fields: { 'プラン': 'Light', PlanType: 'Monthly', Status: 'active', PaymentMethod: 'Bank Transfer', '有効期限': '2026-12-20', Email: 'a@example.com' } });
+  await payLight(w);
+  assert.equal(w.f()['有効期限'], '2026-12-20');
 });
 
-test('past_due: 回復（active）では送らない・次の期間でまた失敗したら 1 通', async () => {
-  const { w, sid, sent } = await pastDueWorld();
-  w.renew(sid, { ok: false });
-  await w.apply();
-  w.subs[sid].status = 'active';
-  const ok = await w.apply();
-  assert.equal(ok.dunning, undefined);
-  assert.equal(ok.result, 'write_renewed');
-  w.renew(sid, { ok: false });
-  assert.equal((await w.apply()).dunning, 'sent');
-  assert.equal(sent.length, 2, '請求期間ごとに 1 通');
-});
-
-test('past_due: 退会済み・別の購読・Paddle 会員でない・メールなしには送らない', async () => {
-  // 退会の印がある
-  let { w, sid, sent } = await pastDueWorld();
-  w.renew(sid, { ok: false });
-  w.redis.set(withdrawalMarkKey(sid), '1');
-  assert.equal((await w.apply()).dunning, undefined);
-  assert.equal(sent.length, 0);
-  // 会員の今の購読が別
-  ({ w, sid, sent } = await pastDueWorld());
-  w.renew(sid, { ok: false });
-  w.redis.set(memberKey(REC), 'sub_other000000000000000000');
-  assert.equal((await w.apply()).dunning, undefined);
-  // PaymentMethod が Paddle ではない（銀行振込へ切り替えた等）
-  ({ w, sid, sent } = await pastDueWorld());
-  w.renew(sid, { ok: false });
-  w.f().PaymentMethod = 'Bank Transfer';
-  assert.equal((await w.apply()).dunning, undefined);
-  // メールアドレスなし
-  ({ w, sid, sent } = await pastDueWorld());
-  w.renew(sid, { ok: false });
-  w.f().Email = '';
-  assert.equal((await w.apply()).dunning, 'no_email');
-  assert.equal(sent.length, 0);
-});
-
-test('past_due: SendGrid の鍵がない環境（テスト・preview）では送らず印も付けない', async () => {
-  const st = new Map();
-  const redis = async ([cmd, key]) => { if (cmd === 'SET') { st.set(key, 1); return 'OK'; } return null; };
-  const r = await notifyPaddlePastDueOnce({ env: {}, redis, sub: { id: 'sub_x', periodStartsAt: '2026-12-01T00:00:00Z' }, email: 'a@example.com' });
-  assert.equal(r, 'mail_disabled');
-  assert.equal(st.size, 0);
-});
-
-test('案内の本文: 固定のカスタマーポータルへのリンク・一時 URL を載せない・件名', () => {
-  const html = buildPaddleDunningHtml();
-  assert.ok(html.includes(`href="${PADDLE_CUSTOMER_PORTAL_URL}"`));
-  assert.match(PADDLE_CUSTOMER_PORTAL_URL, /^https:\/\/customer-portal\.paddle\.com\/cpl_[a-z0-9]+$/);
-  assert.ok(!/authenticate|token=|_ptxn/.test(html));
-  assert.ok(html.includes('お支払い方法を更新する'));
-  assert.equal(DUNNING_SUBJECT, '【KEIBA Analytics】お支払い方法のご確認をお願いします');
+test('Light → 銀行振込で Premium: 自動更新を止め、その後の更新・終了の通知で Premium を下げない・期限を縮めない', async () => {
+  const w = world();
+  const { sid } = await payLight(w);
+  const before = { ...w.f() };
+  const after = { 'プラン': 'Premium', PlanType: 'Annual', Status: 'active', '有効期限': '2027-11-02' };
+  Object.assign(w.f(), after);
+  // 止まる前に更新の通知が来ても書かない
+  await w.handle(w.event('subscription.updated', { id: sid }));
+  assert.deepEqual([w.f()['プラン'], w.f()['有効期限']], ['Premium', '2027-11-02']);
+  const stop = (o = {}) => stopLightSubscriptionAfterUpgrade({ env: ENV, origin: PREVIEW, recordId: REC, before, after, redis: w.redisCmd, fetchImpl: w.fetch, ...o });
+  w.failCancel = true;
+  assert.deepEqual(await stop(), { result: 'failed', code: 'cancel_failed' });
+  assert.equal(w.f().PaymentMethod, 'Paddle', '止められなければ支払い方法を変えない');
+  w.failCancel = false;
+  assert.deepEqual(await stop(), { result: 'stopped' });
+  assert.equal(w.subs[sid].status, 'canceled');
+  await w.handle(w.event('subscription.canceled', { id: sid }));
+  assert.deepEqual([w.f()['プラン'], w.f().PlanType, w.f()['有効期限'], w.f().PaymentMethod, w.f().WithdrawalRequested], ['Premium', 'Annual', '2027-11-02', 'Bank Transfer', false]);
+  assert.deepEqual(await stop({ before: { ...before, PaymentMethod: 'Bank Transfer' } }), { result: 'not_applicable' });
+  assert.deepEqual(await stop({ after: { 'プラン': 'Light' } }), { result: 'not_applicable' });
 });

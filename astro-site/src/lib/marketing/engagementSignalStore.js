@@ -54,7 +54,15 @@ export const META_FIELD = Object.freeze({
   FIRST_OPEN_AT: 'first_open_at',
   /** 種別を問わず最後にイベントを受けた時刻（Webhook が生きているかの証拠） */
   LAST_EVENT_AT: 'last_event_at',
+  /** open を 1 度でも記録した印（最初の開封の HSETNX を毎回出さないため） */
+  OPEN_SEEN: 'open_seen',
 });
+
+/**
+ * meta を書く頻度（この回数に 1 回）。Event Webhook は 1 日 約 2,000 回届き、
+ * Upstash は 1 コマンドごとに課金される。反応そのもの（open / click）は**間引かない**。
+ */
+export const META_SAMPLE = 10;
 
 /** `emailEventLedger.js` の `EmailHash` と同じ形（sha256 hex の先頭 32 桁） */
 export const EMAIL_HASH_RE = /^[a-f0-9]{32}$/;
@@ -170,7 +178,7 @@ export function toTimestampMap(raw) {
  *
  * @param {{ redisCmd: (args: string[]) => Promise<any> }} deps
  */
-export function createEngagementSignalStore({ redisCmd } = {}) {
+export function createEngagementSignalStore({ redisCmd, random = Math.random } = {}) {
   if (typeof redisCmd !== 'function') throw new EngagementSignalError('redis_not_configured');
 
   return {
@@ -190,17 +198,21 @@ export function createEngagementSignalStore({ redisCmd } = {}) {
         for (const args of toHsetArgs(bumps.open)) await redisCmd(['HSET', SIGNAL_KEY.OPEN, ...args]);
         for (const args of toHsetArgs(bumps.click)) await redisCmd(['HSET', SIGNAL_KEY.CLICK, ...args]);
 
-        // 記録開始時刻は**最初の 1 回だけ**（HSETNX）。後から縮めない・伸ばさない
+        // meta は毎回でなく META_SAMPLE 回に 1 回だけ書く（判定が見る鮮度は日単位）
         const startedAt = now ?? bumps.lastEventAtMs;
-        if (startedAt !== null) {
-          await redisCmd(['HSETNX', SIGNAL_KEY.META, META_FIELD.STARTED_AT, String(startedAt)]);
-          await redisCmd(['HSET', SIGNAL_KEY.META, META_FIELD.SCHEMA, String(SIGNAL_SCHEMA)]);
-        }
-        if (bumps.lastEventAtMs !== null) {
-          await redisCmd(['HSET', SIGNAL_KEY.META, META_FIELD.LAST_EVENT_AT, String(bumps.lastEventAtMs)]);
-        }
-        if (bumps.firstOpenAtMs !== null) {
-          await redisCmd(['HSETNX', SIGNAL_KEY.META, META_FIELD.FIRST_OPEN_AT, String(bumps.firstOpenAtMs)]);
+        if (startedAt !== null && random() * META_SAMPLE < 1) {
+          const fields = [META_FIELD.SCHEMA, String(SIGNAL_SCHEMA)];
+          if (bumps.lastEventAtMs !== null) fields.push(META_FIELD.LAST_EVENT_AT, String(bumps.lastEventAtMs));
+          if (bumps.firstOpenAtMs !== null) fields.push(META_FIELD.OPEN_SEEN, '1');
+          const added = await redisCmd(['HSET', SIGNAL_KEY.META, ...fields]);
+          // HSET は**新しく増えた項目の数**を返す。0 なら開始時刻・最初の開封は記録済み。
+          // 増えたときだけ HSETNX（最初の 1 回だけ書く。後から縮めない・伸ばさない）
+          if (Number(added) !== 0) {
+            await redisCmd(['HSETNX', SIGNAL_KEY.META, META_FIELD.STARTED_AT, String(startedAt)]);
+            if (bumps.firstOpenAtMs !== null) {
+              await redisCmd(['HSETNX', SIGNAL_KEY.META, META_FIELD.FIRST_OPEN_AT, String(bumps.firstOpenAtMs)]);
+            }
+          }
         }
 
         return { ok: true, open: openCount, click: clickCount, skipped: bumps.skipped };

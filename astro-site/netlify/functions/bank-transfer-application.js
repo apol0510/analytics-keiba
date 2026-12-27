@@ -44,6 +44,7 @@ import { isSaleDateFieldEnabled, SALE_TARGET_DATE_FIELD } from '../../src/lib/pa
 import raceCalendarRaw from '../../src/data/premiumPlusRaceCalendar.json' with { type: 'json' };
 import { recordPlusCheckoutStart } from '../../src/lib/premiumPlus/premiumPlusFunnelServer.js';
 import { recordPaymentApplication } from '../../src/lib/payments/paymentFunnelServer.js';
+import { saveBankPayer } from '../../src/lib/payments/bankPayerRecord.js';
 import { makeRedisCmd } from '../../src/lib/premiumPlus/premiumPlusFunnelServer.js';
 import { createOrderStore, recordOrderOnApplication } from '../../src/lib/premiumPlus/premiumPlusOrderService.js';
 import { isRepeatEligible } from '../../src/lib/premiumPlus/premiumPlusPass.js';
@@ -130,7 +131,7 @@ exports.handler = async (event, context) => {
 
     // 確定画面（/bank-transfer/confirm/）からの操作は別経路
     if (formData && Object.values(OWNER_ACTION).includes(formData.action)) {
-      return await handleOwnerAction({ action: formData.action, token: formData.token, headers });
+      return await handleOwnerAction({ action: formData.action, token: formData.token, headers, event });
     }
     const {
       fullName,
@@ -974,6 +975,8 @@ exports.handler = async (event, context) => {
      *    （実際に ReferenceError で申込が 500 になった）。
      */
     let campaignApplied = null;
+    /** Airtable に保存した申込金額（着金との照合用の控え） */
+    let bankPayerAmount = null;
     /**
      * 決済ファネル（全プラン）の計測用。**Airtable への保存が成功した分岐でだけ**埋める。
      * 識別子は recordId だけ（メール・氏名は載せない）。if ブロックの外で宣言する理由は campaignApplied と同じ。
@@ -1271,6 +1274,7 @@ exports.handler = async (event, context) => {
 
           console.log('✅ Airtable updated (existing customer):', email);
           paymentFunnelRecord = { recordId, planName, planType };
+          bankPayerAmount = requestedAmount;
         } else {
           // ─────────────────────────────────────────────
           // 🔁 2026-05-12 修正: 同時リクエストでの重複作成防止（race-safe re-check）
@@ -1332,6 +1336,7 @@ exports.handler = async (event, context) => {
               throw new Error(`Airtable update failed (race fallback): ${updateResponse.status} - ${errorText}`);
             }
             paymentFunnelRecord = { recordId, planName, planType };
+            bankPayerAmount = requestedAmount;
           } else {
             // 新規顧客 - Create
             const createUrl = `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Customers`;
@@ -1371,6 +1376,7 @@ exports.handler = async (event, context) => {
               throw new Error(`Airtable create failed: ${createResponse.status} - ${errorText}`);
             }
 
+            bankPayerAmount = requestedAmount;
             console.log('✅ Airtable created (new customer):', email);
             // 新規作成の recordId はレスポンスからしか取れない。読めなくても申込は通す
             try {
@@ -1491,6 +1497,13 @@ exports.handler = async (event, context) => {
     if (paymentFunnelRecord) {
       const fm = await recordPaymentApplication({ ...paymentFunnelRecord, env: process.env, nowMs: Date.now() });
       console.log('📊 [bank-transfer] 決済ファネル（申込受理）:', { counted: fm.counted, reason: fm.reason });
+      // 着金との照合用の控え（Premium Plus は専用の注文台帳があるため対象外）
+      if (bankPayerAmount !== null) {
+        const kept = await saveBankPayer({
+          ...paymentFunnelRecord, transferName, transferDate, amount: bankPayerAmount, event,
+        });
+        console.log('🏦 [bank-transfer] 着金照合の控え:', { kept });
+      }
     } else {
       console.log('📊 [bank-transfer] 決済ファネル（申込受理）: 記録なし（recordId 未確定）');
     }
@@ -1589,7 +1602,7 @@ function buildOwnerConfirmationMail({ email, confirmUrl, productName, transferDa
  * 確定画面（/bank-transfer/confirm/）からの操作。トークンを持つ人＝そのアドレスの受信者だけが行える。
  * 応答に顧客のメールアドレス・recordId を含めない。
  */
-async function handleOwnerAction({ action, token, headers }) {
+async function handleOwnerAction({ action, token, headers, event }) {
   const respond = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
   const EXPIRED = {
     success: false, code: 'expired',
@@ -1668,6 +1681,10 @@ async function handleOwnerAction({ action, token, headers }) {
       recordId: p.recordId, planName: p.planName, planType: p.planType, env: process.env, nowMs: Date.now(),
     });
     console.log('📊 [bank-transfer confirm] 決済ファネル（申込受理）:', { counted: fm.counted, reason: fm.reason });
+    await saveBankPayer({
+      recordId: p.recordId, planName: p.planName, planType: p.planType,
+      transferName: p.transferName, transferDate: p.transferDate, amount: p.amount, event,
+    });
 
     // 管理者へ「本人確認済み・入金確認できる状態」を知らせる（失敗しても確定は戻さない）
     if (process.env.SENDGRID_API_KEY) {

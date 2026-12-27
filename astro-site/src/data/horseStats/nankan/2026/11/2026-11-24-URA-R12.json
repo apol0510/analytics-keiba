@@ -8,39 +8,139 @@
   "raceNumber": 12,
   "category": "nankan",
   "dataType": "horseStats",
-  "source": "shared-derived",
+  "source": "keiba-go-jp-csv",
   "sourceMeta": {
-    "sourceType": "shared-derived",
+    "sourceType": "keiba-go-jp-csv",
     "fixturePath": null,
-    "parsedAt": "2026-11-23T06:56:43.848Z",
-    "parserVersion": "shared-derived-1",
-    "inputs": {
-      "racebook": "nankan/racebook/2026/11/2026-11-24-URA.json",
-      "resultsFrom": "2026-01-23",
-      "resultsTo": "2026-11-20"
+    "parsedAt": "2026-12-12T17:46:20.690Z",
+    "parserVersion": "keiba-go-jp-csv-1",
+    "fetchedAt": "2026-12-11T18:46:55.022Z",
+    "sourceFiles": [
+      "202611_1797008543_race.zip",
+      "202610_1796403856_race.zip",
+      "202609_1796305566_race.zip",
+      "202608_1793888293_race.zip",
+      "202607_1790701524_race.zip",
+      "202606_1788109500_race.zip",
+      "202605_1785431120_race.zip",
+      "202604_1782752694_race.zip",
+      "202603_1780160703_race.zip",
+      "202602_1779804385_race.zip",
+      "202601_1779801942_race.zip",
+      "202512_1779801747_race.zip",
+      "202511_1779801472_race.zip",
+      "202510_1779801216_race.zip",
+      "202509_1779800919_race.zip",
+      "202508_1779800649_race.zip",
+      "202507_1779800408_race.zip",
+      "202506_1779800110_race.zip",
+      "202505_1779799851_race.zip",
+      "202504_1779799605_race.zip",
+      "202503_1779799333_race.zip",
+      "202502_1779799071_race.zip",
+      "202501_1779798856_race.zip",
+      "202412_1779798627_race.zip",
+      "202411_1779798334_race.zip",
+      "202410_1779798056_race.zip",
+      "202409_1779797775_race.zip",
+      "202408_1779797519_race.zip",
+      "202407_1779797248_race.zip",
+      "202406_1779796972_race.zip",
+      "202405_1779796659_race.zip",
+      "202404_1779796408_race.zip",
+      "202403_1779796164_race.zip",
+      "202402_1779795905_race.zip",
+      "202401_1779795687_race.zip",
+      "202312_1779795447_race.zip",
+      "202311_1779795189_race.zip",
+      "202310_1779794913_race.zip",
+      "202309_1779794643_race.zip",
+      "202308_1779794372_race.zip",
+      "202307_1779794078_race.zip",
+      "202306_1779793791_race.zip",
+      "202305_1779793506_race.zip",
+      "202304_1779793227_race.zip",
+      "202303_1779792937_race.zip",
+      "202302_1779792708_race.zip",
+      "202301_1779792471_race.zip",
+      "202212_1779792217_race.zip"
+    ],
+    "sourceFileSha256": {
+      "202611_1797008543_race.zip": "bb522e87830ea7d0a5e768efc51e4d4f7f4eab1bec430c0fc1e25f70e7d355d2",
+      "202610_1796403856_race.zip": "3581f31880090450885ff2bdc4e4d3feb93b5e4335ff10c611d5e4d3e099e779",
+      "202609_1796305566_race.zip": "88a84546c407cda62feeb0450d08a40eb48b3283d452a755003a01d6899bc14d",
+      "202608_1793888293_race.zip": "a90bee83b42ccacde399cb843460c5d41b53b6ff7611a7addd0a40d48398bd73",
+      "202607_1790701524_race.zip": "31ef6302ddb95e2b2cd4b9758c28b292d3cc93ebc4122592788ffffb59a89b5f",
+      "202606_1788109500_race.zip": "90a524f2f9d0679448f5ebb72501fb14a258d059ed0580a6f07185d81ec8e859",
+      "202605_1785431120_race.zip": "c59865f6223e8749fb63d9ee43c41e1a01c3cd3e71f8e50e3647f750173fbb2a",
+      "202604_1782752694_race.zip": "5eba1305f268d29fe0363f0155d60c66c67db4f40c4c0bcde3f42645d3dc6c2c",
+      "202603_1780160703_race.zip": "844a2f9146226e99f5817f9018cfef09a3f10499d0c3f9d2e1cc466de0621565",
+      "202602_1779804385_race.zip": "19446594eb1d67848bc42cebd990fbd5c7f2ced7fc8866593d66b6d7b3a51385",
+      "202601_1779801942_race.zip": "871928351eca4d2cd0f0346d5318db251ccc86fcc63477c6fa5bad06696f9ced",
+      "202512_1779801747_race.zip": "4d6f6480f148e550d60bc3d86d0f11226f579b64acd372fb50b0844a30f52287",
+      "202511_1779801472_race.zip": "777edd1592758ed74c05f3556b99f64367adc1832c923e11578c4792b91be02f",
+      "202510_1779801216_race.zip": "c1d22ac07759895fdb287febbf751c34950a17f0d46e4ce6444ef579d7fb4563",
+      "202509_1779800919_race.zip": "ad1b3795b8c02a026772afda41928be0d12fec17f0df0d1fd270ad0d3e5d9b72",
+      "202508_1779800649_race.zip": "897c1a6fcf6945a81f8b61a55a3c78fd10049dcf45ff03c0a36662c24d12763e",
+      "202507_1779800408_race.zip": "cf70685269d5eda1767c00498f44ad5a50835dfc7a3fd30e15b67ef6dfdbaa45",
+      "202506_1779800110_race.zip": "f9fb7ae52494448f5abf1c63becdd13b5d9ada1cee88a5d35e9cfe06f5a02f70",
+      "202505_1779799851_race.zip": "9139ac9b48f61b368ef61de01497ae4f0d13c4c6c81bd5d4f76e29d1558838b2",
+      "202504_1779799605_race.zip": "0b79f6e7e699f01f639c42b9a79f0d5dfa1042326ad8f6f76be02b4e1e76a218",
+      "202503_1779799333_race.zip": "24f468420201f91b295fecafca656893cc866d70ee779782a8781f566930626d",
+      "202502_1779799071_race.zip": "2580d86d17d8b6bb14b077cb242cfea662c7195ab977512d001cad5060e77d87",
+      "202501_1779798856_race.zip": "d51466e61c60d5719e80c658d84a7270c3e2cb6027ec32f2b4a3fe0f29c5c595",
+      "202412_1779798627_race.zip": "7668648d2bf3dcf02f0afab123eea5746b6a67fd7e49c628635c61eba36d09da",
+      "202411_1779798334_race.zip": "fce8f0392685462cb1d697ffead0a941d0ad8ca7beffd3678edd3fbc38f70ace",
+      "202410_1779798056_race.zip": "bfe4e45f02e7253a80d8eacfa807ef22b9024b4d257525b629ad6b26c05d2939",
+      "202409_1779797775_race.zip": "43490d2c233b50e08e3768d093690b140e0a0c88abe075a7be10bf01c59cbbd7",
+      "202408_1779797519_race.zip": "8beaf15d99ac3d7a44699306affc6e08b9a8cfead488074af4fd4db104247b08",
+      "202407_1779797248_race.zip": "50888b4ec7f47a7e9b4c4f4100b714cdcdf66e300df861df8546ac2954b1e35f",
+      "202406_1779796972_race.zip": "f4ab4a6727b8463700e5aa163360a3104380a1c0fb3f771c9bfd0923b5da0f05",
+      "202405_1779796659_race.zip": "097aae49abfa7fdf02d9cc7a2492b474743dd1489d34fcccee3707fba567b10b",
+      "202404_1779796408_race.zip": "d6642b33b756bb4d3257be1f5a5e9f866c4284fdd927c43f6eb2b6cc6acde2e5",
+      "202403_1779796164_race.zip": "f5db43632bf0cd7d09984c921375ae5434d809757debc6fba81c98d7ff517484",
+      "202402_1779795905_race.zip": "4271539b660d936eb585a8f2f576981529bf06c6ceb075b50eacd5eb958f1af6",
+      "202401_1779795687_race.zip": "f234a1fe9cb5a443762c7404350b8d2ee1b69fe39298d4c7d0417265684329c9",
+      "202312_1779795447_race.zip": "34fa1695e96ddaddbf0bbfb8e537066f58bc96999db7a7a182d81abd2b2bd5d9",
+      "202311_1779795189_race.zip": "14fd567a151aadc1568bf3964be21d99d18fccd0a12a946314b20924d48f6aec",
+      "202310_1779794913_race.zip": "f7f9918acca6c909f845f5bc067da7553e7f39441167cf9e242179a4ff68d17b",
+      "202309_1779794643_race.zip": "9eb6be8d4f2e54d3ece0daa379340dce436667daddc9e8e7730d5bb16e12c5e5",
+      "202308_1779794372_race.zip": "9d93ff4b5227f6d4e4275dd5bfb8cc0870e7e783d09304065629c1a6cab8a6a8",
+      "202307_1779794078_race.zip": "243562c79a612cd3fc0908b1f4e78f0bcd43474a5758c2f36a995df70f3c2572",
+      "202306_1779793791_race.zip": "4987805028502fcbc35af19aff4a2a6d5a9f934caff7a9bfcb264f1533b2fe6b",
+      "202305_1779793506_race.zip": "82a15ed20f26d6cb2225fa11ab2125d0748fbb4cbd1c284021389bbb260e12ed",
+      "202304_1779793227_race.zip": "d94eae8d32b816acd59eac9fd7a3ff51fb39d0ffc6ffa4cf5423fee372b47dee",
+      "202303_1779792937_race.zip": "bab4a67b0f754e8191eb200350f4e484a33ccefbcbeeec38918af751ec90d14c",
+      "202302_1779792708_race.zip": "f9974359f73537b7743ce9223768790f1b1ef0dc8a6ab9281db7dfd7022f28d4",
+      "202301_1779792471_race.zip": "6207f2e52d00f39ecb4982f64ee5d24911a75737255236e1151011f02add30db",
+      "202212_1779792217_race.zip": "6bb56b3163f82b8bc7d4e55e6d7f64483e629e9eb9fc0917e5d372a07ff93dcf"
+    },
+    "supplement": {
+      "source": "shared-derived",
+      "horses": 1
     }
   },
   "totalHorses": 12,
   "horses": [
     {
       "horseNumber": 1,
-      "frameNumber": null,
+      "frameNumber": 1,
       "horseName": "フォーゲルヴァイデ",
       "horseStatsNankan": {
         "profile": {
           "sire": "アニマルキングダム",
           "dam": "マドリガルスコア",
-          "damsire": null,
+          "damsire": "ダンスインザダーク",
           "sex": "牡",
           "age": 5,
           "color": "鹿毛",
           "birthDate": "21.4.19",
-          "jockey": "半沢慶",
-          "jockeyAffiliation": null,
+          "jockey": "半澤慶",
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "57.0",
           "trainer": "川島豊",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "（株）ファーストビジョン",
           "breeder": "北海道静内農業高等学校"
         },
         "bestTimes": [],
@@ -62,29 +162,29 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "晩秋（ばんしゅう）特別 Ｃ１(ウ)Ｃ２(ア) 選抜馬",
+            "raceName": "晩秋（ばんしゅう）特別Ｃ１ウＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 11,
             "popularity": 8,
             "bodyWeight": 513,
             "time": "2:12.8",
             "margin": "1.5",
-            "jockey": "半沢慶",
+            "jockey": "半澤慶",
             "carriedWeight": "57.0",
             "winnerOrRunnerUp": "キタイノホシ",
             "last3f": "41.4",
             "last3fRank": 11,
-            "passingOrder": null
+            "passingOrder": "2-3-1-3"
           },
           {
             "order": 2,
             "finish": 9,
             "venue": "浦和",
             "date": "2026-09-25",
-            "trackCondition": null,
+            "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "テレ玉ＢＡＣＨプラザ（てれたまばっはぷらざ）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "テレ玉ＢＡＣＨプラザ（てれたまばっはぷらざ）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 6,
             "popularity": 5,
@@ -103,10 +203,10 @@
             "finish": 11,
             "venue": "川崎",
             "date": "2026-09-11",
-            "trackCondition": null,
+            "trackCondition": "不良",
             "surface": "ダ",
             "distance": 1600,
-            "raceName": "旗印（はたじるし）賞 Ｃ１ 選定馬",
+            "raceName": "旗印（はたじるし）賞Ｃ１選定馬",
             "headCount": 12,
             "horseNumberInRace": 8,
             "popularity": 10,
@@ -128,7 +228,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の空（なつのそら）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "夏の空（なつのそら）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 5,
             "popularity": 4,
@@ -150,7 +250,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "雲取山（くもとりやま）特別 Ｃ１ 選抜馬ア",
+            "raceName": "雲取山（くもとりやま）特別Ｃ１選抜馬ア",
             "headCount": 12,
             "horseNumberInRace": 5,
             "popularity": 4,
@@ -166,15 +266,13 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-05-25",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 2,
-      "frameNumber": null,
+      "frameNumber": 2,
       "horseName": "ベルルート",
       "horseStatsNankan": {
         "profile": {
@@ -186,11 +284,11 @@
           "color": "鹿毛",
           "birthDate": "21.5.26",
           "jockey": "中山遥",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "55.0",
           "trainer": "小林真",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "井上久光",
           "breeder": "サンバマウンテンファーム"
         },
         "bestTimes": [],
@@ -212,7 +310,7 @@
             "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 1600,
-            "raceName": "カモミール賞 Ｃ２(一)",
+            "raceName": "カモミール賞Ｃ２一",
             "headCount": 14,
             "horseNumberInRace": 11,
             "popularity": 8,
@@ -224,7 +322,7 @@
             "winnerOrRunnerUp": "ピースウォリアー",
             "last3f": "38.1",
             "last3fRank": 1,
-            "passingOrder": null
+            "passingOrder": "14-14-14-13"
           },
           {
             "order": 2,
@@ -234,7 +332,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "ＹＪＳトライアルラウンド浦和 第２戦 Ｃ２ 選抜馬",
+            "raceName": "ＹＪＳトライアルラウンド浦和　第２戦Ｃ２選抜馬",
             "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 8,
@@ -246,7 +344,7 @@
             "winnerOrRunnerUp": "チョウスター",
             "last3f": "37.7",
             "last3fRank": 1,
-            "passingOrder": null
+            "passingOrder": "11-12-12-5"
           },
           {
             "order": 3,
@@ -256,7 +354,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夜長月（よながづき）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夜長月（よながづき）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 1,
             "popularity": 4,
@@ -278,7 +376,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の星（なつのほし）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夏の星（なつのほし）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 6,
             "popularity": 6,
@@ -300,7 +398,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏帽子（なつぼうし）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夏帽子（なつぼうし）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 6,
             "popularity": 2,
@@ -316,15 +414,13 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-05-27",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 3,
-      "frameNumber": null,
+      "frameNumber": 3,
       "horseName": "サマーストーリー",
       "horseStatsNankan": {
         "profile": {
@@ -336,11 +432,11 @@
           "color": "鹿毛",
           "birthDate": "20.5.20",
           "jockey": "及川烈",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "55.0",
           "trainer": "冨田敏",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "冨田藤男",
           "breeder": "谷岡スタット"
         },
         "bestTimes": [],
@@ -362,7 +458,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "晩秋（ばんしゅう）特別 Ｃ１(ウ)Ｃ２(ア) 選抜馬",
+            "raceName": "晩秋（ばんしゅう）特別Ｃ１ウＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 9,
@@ -374,17 +470,17 @@
             "winnerOrRunnerUp": "キタイノホシ",
             "last3f": "39.8",
             "last3fRank": 4,
-            "passingOrder": null
+            "passingOrder": "12-12-12-12"
           },
           {
             "order": 2,
             "finish": 11,
             "venue": "浦和",
             "date": "2026-09-25",
-            "trackCondition": null,
+            "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "テレ玉ＢＡＣＨプラザ（てれたまばっはぷらざ）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "テレ玉ＢＡＣＨプラザ（てれたまばっはぷらざ）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 5,
             "popularity": 12,
@@ -403,10 +499,10 @@
             "finish": 10,
             "venue": "浦和",
             "date": "2026-08-12",
-            "trackCondition": null,
+            "trackCondition": "不良",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "ほおずき特別 Ｃ２(一)",
+            "raceName": "ほおずき特別Ｃ２一",
             "headCount": 10,
             "horseNumberInRace": 10,
             "popularity": 8,
@@ -428,7 +524,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の空（なつのそら）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "夏の空（なつのそら）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 9,
             "popularity": 10,
@@ -450,7 +546,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "ふかや『ふっかちゃん』賞 Ｃ１ 選抜馬イ",
+            "raceName": "ふかや『ふっかちゃん』賞Ｃ１選抜馬イ",
             "headCount": 10,
             "horseNumberInRace": 4,
             "popularity": 7,
@@ -466,31 +562,29 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-05-29",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 4,
-      "frameNumber": null,
+      "frameNumber": 4,
       "horseName": "リケアオランジュ",
       "horseStatsNankan": {
         "profile": {
           "sire": "グレーターロンドン",
           "dam": "ボルジアクイーン",
-          "damsire": null,
+          "damsire": "ナカヤマフェスタ",
           "sex": "牝",
           "age": 5,
           "color": "栗毛",
           "birthDate": "21.3.21",
           "jockey": "福原杏",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "53.0",
           "trainer": "入口由",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "遠藤喜和",
           "breeder": "石田牧場"
         },
         "bestTimes": [],
@@ -512,7 +606,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "特選 Ｃ２ 選抜馬イ",
+            "raceName": "特選Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 10,
             "popularity": 9,
@@ -524,7 +618,7 @@
             "winnerOrRunnerUp": "シュヴァルツナーガ",
             "last3f": "39.3",
             "last3fRank": 5,
-            "passingOrder": null
+            "passingOrder": "4-4-5-5"
           },
           {
             "order": 2,
@@ -534,15 +628,15 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夜長月（よながづき）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夜長月（よながづき）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 12,
             "popularity": 6,
             "bodyWeight": 379,
             "time": "2:13.0",
             "margin": "2.1",
-            "jockey": null,
-            "carriedWeight": null,
+            "jockey": "杉山海",
+            "carriedWeight": "51.0",
             "winnerOrRunnerUp": "ビーチガール",
             "last3f": "39.9",
             "last3fRank": 7,
@@ -556,15 +650,15 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "盆踊り（ぼんおどり）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "盆踊り（ぼんおどり）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 8,
             "bodyWeight": 374,
             "time": "2:12.0",
             "margin": "1.6",
-            "jockey": null,
-            "carriedWeight": null,
+            "jockey": "杉山海",
+            "carriedWeight": "50.0",
             "winnerOrRunnerUp": "マイアミマツリ",
             "last3f": "40.4",
             "last3fRank": 8,
@@ -578,15 +672,15 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の空（なつのそら）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "夏の空（なつのそら）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 9,
             "bodyWeight": 369,
             "time": "2:12.7",
             "margin": "1.6",
-            "jockey": null,
-            "carriedWeight": null,
+            "jockey": "杉山海",
+            "carriedWeight": "50.0",
             "winnerOrRunnerUp": "ラファエラエンゼル",
             "last3f": "40.1",
             "last3fRank": 6,
@@ -600,7 +694,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "ふかや『ふっかちゃん』賞 Ｃ１ 選抜馬イ",
+            "raceName": "ふかや『ふっかちゃん』賞Ｃ１選抜馬イ",
             "headCount": 10,
             "horseNumberInRace": 10,
             "popularity": 6,
@@ -616,31 +710,29 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-05-29",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 5,
-      "frameNumber": null,
+      "frameNumber": 5,
       "horseName": "オオタニズスマイル",
       "horseStatsNankan": {
         "profile": {
           "sire": "ルーラーシップ",
           "dam": "ディオベルタ",
-          "damsire": null,
+          "damsire": "フジキセキ",
           "sex": "牡",
           "age": 5,
           "color": "鹿毛",
           "birthDate": "21.5.21",
           "jockey": "秋元耕",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "57.0",
           "trainer": "箕輪武",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "米澤淳",
           "breeder": "社台ファーム"
         },
         "bestTimes": [],
@@ -662,7 +754,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 1200,
-            "raceName": "勝ち枡杯 Ｃ１(六)(七)",
+            "raceName": "勝ち枡杯Ｃ１六 七",
             "headCount": 11,
             "horseNumberInRace": 7,
             "popularity": 11,
@@ -684,7 +776,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "晩秋（ばんしゅう）特別 Ｃ１(ウ)Ｃ２(ア) 選抜馬",
+            "raceName": "晩秋（ばんしゅう）特別Ｃ１ウＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 8,
             "popularity": 11,
@@ -696,23 +788,23 @@
             "winnerOrRunnerUp": "キタイノホシ",
             "last3f": "40.4",
             "last3fRank": 7,
-            "passingOrder": null
+            "passingOrder": "5-6-8-9"
           },
           {
             "order": 3,
             "finish": 11,
             "venue": "浦和",
             "date": "2026-09-22",
-            "trackCondition": null,
+            "trackCondition": "不良",
             "surface": "ダ",
             "distance": 800,
-            "raceName": "東京に半分食い込むまち新座賞 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "東京に半分食い込むまち新座賞Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 4,
             "popularity": 10,
             "bodyWeight": 471,
-            "time": "49.4",
-            "margin": "2.2",
+            "time": null,
+            "margin": null,
             "jockey": "岡田大",
             "carriedWeight": "57.0",
             "winnerOrRunnerUp": "ライヴラジアン",
@@ -728,7 +820,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "白岡美人で元気１００倍賞 Ｃ１(四)",
+            "raceName": "白岡美人で元気１００倍賞Ｃ１四",
             "headCount": 9,
             "horseNumberInRace": 2,
             "popularity": 8,
@@ -750,7 +842,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "早涼（そうりょう）賞 Ｃ１(三)(四)",
+            "raceName": "早涼（そうりょう）賞Ｃ１三 四",
             "headCount": 8,
             "horseNumberInRace": 6,
             "popularity": 5,
@@ -766,15 +858,13 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-06-05",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 6,
-      "frameNumber": null,
+      "frameNumber": 5,
       "horseName": "ゴールドキッド",
       "horseStatsNankan": {
         "profile": {
@@ -786,11 +876,11 @@
           "color": "鹿毛",
           "birthDate": "22.3.16",
           "jockey": "古岡勇",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "川崎",
           "carriedWeight": "55.0",
           "trainer": "鹿沼和",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "厚澤保明",
           "breeder": "岡田スタツド"
         },
         "bestTimes": [],
@@ -812,7 +902,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "晩秋（ばんしゅう）特別 Ｃ１(ウ)Ｃ２(ア) 選抜馬",
+            "raceName": "晩秋（ばんしゅう）特別Ｃ１ウＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 10,
             "popularity": 6,
@@ -824,7 +914,7 @@
             "winnerOrRunnerUp": "キタイノホシ",
             "last3f": "40.7",
             "last3fRank": 10,
-            "passingOrder": null
+            "passingOrder": "6-6-7-9"
           },
           {
             "order": 2,
@@ -834,7 +924,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "大磯まつり２０２６特別賞 Ｃ２ 選定馬",
+            "raceName": "大磯まつり２０２６特別賞Ｃ２選定馬",
             "headCount": 14,
             "horseNumberInRace": 8,
             "popularity": 4,
@@ -856,7 +946,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夜長月（よながづき）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夜長月（よながづき）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 6,
             "popularity": 2,
@@ -878,7 +968,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の星（なつのほし）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夏の星（なつのほし）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 4,
             "popularity": 4,
@@ -900,7 +990,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "浦和競馬×ｎｅｔｋｅｉｂａ特設サイト賞 Ｃ２ 選抜馬ウ",
+            "raceName": "浦和競馬×ｎｅｔｋｅｉｂａ特設サイト賞Ｃ２選抜馬ウ",
             "headCount": 12,
             "horseNumberInRace": 9,
             "popularity": 6,
@@ -916,31 +1006,29 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-06-24",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 7,
-      "frameNumber": null,
+      "frameNumber": 6,
       "horseName": "フォートウィリアム",
       "horseStatsNankan": {
         "profile": {
           "sire": "モーリス",
           "dam": "シーリーコート",
-          "damsire": null,
+          "damsire": "Distorted Humor",
           "sex": "セ",
           "age": 7,
           "color": "栗毛",
           "birthDate": "19.3.27",
           "jockey": "室陽一",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "57.0",
           "trainer": "吉田正",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "小橋亮太",
           "breeder": "追分ファーム"
         },
         "bestTimes": [],
@@ -962,7 +1050,7 @@
             "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "Ｃ１(四)(五)",
+            "raceName": "Ｃ１四 五",
             "headCount": 11,
             "horseNumberInRace": 3,
             "popularity": 8,
@@ -974,7 +1062,7 @@
             "winnerOrRunnerUp": "セザンバトラー",
             "last3f": "38.9",
             "last3fRank": 2,
-            "passingOrder": null
+            "passingOrder": "9-7-6-6"
           },
           {
             "order": 2,
@@ -984,7 +1072,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "晩秋（ばんしゅう）特別 Ｃ１(ウ)Ｃ２(ア) 選抜馬",
+            "raceName": "晩秋（ばんしゅう）特別Ｃ１ウＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 1,
             "popularity": 10,
@@ -996,17 +1084,17 @@
             "winnerOrRunnerUp": "キタイノホシ",
             "last3f": "39.9",
             "last3fRank": 5,
-            "passingOrder": null
+            "passingOrder": "8-8-6-5"
           },
           {
             "order": 3,
             "finish": 7,
             "venue": "浦和",
             "date": "2026-09-25",
-            "trackCondition": null,
+            "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "テレ玉ＢＡＣＨプラザ（てれたまばっはぷらざ）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "テレ玉ＢＡＣＨプラザ（てれたまばっはぷらざ）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 4,
             "popularity": 11,
@@ -1028,7 +1116,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1800,
-            "raceName": "夏の大三角賞 Ｃ１ 選抜馬",
+            "raceName": "夏の大三角賞Ｃ１選抜馬",
             "headCount": 14,
             "horseNumberInRace": 10,
             "popularity": 11,
@@ -1050,7 +1138,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "盆踊り（ぼんおどり）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "盆踊り（ぼんおどり）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 11,
             "popularity": 10,
@@ -1066,32 +1154,30 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-06-29",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 8,
-      "frameNumber": null,
+      "frameNumber": 6,
       "horseName": "レーヌバンケット",
       "horseStatsNankan": {
         "profile": {
           "sire": "トビーズコーナー",
-          "dam": null,
-          "damsire": null,
+          "dam": "ビーインラプチャー",
+          "damsire": "アフリート",
           "sex": "牝",
           "age": 4,
-          "color": null,
-          "birthDate": null,
+          "color": "栗毛",
+          "birthDate": "22.4.11",
           "jockey": "落合玄",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "55.0",
-          "trainer": "小久保智",
-          "trainerAffiliation": null,
-          "owner": null,
-          "breeder": null
+          "trainer": "小久智",
+          "trainerAffiliation": "浦和",
+          "owner": "ブルーエクウス（株）",
+          "breeder": "サカイファーム"
         },
         "bestTimes": [],
         "finishStatsByDistance": [],
@@ -1112,7 +1198,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "木犀（もくせい）賞 Ｃ１(五)",
+            "raceName": "木犀（もくせい）賞Ｃ１五",
             "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 10,
@@ -1123,8 +1209,8 @@
             "carriedWeight": "54.0",
             "winnerOrRunnerUp": "ミトノテイオー",
             "last3f": "40.5",
-            "last3fRank": null,
-            "passingOrder": null
+            "last3fRank": 4,
+            "passingOrder": "6-6-6-6"
           },
           {
             "order": 2,
@@ -1134,7 +1220,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "馬い！卵はサンサンエッグ Ｃ１(四)(五)",
+            "raceName": "馬い！卵はサンサンエッグＣ１四 五",
             "headCount": 12,
             "horseNumberInRace": 11,
             "popularity": 8,
@@ -1146,7 +1232,7 @@
             "winnerOrRunnerUp": "シトロンヴェール",
             "last3f": "40.4",
             "last3fRank": 1,
-            "passingOrder": null
+            "passingOrder": "10-10-10-8"
           },
           {
             "order": 3,
@@ -1156,7 +1242,7 @@
             "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "Ｃ１(四)",
+            "raceName": "Ｃ１四",
             "headCount": 12,
             "horseNumberInRace": 6,
             "popularity": 6,
@@ -1168,7 +1254,7 @@
             "winnerOrRunnerUp": "ジーティーアグリム",
             "last3f": "40.1",
             "last3fRank": 11,
-            "passingOrder": null
+            "passingOrder": "9-9-9-12"
           },
           {
             "order": 4,
@@ -1178,7 +1264,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "季春（きしゅん）特別 Ｃ１ 選抜馬ア",
+            "raceName": "季春（きしゅん）特別Ｃ１選抜馬ア",
             "headCount": 12,
             "horseNumberInRace": 10,
             "popularity": 8,
@@ -1189,8 +1275,8 @@
             "carriedWeight": "54.0",
             "winnerOrRunnerUp": "デーレーチョップ",
             "last3f": "43.0",
-            "last3fRank": null,
-            "passingOrder": null
+            "last3fRank": 10,
+            "passingOrder": "6-5-11-12"
           },
           {
             "order": 5,
@@ -1200,8 +1286,8 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "アリアンロッド賞 Ｃ１ 選定馬",
-            "headCount": null,
+            "raceName": "アリアンロッド賞Ｃ１選定馬",
+            "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 6,
             "bodyWeight": 420,
@@ -1211,20 +1297,18 @@
             "carriedWeight": "54.0",
             "winnerOrRunnerUp": "ダートレイジング",
             "last3f": "40.5",
-            "last3fRank": 7,
-            "passingOrder": null
+            "last3fRank": 8,
+            "passingOrder": "3-4-6-3"
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-02-05",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 9,
-      "frameNumber": null,
+      "frameNumber": 7,
       "horseName": "ポピーレッド",
       "horseStatsNankan": {
         "profile": {
@@ -1236,11 +1320,11 @@
           "color": "栗毛",
           "birthDate": "23.4.5",
           "jockey": "杉山海",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "大井",
           "carriedWeight": "53.0",
           "trainer": "野口寛",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "ウエスト．フォレスト．ステイブル（株）",
           "breeder": "斉藤スタッド"
         },
         "bestTimes": [],
@@ -1262,7 +1346,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "木犀（もくせい）賞 Ｃ１(五)",
+            "raceName": "木犀（もくせい）賞Ｃ１五",
             "headCount": 12,
             "horseNumberInRace": 12,
             "popularity": 5,
@@ -1273,8 +1357,8 @@
             "carriedWeight": "54.0",
             "winnerOrRunnerUp": "ミトノテイオー",
             "last3f": "43.7",
-            "last3fRank": null,
-            "passingOrder": null
+            "last3fRank": 12,
+            "passingOrder": "3-3-3-4"
           },
           {
             "order": 2,
@@ -1284,7 +1368,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "Ｃ１(五)(六)",
+            "raceName": "Ｃ１五 六",
             "headCount": 12,
             "horseNumberInRace": 2,
             "popularity": 5,
@@ -1296,7 +1380,7 @@
             "winnerOrRunnerUp": "アルディバ",
             "last3f": "38.9",
             "last3fRank": 7,
-            "passingOrder": null
+            "passingOrder": "6-6-6-6"
           },
           {
             "order": 3,
@@ -1306,7 +1390,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "白岡美人で元気１００倍賞 Ｃ１(四)",
+            "raceName": "白岡美人で元気１００倍賞Ｃ１四",
             "headCount": 9,
             "horseNumberInRace": 6,
             "popularity": 2,
@@ -1325,10 +1409,10 @@
             "finish": 1,
             "venue": "浦和",
             "date": "2026-05-26",
-            "trackCondition": null,
+            "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "３歳(四)",
+            "raceName": "３歳四",
             "headCount": 9,
             "horseNumberInRace": 2,
             "popularity": 1,
@@ -1350,7 +1434,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1400,
-            "raceName": "３歳(五)",
+            "raceName": "３歳五",
             "headCount": 11,
             "horseNumberInRace": 12,
             "popularity": 4,
@@ -1366,15 +1450,13 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2025-12-24",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 10,
-      "frameNumber": null,
+      "frameNumber": 7,
       "horseName": "ディセントラライズ",
       "horseStatsNankan": {
         "profile": {
@@ -1386,11 +1468,11 @@
           "color": "黒鹿毛",
           "birthDate": "21.4.10",
           "jockey": "保園翔",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "57.0",
-          "trainer": "小沢宏",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainer": "小澤宏",
+          "trainerAffiliation": "浦和",
+          "owner": "岡本育枝",
           "breeder": "高橋義浩"
         },
         "bestTimes": [],
@@ -1412,7 +1494,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の空（なつのそら）特別 Ｃ１(イ)Ｃ２(ア) 選抜馬",
+            "raceName": "夏の空（なつのそら）特別Ｃ１イＣ２ア選抜馬",
             "headCount": 12,
             "horseNumberInRace": 10,
             "popularity": 7,
@@ -1424,7 +1506,7 @@
             "winnerOrRunnerUp": "ラファエラエンゼル",
             "last3f": "39.4",
             "last3fRank": 3,
-            "passingOrder": null
+            "passingOrder": "10-10-9-6"
           },
           {
             "order": 2,
@@ -1434,7 +1516,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "ふかや『ふっかちゃん』賞 Ｃ１ 選抜馬イ",
+            "raceName": "ふかや『ふっかちゃん』賞Ｃ１選抜馬イ",
             "headCount": 10,
             "horseNumberInRace": 5,
             "popularity": 8,
@@ -1456,7 +1538,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "馬い！卵はサンサンエッグ Ｃ１(四)(五)",
+            "raceName": "馬い！卵はサンサンエッグＣ１四 五",
             "headCount": 12,
             "horseNumberInRace": 5,
             "popularity": 9,
@@ -1475,10 +1557,10 @@
             "finish": 9,
             "venue": "浦和",
             "date": "2026-05-25",
-            "trackCondition": null,
+            "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "Ｃ１(四)",
+            "raceName": "Ｃ１四",
             "headCount": 12,
             "horseNumberInRace": 12,
             "popularity": 10,
@@ -1500,7 +1582,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 1500,
-            "raceName": "特選 Ｃ１(三)(四)",
+            "raceName": "特選Ｃ１三 四",
             "headCount": 10,
             "horseNumberInRace": 7,
             "popularity": 8,
@@ -1516,31 +1598,29 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-03-19",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 11,
-      "frameNumber": null,
+      "frameNumber": 8,
       "horseName": "ライヴジントニック",
       "horseStatsNankan": {
         "profile": {
           "sire": "ホッコータルマエ",
           "dam": "ベストレート",
-          "damsire": null,
+          "damsire": "ゼンノロブロイ",
           "sex": "牡",
           "age": 3,
           "color": "黒鹿毛",
           "birthDate": "23.5.8",
           "jockey": "七夕裕",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "浦和",
           "carriedWeight": "55.0",
           "trainer": "工藤伸",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "澤田孝之",
           "breeder": "高橋フアーム"
         },
         "bestTimes": [],
@@ -1562,7 +1642,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 1800,
-            "raceName": "２０２６ＪｏｃｋｅｙｓＦｅｓｔｉｖａｌ（６ｔｈ） Ｃ２ 選抜馬",
+            "raceName": "２０２６ＪｏｃｋｅｙｓＦｅｓｔｉｖａｌ（６ｔｈ）Ｃ２選抜馬",
             "headCount": 14,
             "horseNumberInRace": 4,
             "popularity": 2,
@@ -1574,7 +1654,7 @@
             "winnerOrRunnerUp": "セレニティ",
             "last3f": "42.8",
             "last3fRank": 7,
-            "passingOrder": null
+            "passingOrder": "5-5-10-10"
           },
           {
             "order": 2,
@@ -1584,7 +1664,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "特選 Ｃ２ 選抜馬イ",
+            "raceName": "特選Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 4,
             "popularity": 11,
@@ -1596,7 +1676,7 @@
             "winnerOrRunnerUp": "シュヴァルツナーガ",
             "last3f": "40.7",
             "last3fRank": 11,
-            "passingOrder": null
+            "passingOrder": "7-6-5-9"
           },
           {
             "order": 3,
@@ -1606,7 +1686,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "大磯まつり２０２６特別賞 Ｃ２ 選定馬",
+            "raceName": "大磯まつり２０２６特別賞Ｃ２選定馬",
             "headCount": 14,
             "horseNumberInRace": 4,
             "popularity": 3,
@@ -1628,7 +1708,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "秋の空（あきのそら）特別 ３歳 未格付選抜馬",
+            "raceName": "秋の空（あきのそら）特別３歳未格付選抜馬",
             "headCount": 11,
             "horseNumberInRace": 5,
             "popularity": 2,
@@ -1666,15 +1746,13 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-02-21",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     },
     {
       "horseNumber": 12,
-      "frameNumber": null,
+      "frameNumber": 8,
       "horseName": "ユメデアエタラ",
       "horseStatsNankan": {
         "profile": {
@@ -1686,11 +1764,11 @@
           "color": "鹿毛",
           "birthDate": "21.3.24",
           "jockey": "岡村健",
-          "jockeyAffiliation": null,
+          "jockeyAffiliation": "船橋",
           "carriedWeight": "55.0",
           "trainer": "平山真",
-          "trainerAffiliation": null,
-          "owner": null,
+          "trainerAffiliation": "浦和",
+          "owner": "堀口晴男",
           "breeder": "高岸順一"
         },
         "bestTimes": [],
@@ -1712,7 +1790,7 @@
             "trackCondition": "稍重",
             "surface": "ダ",
             "distance": 1600,
-            "raceName": "カモミール賞 Ｃ２(一)",
+            "raceName": "カモミール賞Ｃ２一",
             "headCount": 14,
             "horseNumberInRace": 6,
             "popularity": 2,
@@ -1724,7 +1802,7 @@
             "winnerOrRunnerUp": "ピースウォリアー",
             "last3f": "39.2",
             "last3fRank": 4,
-            "passingOrder": null
+            "passingOrder": "5-5-4-4"
           },
           {
             "order": 2,
@@ -1734,7 +1812,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "特選 Ｃ２ 選抜馬イ",
+            "raceName": "特選Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 2,
             "popularity": 1,
@@ -1746,7 +1824,7 @@
             "winnerOrRunnerUp": "シュヴァルツナーガ",
             "last3f": "38.9",
             "last3fRank": 4,
-            "passingOrder": null
+            "passingOrder": "1-1-1-3"
           },
           {
             "order": 3,
@@ -1756,7 +1834,7 @@
             "trackCondition": "重",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夜長月（よながづき）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夜長月（よながづき）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 2,
             "popularity": 3,
@@ -1778,7 +1856,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "夏の星（なつのほし）特別 Ｃ２ 選抜馬イ",
+            "raceName": "夏の星（なつのほし）特別Ｃ２選抜馬イ",
             "headCount": 12,
             "horseNumberInRace": 3,
             "popularity": 2,
@@ -1800,7 +1878,7 @@
             "trackCondition": "良",
             "surface": "ダ",
             "distance": 2000,
-            "raceName": "浦和競馬×ｎｅｔｋｅｉｂａ特設サイト賞 Ｃ２ 選抜馬ウ",
+            "raceName": "浦和競馬×ｎｅｔｋｅｉｂａ特設サイト賞Ｃ２選抜馬ウ",
             "headCount": 12,
             "horseNumberInRace": 12,
             "popularity": 2,
@@ -1816,9 +1894,7 @@
           }
         ],
         "sourceMeta": {
-          "sourceType": "shared-derived",
-          "recentCompleteFrom": "2026-04-07",
-          "recentNote": null
+          "sourceType": "keiba-go-jp-csv"
         }
       }
     }

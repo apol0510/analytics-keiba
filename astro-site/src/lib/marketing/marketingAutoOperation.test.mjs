@@ -19,7 +19,7 @@ import {
 } from './selectionWatch.js';
 import {
   planWeeklySend, validateWeeklyContent, jstDateKey, weeklyName, isWeeklyMaterialFresh, WEEKLY_MAX_MATERIAL_AGE_DAYS,
-  WEEKLY_DAYS, WEEKLY_MAX_PER_WEEK, WEEKLY_REFUSE, WEEKLY_LIST_NAME,
+  WEEKLY_DAYS, WEEKLY_MAX_PER_WEEK, WEEKLY_REFUSE,
 } from './weeklyNewsletterPlan.js';
 import { buildWeeklyContent, renderWeekly, CONTENT_FAIL } from './weeklyNewsletterContent.js';
 import { buildShowcaseDay, buildLatestShowcase } from '../resultsShowcase.js';
@@ -124,33 +124,32 @@ const SAT = Date.UTC(2026, 9, 10, 3); // 2026-10-10(土) 12:00 JST
 test('選別が終わるまで週次は作らない', () => {
   const p = planWeeklySend({
     nowMs: WED, selectionEndsMs: WED + 24 * 3600 * 1000,
-    existingNames: [], audienceCount: 100, listId: 'L',
+    existingNames: [], audienceCount: 100,
   });
   assert.equal(p.ok, false);
   assert.equal(p.reason, WEEKLY_REFUSE.SELECTION_RUNNING);
 });
 
 test('配信当日（水曜）の 19:00 JST の枠を作る', () => {
-  const p = planWeeklySend({ nowMs: WED, selectionEndsMs: WED - 1, existingNames: [], audienceCount: 100, listId: 'L' });
+  const p = planWeeklySend({ nowMs: WED, selectionEndsMs: WED - 1, existingNames: [], audienceCount: 100 });
   assert.equal(p.ok, true);
   assert.equal(p.slot.name, weeklyName('2026-10-07'));
   assert.equal(new Date(p.slot.sendAt).toISOString(), '2026-10-07T10:00:00.000Z');
   assert.deepEqual(WEEKLY_DAYS, [3, 6]);
-  assert.equal(WEEKLY_LIST_NAME, 'ak-drm-engaged');
 });
 
 test('【回帰 2026-12-02】先の枠は作らない（配信日でない日・当日の 19:00 を過ぎた後）', () => {
-  const mon = planWeeklySend({ nowMs: MON, selectionEndsMs: MON - 1, existingNames: [], audienceCount: 100, listId: 'L' });
+  const mon = planWeeklySend({ nowMs: MON, selectionEndsMs: MON - 1, existingNames: [], audienceCount: 100 });
   assert.equal(mon.ok, false, '月曜に水曜の枠を作らない');
   const after = Date.UTC(2026, 9, 7, 11); // 水 20:00 JST
-  const late = planWeeklySend({ nowMs: after, selectionEndsMs: MON - 1, existingNames: [], audienceCount: 100, listId: 'L' });
+  const late = planWeeklySend({ nowMs: after, selectionEndsMs: MON - 1, existingNames: [], audienceCount: 100 });
   assert.equal(late.ok, false, '水曜 19:00 を過ぎたら土曜の枠を先に作らない');
 });
 
 test('同じ名前があれば作らない（二重予約しない）・次の枠へ進まない', () => {
   const p = planWeeklySend({
     nowMs: WED, selectionEndsMs: WED - 1,
-    existingNames: [weeklyName('2026-10-07')], audienceCount: 100, listId: 'L',
+    existingNames: [weeklyName('2026-10-07')], audienceCount: 100,
   });
   assert.equal(p.ok, false);
 });
@@ -159,7 +158,7 @@ test('1 週間に 3 通目を作らない', () => {
   const p = planWeeklySend({
     nowMs: SAT, selectionEndsMs: WED - 1,
     existingNames: [weeklyName('2026-10-05'), weeklyName('2026-10-07')],
-    audienceCount: 100, listId: 'L',
+    audienceCount: 100,
   });
   assert.equal(p.ok, false);
   assert.equal(p.reason, WEEKLY_REFUSE.WEEK_LIMIT);
@@ -183,8 +182,7 @@ test('【回帰 2026-12-02】文面の実績が古ければ送らない', () => 
 });
 
 test('宛先が 0 人・list が無ければ作らない', () => {
-  assert.equal(planWeeklySend({ nowMs: WED, selectionEndsMs: WED - 1, audienceCount: 0, listId: 'L' }).reason, WEEKLY_REFUSE.EMPTY_AUDIENCE);
-  assert.equal(planWeeklySend({ nowMs: WED, selectionEndsMs: WED - 1, audienceCount: 10, listId: null }).reason, WEEKLY_REFUSE.LIST_MISSING);
+  assert.equal(planWeeklySend({ nowMs: WED, selectionEndsMs: WED - 1, audienceCount: 0 }).reason, WEEKLY_REFUSE.EMPTY_AUDIENCE);
 });
 
 test('JST の暦日で切る（UTC 基準にしない）', () => {
@@ -282,9 +280,8 @@ test('週次は既定で不活性（env が無ければ何も読まない）', (
   assert.match(WEEKLY_SRC, /resolveProspectEngine\(process\.env\) !== 'sendgrid'/);
 });
 
-test('週次が触れるのは singlesends と lists だけ（自前配送を持たない）', () => {
-  assert.ok(WEEKLY_SRC.includes('/^\\/v3\\/marketing\\/(lists|singlesends)/'), '許可パスの検査が無い');
-  for (const banned of ['/v3/mail/send', 'setInterval', 'dispatch', 'queue']) {
+test('週次は自前配送を持たない（待ち行列・分割配信を作らない）', () => {
+  for (const banned of ['/v3/marketing', 'setInterval', 'dispatch', 'queue']) {
     assert.equal(WEEKLY_CODE.includes(banned), false, `${banned} を持っている`);
   }
 });
@@ -452,7 +449,7 @@ test('overview は件数と日時だけを返す（アドレスを持たない�
     lists: [{ name: 'ak-prospect-select-start-1', contactCount: 318 }, { name: 'ak-drm-engaged', contactCount: 7 }],
     singleSends: [{ id: 's1', name: 'AK Prospect Selection s1 m01', status: 'scheduled', send_at: '2026-09-20T10:00:00Z' }],
     stats: [{ id: 's1', stats: { requests: 0, delivered: 0 } }],
-    akActive: 11708, akEngaged: 237, weeklyEnabled: false,
+    akActive: 11708, akEngaged: 237, weeklyEnabled: false, weeklyAudienceCount: 7,
   });
   assert.equal(/@/.test(JSON.stringify(out)), false, 'アドレスが混ざっている');
   assert.equal(out['選別']['予約'], 1);
