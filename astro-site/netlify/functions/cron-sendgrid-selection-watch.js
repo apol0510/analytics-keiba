@@ -26,6 +26,7 @@ import {
 } from '../../src/lib/marketing/selectionWatch.js';
 import { ACTIVE_INDEX, ENGAGED_INDEX } from '../../src/lib/marketing/prospectStore.js';
 import { listNameFor } from '../../src/lib/marketing/sendgridAutomationPlan.js';
+import { isSelectionFinished } from '../../src/lib/marketing/sendgridSelectionExit.js';
 import { resolveProspectEngine } from '../../src/lib/marketing/sendgridCutover.js';
 import { OFFICIAL_FROM_EMAIL, OFFICIAL_FROM_NAME } from '../../src/lib/payments/senderIdentity.js';
 import { STATS_PAGE_SIZE } from '../../src/lib/marketing/marketingOverview.js';
@@ -82,6 +83,13 @@ async function notify({ subject, text }) {
 export default async function handler() {
   const now = Date.now();
   const log = (o) => console.log(JSON.stringify({ fn: 'sendgrid-selection-watch', ...o }));
+
+  /** 選別の最終配信から 2 日たったら見るものが無い（2026-12-20・Marketing API を呼ばない） */
+  if (isSelectionFinished(process.env, now - 2 * 24 * 60 * 60 * 1000)) {
+    const body = { ok: true, action: 'skip', reason: 'selection_finished', sideEffects: 'none' };
+    log(body);
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
 
   /**
    * ── **走り出したことを最初に残す**（2026-09-19 の取りこぼしを受けて追加）────

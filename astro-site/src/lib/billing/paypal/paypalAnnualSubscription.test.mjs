@@ -50,6 +50,15 @@ function world({ fields = { 'プラン': 'Free', Email: 'a+card-e2e@example.com'
       st.subs[id] = { id, status: 'APPROVAL_PENDING', plan_id: b.plan_id, custom_id: b.custom_id, links: [{ rel: 'approve', href: `https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-${id}` }] };
       return res(201, st.subs[id]);
     }
+    // 二重の購読の自動返金（MKD-0213）: 取引一覧は last_payment から 1 件・返金は記録だけ
+    const txm = u.pathname.match(/^\/v1\/billing\/subscriptions\/(I-[A-Z0-9]+)\/transactions$/);
+    if (txm) {
+      const s = st.subs[txm[1]];
+      const lp = s?.billing_info?.last_payment;
+      return res(200, { transactions: lp ? [{ id: `SALE${txm[1].replace(/\W/g, '').slice(-8)}`, status: (st.refunds || []).includes(`SALE${txm[1].replace(/\W/g, '').slice(-8)}`) ? 'REFUNDED' : 'COMPLETED', time: lp.time }] : [] });
+    }
+    const rfm = u.pathname.match(/^\/v1\/payments\/sale\/(\w+)\/refund$/);
+    if (rfm) { (st.refunds ||= []).push(rfm[1]); return res(201, { id: `R${rfm[1]}`, state: 'completed' }); }
     const m = u.pathname.match(/^\/v1\/billing\/subscriptions\/(I-[A-Z0-9]+)(\/cancel)?$/);
     if (m) {
       const s = st.subs[m[1]];
@@ -154,7 +163,7 @@ test('料金ページ（7/31 版）: 買い切り・年払いは銀行振込だ�
   const s = readFileSync(new URL('../../../pages/pricing.astro', import.meta.url), 'utf8');
   const cards = s.slice(s.indexOf('<div class="plans-container'), s.indexOf('<!-- FAQ -->'));
   assert.ok(cards.length > 1000);
-  assert.equal(/data-subscription|data-card-product|data-monthly|plan-button-credit|PayPal|card-create-checkout|monthly-create-checkout/.test(cards), false, 'カード・PayPal の入口がある');
+  assert.equal(/data-subscription|data-card-product|data-monthly="(?!light")|plan-button-credit|PayPal|card-create-checkout|monthly-create-checkout/.test(cards), false, 'カード・PayPal の入口がある');
   // 買い切りは銀行振込 ¥78,000（7/31 版どおりカードごと非表示）
   const lifetime = cards.slice(cards.indexOf('<!-- プレミアム買い切りプラン'));
   assert.match(lifetime, /<div class="plan-card plan-card-recommended" data-plan-tier="2" style="display: none;">/);
@@ -268,7 +277,7 @@ test('マイページの退会: 年額も購読を cancel し即時終了（現�
   assert.equal(w.fields['有効期限'], '2026-10-19', '後から届く解約通知で延ばさない');
 });
 
-test('【重要】二重課金: 生きている購読があれば 2 本目の年額は申込で止め、成立してしまっても権限を書かず管理者へ', async () => {
+test('【重要】二重課金: 生きている購読があれば 2 本目の年額は申込で止め、成立してしまったら権限を書かずに解約・全額返金して管理者へ', async () => {
   const w = world();
   const a = await createPaypalSubscription({ ...common(w), recordId: REC, planId: 'premium' });
   w.pay(a.subscriptionId);
@@ -282,10 +291,15 @@ test('【重要】二重課金: 生きている購読があれば 2 本目の年
   w.subs[id] = { id, status: 'ACTIVE', plan_id: PID['premium-annual'], custom_id: `${REC}:Y`, billing_info: { last_payment: { amount: { currency_code: 'JPY', value: '49800' }, time: NOW.toISOString() } } };
   const before = { ...w.fields };
   const r = await applyPaypalSubscription({ ...common(w), subscriptionId: id });
-  assert.deepEqual([r.action, r.reason], ['conflict', 'duplicate_subscription']);
+  assert.deepEqual([r.action, r.reason], ['skip', 'duplicate_cancelled']);
   assert.deepEqual(w.fields, before);
   assert.equal(w.redis.get(memberKey(REC)), a.subscriptionId, '会員の購読は元のまま');
-  assert.ok(w.notes.some((n) => n[0] === 'subscription_conflict' && n[1] === 'duplicate_subscription'));
+  assert.equal(w.subs[id].status, 'CANCELLED', '2 本目は解約');
+  assert.equal(w.subs[a.subscriptionId].status, 'ACTIVE', '元の購読は残す');
+  assert.equal(w.refunds.length, 1, '2 本目の請求は全額返金');
+  assert.ok(w.notes.some((n) => n[0] === 'subscription_duplicate_refunded' && n[1] === 'second_live_subscription'));
+  await applyPaypalSubscription({ ...common(w), subscriptionId: id });
+  assert.equal(w.refunds.length, 1, '再送でも返金は 1 回');
 });
 
 test('【重要】反映時も: 有効な銀行振込の Premium・買い切り・Light 資格なし・金額違いには権限を書かない', () => {

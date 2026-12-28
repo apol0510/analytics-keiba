@@ -52,7 +52,8 @@ function normalize(email) {
 /**
  * SendGrid の suppression を読み取り、正規化した email の Set を返す。
  *
- * @param {{ apiKey?: string, fetchImpl?: Function, now?: number, useCache?: boolean }} input
+ * @param {{ apiKey?: string, fetchImpl?: Function, now?: number, useCache?: boolean, lists?: ReadonlyArray<object> }} input
+ *   `lists` を絞るときは **`useCache: false` を必ず付ける**（絞った結果を他の経路に使わせない）
  * @returns {Promise<{
  *   ok: boolean,
  *   emails: Set<string>,
@@ -63,7 +64,9 @@ function normalize(email) {
  *   cached: boolean,
  * }>}
  */
-export async function fetchProviderSuppression({ apiKey, fetchImpl, now = Date.now(), useCache = true } = {}) {
+export async function fetchProviderSuppression({
+  apiKey, fetchImpl, now = Date.now(), useCache = true, lists = SUPPRESSION_LISTS,
+} = {}) {
   const fail = (error) => ({
     ok: false, emails: new Set(), counts: {}, total: 0, error, fetchedAt: null, cached: false,
   });
@@ -79,7 +82,7 @@ export async function fetchProviderSuppression({ apiKey, fetchImpl, now = Date.n
   const emails = new Set();
   const counts = {};
 
-  for (const list of SUPPRESSION_LISTS) {
+  for (const list of lists) {
     let offset = 0;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const controller = typeof AbortController === 'function' ? new AbortController() : null;

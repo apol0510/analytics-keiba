@@ -28,14 +28,14 @@ test('Stripe Checkout に AK 側の追加文言（custom_text）を付けない'
   assert.equal(CANCEL_PROMO.test(code), false);
 });
 
-test('/pricing/（7/31 版）は FAQ 以外で解約条件を販売コピーにしない・FAQ は銀行振込の支払いと延長を案内する', () => {
+test('/pricing/ は FAQ 以外で解約条件を販売コピーにしない・FAQ は Light のカード・年払いの振込と延長を案内する', () => {
   const page = stripComments(read('src/pages/pricing.astro'));
   const beforeFaq = page.slice(0, page.indexOf('class="faq-section"'));
   assert.ok(beforeFaq.length > 1000, 'FAQ の位置を読み取れない');
   assert.equal(CANCEL_PROMO.test(beforeFaq), false, 'カード・見出しに解約条件の強調がある');
-  // 7/31 版の FAQ: 支払いは銀行振込だけ（継続課金が無い）・期限が来たら再度の振込で延長
+  // FAQ: Light はカードで自動更新・年払いは銀行振込・期限が来たら再度の振込で延長
   const faq = page.slice(page.indexOf('class="faq-section"'));
-  assert.match(faq, /現在、銀行振込のみ対応しております。/);
+  assert.match(faq, /以後は毎月 ¥4,980 で自動更新されます。退会のお手続きはマイページの「登録変更」から行えます。/);
   assert.match(faq, /継続をご希望の場合は、再度お振込みいただくことでご利用を延長できます。/);
   assert.equal(CANCEL_PROMO.test(faq), false, 'FAQ に解約条件の訴求がある（7/31 版の表示 FAQ には無い）');
   assert.equal(/お支払い済みの期間の終わり/.test(page), false, '期間末解約の文言が残っている');

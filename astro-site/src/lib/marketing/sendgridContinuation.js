@@ -11,7 +11,8 @@
  *
  * - 移すのは **反応した人だけ**（ENGAGED / PROMOTED）。
  *   配信停止・bounce・苦情（SUPPRESSED）と打ち切り（EXHAUSTED）は**移さない**
- * - 継続 list が無ければ**何もしない**（webhook が list を勝手に作らない）
+ * - 選別中の渡し先は SendGrid の list（無ければ何もしない）。**選別が終わった後**（2026-09-30〜）は
+ *   `weeklyAudience.js`（AK の保存先）へ足す
  * - **新しい配送基盤を作らない。** 継続配信も SendGrid が送る
  * - アドレスは呼び出し内で閉じ、要約には件数だけ出す
  */

@@ -84,12 +84,15 @@ let getStore;
 // 処理の要約ログ（console.log）を止める。CI の Node 20 では、子プロセスの大量の標準出力が test runner の通信と混ざり
 // 「Unable to deserialize cloned data」でファイルごと落ちる（2026-12-02 main afea4618 で発生）。検証は I/O の記録で行う
 const realLog = console.log;
+// 観測用の書き込みは間引かれる。既定は「必ず書く」に固定して突き合わせる
+const realRandom = Math.random;
 
 before(async () => {
   console.log = () => {};
   for (const [k, v] of Object.entries(ENV)) { savedEnv[k] = process.env[k]; process.env[k] = v; }
   globalThis.fetch = fakeFetch;
   Date.now = () => FIXED_NOW;
+  Math.random = () => 0;
   // Function は import 時に fetch を包む（Airtable 呼び出しの計測）。偽の fetch を先に置いてから読む
   fnHandler = (await import('../../../netlify/functions/sendgrid-webhook.js')).default;
   edge = await import('./sendgridEdgeLedger.js');
@@ -100,6 +103,7 @@ after(() => {
   console.log = realLog;
   globalThis.fetch = realFetch;
   Date.now = realNow;
+  Math.random = realRandom;
   for (const [k, v] of Object.entries(savedEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
 });
 
@@ -198,7 +202,22 @@ test('Edge で処理したことは観測カウンタ edge_ledger に 1 足す�
   io.prospectKeys = new Set();
   const ed = await runEdge(JSON.stringify(LEDGER_ONLY['単発 open（AK 以外の宛先・custom_args なし）']));
   const extra = writes(ed.calls).filter((w) => w.redis && w.redis[2] === 'edge_ledger');
-  assert.deepEqual(extra, [{ redis: ['HINCRBY', 'ak:mkt:events:sink', 'edge_ledger', '1'] }]);
+  assert.deepEqual(extra, [{ redis: ['HINCRBY', 'ak:mkt:events:sink', 'edge_ledger', '20'] }]);
+});
+
+test('ほとんどのバッチは Redis 2 コマンド以内（照会 + 開封の記録。Upstash は 1 コマンドごとに課金）', async () => {
+  io.prospectKeys = new Set();
+  Math.random = () => 0.99;
+  try {
+    const redisOps = (calls) => calls.filter((c) => c.kind === 'redis').map((c) => c.args[0]);
+    const open = await runEdge(JSON.stringify(LEDGER_ONLY['単発 open（AK 以外の宛先・custom_args なし）']));
+    assert.equal(open.status, 200);
+    assert.deepEqual(redisOps(open.calls), ['MGET', 'HSET']);
+    assert.ok(open.calls.some((c) => c.kind === 'blob'), '台帳は間引かない');
+    const delivered = await runEdge(JSON.stringify(LEDGER_ONLY['単発 delivered']));
+    assert.deepEqual(redisOps(delivered.calls), ['MGET']);
+    assert.ok(delivered.calls.some((c) => c.kind === 'blob'), '台帳は間引かない');
+  } finally { Math.random = () => 0; }
 });
 
 /** ── Function へ渡すべきバッチ（Edge は何も書かない）──────────────────── */

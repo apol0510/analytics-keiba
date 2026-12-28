@@ -15,6 +15,7 @@ import { normalizePremiumContactInput, escapeHtml } from '../../src/lib/contact/
 import { checkContactRateLimit, createBlobsRateStore, clientIp, rateLimitedResponse } from '../../src/lib/contact/contactRateLimit.js';
 // 問い合わせの控えを AI SALES ENGINE へ（ASE-029・失敗してもお客様の送信は止めない）
 import { sendAseInquiryCopy } from '../../src/lib/contact/aseInquiryCopy.js';
+import { isBlockedSender } from '../../src/lib/contact/blockedSenders.js';
 
 /**
  * email から Airtable Customers の会員種別（プラン）を引く。fail-open:
@@ -75,6 +76,11 @@ exports.handler = async (event, context) => {
       return { statusCode: 400, headers, body: JSON.stringify({ error: parsed.error }) };
     }
     const { name, email, subject, message, formType, timestamp } = parsed.value;
+    // 🔴 受信を拒否する差出人（MK 2026-12-19）: 受け付けたように返すだけで、自動返信・運営への通知・ASE への控えを出さない
+    if (isBlockedSender(email)) {
+      console.log('[premium-plus-contact] blocked sender (no mail sent)');
+      return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: 'お問い合わせを受け付けました。確認メールをお送りしましたのでご確認ください。' }) };
+    }
 
     // 送信回数の上限（IP ごと・宛先メールごと）。受付の控えは入力されたアドレスへ送るため、踏み台にさせない。
     const rate = await checkContactRateLimit({

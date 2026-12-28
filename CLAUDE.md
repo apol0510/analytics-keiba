@@ -320,7 +320,7 @@ CLAUDE.md 再編（2026-08-13）で旧セクションがどこへ行ったかの
 | | |
 |---|---|
 | **AK** | マーケティングの**頭脳**（顧客・会員状態・購入・行動・CTA 段階・DRM 段階・除外状態・誰に何を送るかの判断）|
-| **SendGrid Marketing Campaigns** | **配送装置**（Contacts / List / Segment / Automation / 一斉 / drip / 配送反応）|
+| **SendGrid** | **配送装置**。週 2 回の一斉配信は **Email API の予約送信**（2026-12-20 MK 承認・MKD-0137。Marketing プランは使わない）|
 | **KMA**（`keiba-marketing-automation`）| **凍結 → 移行確認後に廃止候補**。新規機能を追加しない・**削除もしない** |
 | **旧 AK 自作配送**（cron / queue / dispatcher / `CampaignDeliveries` 等）| **削除禁止**（既送信判定・突合・rollback の資産）。**新規強化しない** |
 

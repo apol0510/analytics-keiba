@@ -33,6 +33,22 @@ export function entryHasDarkHorses(entry) {
 }
 
 /**
+ * 当日の穴馬が「データはそろっているが該当馬 0 頭」かを、ソースと成果物の突き合わせで判定する。
+ * 穴馬の新条件（規則 2026-12-08）では、開催日でも該当馬が 0 頭の日がある（2026-12-18 川崎・12-21 浦和）。
+ * 成果物の会場がソースと全部一致し、ソースにも該当馬が居ないときだけ true（欠けていれば false = 検査は失敗のまま）。
+ * @param {{ sourceEntries: Array, artifactEntries: Array, todayJst: string }} p
+ * @returns {boolean}
+ */
+export function isZeroDarkHorseDay({ sourceEntries, artifactEntries, todayJst }) {
+  const keys = (list) => (Array.isArray(list) ? list : [])
+    .filter((e) => e && e.date === todayJst).map((e) => `${e.category}:${e.venueCode}`).sort().join(',');
+  const src = keys(sourceEntries);
+  return src !== '' && src === keys(artifactEntries)
+    && selectTodaysEntries(sourceEntries, todayJst).length === 0
+    && selectTodaysEntries(artifactEntries, todayJst).length === 0;
+}
+
+/**
  * todayJst と日付が完全一致し、かつ darkHorses を持つエントリだけを返す。
  * 過去日 fallback はしない。一致なしなら空配列。入力順は保持する。
  *
