@@ -206,3 +206,59 @@ test('入金確認の金額を記録し、月の合計と網羅率を出す', as
   const sum = await s.summary({ days: 30, nowMs: oct });
   assert.equal(sum.confirmed, 3);
 });
+
+// ── 入金確認の区分（新規・再開・更新・プラン変更・単品）─────────────────
+test('区分: 昇格前の会員の値から決める（申込で変わる Status・PaymentMethod は使わない）', async () => {
+  const { contractKind } = await import('./paymentFunnel.js');
+  const now = Date.parse('2026-12-11T03:00:00Z'); // JST 12-11 12:00
+  const k = (requestedPlan, before) => contractKind({ requestedPlan, before, nowMs: now });
+  // 有料の利用が無い: 新しい記録・無料会員・無料の付与だけの会員
+  assert.equal(k('Light', { Status: 'pending', PaymentMethod: 'Bank Transfer' }), 'new');
+  assert.equal(k('Premium', { 'プラン': 'Free', Status: 'pending' }), 'new');
+  assert.equal(k('Light', { 'プラン': 'Free', LightGrantUntil: '2026-12-31', LightGrantOp: 'op' }), 'new');
+  // 同じプランの継続: 期限前・期限後 31 日まで（期限の日の終わりから数える）
+  assert.equal(k('Light', { 'プラン': 'Light', '有効期限': '2026-12-20', PaidAt: '2026-11-20', Status: 'active' }), 'renewed');
+  assert.equal(k('Light', { 'プラン': 'Light', '有効期限': '2026-11-10', Status: 'pending' }), 'renewed');
+  assert.equal(k('Light', { 'プラン': 'Light', '有効期限': '2026-11-09', Status: 'pending' }), 'reactivated');
+  assert.equal(k('Standard', { 'プラン': 'Light', '有効期限': '2026/12/1' }), 'renewed', '旧表記は同じプラン');
+  // 期限の空いた有料会員は利用中
+  assert.equal(k('Premium', { 'プラン': 'Premium' }), 'renewed');
+  // 退会して無料に戻った人・長く切れていた人の入金は再開
+  assert.equal(k('Premium', { 'プラン': 'Free', PaidAt: '2026-07-01' }), 'reactivated');
+  assert.equal(k('Premium', { 'プラン': 'Light', '有効期限': '2026-08-01', PaidAt: '2026-07-01' }), 'reactivated');
+  // 利用中の会員の別プラン・三連複
+  assert.equal(k('Premium', { 'プラン': 'Light', '有効期限': '2026-12-20' }), 'plan_changed');
+  assert.equal(k('Premium Sanrenpuku', { 'プラン': 'Premium', '有効期限': '2027-05-01' }), 'plan_changed');
+  assert.equal(k('Premium', { LifetimeSanrenpuku: true }), 'plan_changed');
+  assert.equal(k('Premium Plus', { 'プラン': 'Premium', '有効期限': '2027-05-01' }), 'addon');
+});
+
+test('区分を日別に記録し、月の集計に出す（二重送信は数えない・語彙に無い区分は入れない・件数の集計は変わらない）', async () => {
+  const r = fakeRedis();
+  const s = createPaymentFunnelStore({ redisCmd: r.cmd });
+  const dec = Date.parse('2026-12-18T03:00:00Z');
+  await s.recordApplication({ recordId: REC, planName: 'Light', planType: 'Monthly', nowMs: dec - DAY });
+  await s.recordConfirmation({ recordId: REC, planName: 'Light', planType: 'Monthly', amountYen: 4980, kind: 'new', nowMs: dec });
+  await s.recordConfirmation({ recordId: REC, planName: 'Light', planType: 'Monthly', amountYen: 4980, kind: 'new', nowMs: dec });
+  await s.recordConfirmation({ recordId: REC2, planName: 'Premium', planType: 'Annual', amountYen: 49800, kind: 'free-text', nowMs: dec });
+  await s.recordConfirmation({ recordId: REC2, planName: 'Premium Plus', amountYen: 68000, onceKey: 'order-1', nowMs: dec });
+  assert.ok(!JSON.stringify(r.log).includes('free-text'));
+  const m = await s.monthSummary({ month: '2026-12' });
+  assert.equal(m.confirmedCount, 3);
+  assert.equal(m.confirmedYen, 4980 + 49800 + 68000);
+  assert.deepEqual(m.confirmedByPlan, { 'light/Monthly': 1, 'premium/Annual': 1, 'premium-plus/other': 1 });
+  assert.deepEqual(m.days, [
+    { day: '2026-12-17', received: 1, confirmed: 0, kinds: {} },
+    { day: '2026-12-18', received: 0, confirmed: 3, kinds: { 'light|new': 1, 'premium-plus|addon': 1 } },
+  ]);
+  const sum = await s.summary({ days: 30, nowMs: dec });
+  assert.equal(sum.confirmed, 3);
+});
+
+test('配線: 入金確認の区分は昇格 PATCH 前に読んだ会員の値から決める', () => {
+  const src = fnSrc('confirm-bank-payment.js');
+  const call = src.indexOf('await recordPaymentConfirmation(');
+  const block = src.slice(call, src.indexOf('});', call));
+  assert.match(block, /kind: contractKind\(\{ requestedPlan: fields\['RequestedPlan'\], before: fields/);
+  assert.ok(!/fields = /.test(src.slice(src.indexOf('if (!patchRes.ok)'), call)), 'PATCH の後に fields を読み直さない');
+});

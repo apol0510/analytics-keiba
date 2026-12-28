@@ -19,6 +19,9 @@ const TEXT = {
   subscription_attached: '月額の定期課金の新規契約がありました。Premium を反映済みです（毎月の決済で自動延長・作業は不要）。',
   subscription_conflict: '月額の定期課金が成立しましたが、権限は変更していません（二重契約・買い切り会員・期間の長い契約など）。解約・返金をご判断ください。',
   subscription_refunded: '月額の定期課金で返金・取消を受けました。月額は自動で権限を戻しません。必要なら会員の有効期限を確認してください。',
+  subscription_duplicate_cancelled: '同じ会員の 2 件目の月額の購読（置き換えた古い申込・二重の申込）を自動で解約しました。請求前のため返金はありません。権限は変更していません（作業は不要）。',
+  subscription_duplicate_refunded: '同じ会員の 2 件目の月額の購読を自動で解約し、請求済みの分を全額返金しました。権限は変更していません（作業は不要）。',
+  subscription_duplicate_refund_failed: '同じ会員の 2 件目の月額の購読を解約しましたが、返金を完了できませんでした（自動で再試行します）。続く場合は PayPal の管理画面で返金してください。',
   subscription_withdrawn: '月額会員がマイページから退会しました。購読は即時解約・有料権限は停止済みです（作業は不要）。',
   subscription_withdraw_write_failed: '退会で PayPal の購読は解約しましたが、Customers への書込みに失敗しました。解約の通知で退会状態へ収束するはずです。WithdrawalRequested / 有効期限 を確認してください。',
 };

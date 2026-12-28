@@ -262,10 +262,13 @@ Netlify Functions（サイト単位で月 125,000 回）ではなく Edge Functi
   - `purpose`（決済メール）・`delivery_key` / `campaign_delivery_id` / `customer_record_id`（配信台帳との突合）を持たない
   - 宛先に prospect（`ak:prospect:p:<sha256>`）が 1 人もいない（MGET で確認・引けなければ渡す）
   - `EMAIL_EVENT_LEDGER_ENABLED=true` かつ `MARKETING_EVENT_SINK=blob`、Upstash が設定済み
-- blob のキー・本文、Redis への書き込み（`ak:mkt:events:*` のカウンタ・`ak:mkt:eng:v1:*`・`ak:mkt:events:sink`）は
+- blob のキー・本文、Redis への書き込み（`ak:mkt:eng:v1:*`・`ak:mkt:events:sink`）は
   Function と同じ。`sendgridEdgeLedger.equivalence.test.mjs` が実物の Function と突き合わせる
   （Function が open / delivered に別の副作用を足したら落ちる）
-- Edge で処理した回数は `ak:mkt:events:sink` の `edge_ledger` に数える。応答ヘッダ `x-ak-sg-edge` は `ledger` / `forward` / `reject`（Edge が動いた目印・理由は Edge のログにだけ出す）
+- Upstash は 1 コマンドごとに課金されるので、間引くのは観測用の書き込みだけにする（2026-12-21）:
+  反応（open / click）と台帳 blob は全件書く。`ak:mkt:events:sink` は正常なバッチを 20 回に 1 回 20 件ぶんまとめて数え（失敗は全件）、
+  `ak:mkt:eng:v1:meta`（最後に受信した時刻など）は 10 回に 1 回書く。campaign 別の件数は Blob から数える（Redis の campaign 別カウンタは廃止）
+- Edge で処理した回数は `ak:mkt:events:sink` の `edge_ledger` に数える（上の間引きのため概数）。応答ヘッダ `x-ak-sg-edge` は `ledger` / `forward` / `reject`（Edge が動いた目印・理由は Edge のログにだけ出す）
 - **Blob に書けたときだけ 200**。書けなければ（Blob を最初に書くので Redis は未記入）そのまま Function へ渡す
 - 署名が無い・違うものは Edge で 403。検証鍵が Edge から読めないときだけは Function へ渡す（Function が fail closed で判定）
 - rollback: `netlify.toml` の `sendgrid-webhook-edge` の宣言を消して deploy すれば、全件が従来どおり Function へ戻る

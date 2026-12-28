@@ -13,6 +13,12 @@
 
 import { listNameFor } from './sendgridAutomationPlan.js';
 import { CONTINUATION_LIST_NAME } from './sendgridContinuation.js';
+import { isSelectionFinished } from './sendgridSelectionExit.js';
+import { WEEKLY_SENDS_KEY, WEEKLY_CATEGORY, sumCategoryStats } from './weeklyMailSend.js';
+import { countWeeklyAudience } from './weeklyAudience.js';
+
+/** 週 2 回の配信を Email API に移した日（実績の集計の始点） */
+export const WEEKLY_STATS_SINCE = '2026-12-20';
 
 export const ACTIVE_INDEX_KEY = 'ak:prospect:index:active';
 export const ENGAGED_INDEX_KEY = 'ak:prospect:index:engaged';
@@ -40,6 +46,10 @@ export function buildMarketingOverview({
   lists = [], singleSends = [], stats = [],
   akActive = null, akEngaged = null, akBlocked = null,
   watchState = null, weeklyEnabled = false,
+  /** 週 2 回の配信: 宛先の人数・送った枠（名前 → 記録）・実績。読めなければ null */
+  weeklyAudienceCount = null, weeklyRecords = null, weeklyStats = null, nowMs = Date.now(),
+  /** 選別が終わっているか（終わっていれば件数を出さない。0 と読まれるため） */
+  selectionFinished = false,
   /** 取れなかった素材（**0 と区別する**。空欄や 0 で流さない） */
   unavailable = [],
 } = {}) {
@@ -62,7 +72,8 @@ export function buildMarketingOverview({
     };
   });
   const selectionSends = rows.filter((x) => /^AK Prospect Selection /.test(x.name));
-  const weeklySends = rows.filter((x) => /^AK Weekly /.test(x.name));
+  const weeklySends = weeklyRecords ? Object.values(weeklyRecords) : null;
+  const weeklyAt = (x) => Date.parse(String((x && x.sendAt) || ''));
   const sum = (list, key) => list.reduce((a, r) => a + num(r[key]), 0);
   const nextOf = (list) => list
     .filter((x) => x.status === 'scheduled' && x.send_at)
@@ -84,7 +95,7 @@ export function buildMarketingOverview({
 
   return {
     取得できなかったもの: unavailable,
-    選別: {
+    選別: selectionFinished ? { 終了: true } : {
       list別: selectionLists,
       list合計: selectionLists.reduce((a, r) => a + (r.人数 || 0), 0),
       予約: selectionSends.filter((x) => x.status === 'scheduled').length,
@@ -97,7 +108,7 @@ export function buildMarketingOverview({
       AK反応済み: akEngaged,
       /** 配信停止・bounce・苦情・打ち切り（**もう送らない**人） */
       AK抑止: akBlocked,
-      継続list: byName.has(CONTINUATION_LIST_NAME) ? byName.get(CONTINUATION_LIST_NAME) : null,
+      継続list: weeklyAudienceCount,
       継続list名: CONTINUATION_LIST_NAME,
     },
     自動点検: w ? {
@@ -109,23 +120,26 @@ export function buildMarketingOverview({
     } : null,
     週次: {
       有効: weeklyEnabled === true,
-      予約: weeklySends.filter((x) => x.status === 'scheduled').length,
-      送信済み: weeklySends.filter((x) => x.status === 'triggered').length,
-      次の配信: nextOf(weeklySends),
-      実績: statsUnavailable ? null : {
-        delivered: sum(weeklySends, 'delivered'),
-        開封: sum(weeklySends, 'opens'),
-        配信停止: sum(weeklySends, 'unsubscribes'),
-      },
+      予約: weeklySends ? weeklySends.filter((x) => weeklyAt(x) > nowMs).length : null,
+      送信済み: weeklySends ? weeklySends.filter((x) => weeklyAt(x) <= nowMs).length : null,
+      次の配信: weeklySends
+        ? weeklySends.filter((x) => weeklyAt(x) > nowMs).map((x) => x.sendAt).sort()[0] || null : null,
+      実績: weeklyStats ? {
+        delivered: num(weeklyStats.delivered),
+        開封: num(weeklyStats.opens),
+        配信停止: num(weeklyStats.unsubscribes),
+      } : null,
     },
   };
 }
 
 /**
  * 実データを集めて組む（I/O はここだけ。呼び出し側は 1 行で使える）。
- * @param {{apiKey:string, redisCmd:Function, env?:object, fetchImpl?:Function}} deps
+ * @param {{apiKey:string, redisCmd:Function, env?:object, fetchImpl?:Function, audienceStore?:object}} deps
  */
-export async function collectMarketingOverview({ apiKey, redisCmd, env = process.env, fetchImpl } = {}) {
+export async function collectMarketingOverview({
+  apiKey, redisCmd, env = process.env, fetchImpl, audienceStore = null,
+} = {}) {
   const doFetch = typeof fetchImpl === 'function' ? fetchImpl : fetch;
   const get = async (path) => {
     const r = await doFetch(`https://api.sendgrid.com${path}`, {
@@ -142,16 +156,24 @@ export async function collectMarketingOverview({ apiKey, redisCmd, env = process
   const safe = async (name, path) => {
     try { return await get(path); } catch { unavailable.push(name); return {}; }
   };
-  const [listsRaw, sendsRaw, statsRaw] = await Promise.all([
-    safe('lists', '/v3/marketing/lists?page_size=100'),
-    safe('singleSends', '/v3/marketing/singlesends?page_size=100'),
-    safe('stats', `/v3/marketing/stats/singlesends?page_size=${STATS_PAGE_SIZE}`),
+  /** 選別が終わった後は Marketing API を読まない（数は終わった時点のもの・記録は docs/progress.md） */
+  const finished = isSelectionFinished(env);
+  const none = Promise.resolve({});
+  const [listsRaw, sendsRaw, statsRaw, weeklyRaw, weeklyAudienceCount] = await Promise.all([
+    finished ? none : safe('lists', '/v3/marketing/lists?page_size=100'),
+    finished ? none : safe('singleSends', '/v3/marketing/singlesends?page_size=100'),
+    finished ? none : safe('stats', `/v3/marketing/stats/singlesends?page_size=${STATS_PAGE_SIZE}`),
+    safe('weeklyStats', `/v3/categories/stats?start_date=${WEEKLY_STATS_SINCE}&aggregated_by=month&categories=${WEEKLY_CATEGORY}`),
+    audienceStore
+      ? countWeeklyAudience({ store: audienceStore }).catch(() => { unavailable.push('weeklyAudience'); return null; })
+      : null,
   ]);
 
   let akActive = null;
   let akEngaged = null;
   let akBlocked = null;
   let watchState = null;
+  let weeklyRecords = null;
   if (typeof redisCmd === 'function') {
     try {
       akActive = num(await redisCmd(['SCARD', ACTIVE_INDEX_KEY]));
@@ -159,6 +181,11 @@ export async function collectMarketingOverview({ apiKey, redisCmd, env = process
       akBlocked = num(await redisCmd(['SCARD', BLOCKED_INDEX_KEY]));
       const raw = await redisCmd(['GET', WATCH_STATE_KEY]);
       if (raw) watchState = JSON.parse(raw);
+      const flat = await redisCmd(['HGETALL', WEEKLY_SENDS_KEY]);
+      if (Array.isArray(flat)) {
+        weeklyRecords = {};
+        for (let i = 0; i + 1 < flat.length; i += 2) weeklyRecords[flat[i]] = JSON.parse(flat[i + 1]);
+      }
     } catch { /* 読めなければ null のまま（**推測しない**） */ }
   }
 
@@ -172,6 +199,10 @@ export async function collectMarketingOverview({ apiKey, redisCmd, env = process
     akEngaged,
     akBlocked,
     watchState,
+    selectionFinished: finished,
+    weeklyAudienceCount,
+    weeklyRecords,
+    weeklyStats: Array.isArray(weeklyRaw) ? sumCategoryStats(weeklyRaw) : null,
     weeklyEnabled: String((env && env.SENDGRID_WEEKLY_ENABLED) || '').trim() === 'true',
     unavailable,
   });

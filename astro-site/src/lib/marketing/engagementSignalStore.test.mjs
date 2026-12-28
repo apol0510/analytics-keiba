@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import {
   hashEmailForSignal, buildSignalBumps, toHsetArgs, parseHashReply, toTimestampMap,
   createEngagementSignalStore, emptySignals, EngagementSignalError,
-  SIGNAL_KEY, META_FIELD, EMAIL_HASH_RE,
+  SIGNAL_KEY, META_FIELD, META_SAMPLE, EMAIL_HASH_RE,
 } from './engagementSignalStore.js';
 
 const NOW = Date.UTC(2026, 7, 10, 3, 0);
@@ -90,7 +90,7 @@ function fakeRedis() {
 
 test('1 バッチで送るコマンドはごく少数（webhook を遅くしない）', async () => {
   const r = fakeRedis();
-  const store = createEngagementSignalStore({ redisCmd: r.cmd });
+  const store = createEngagementSignalStore({ redisCmd: r.cmd, random: () => 0 });
   const events = [];
   for (let i = 0; i < 50; i += 1) {
     events.push({ eventType: 'open', emailHash: hashOf(`u${i}@example.com`), eventAtMs: NOW });
@@ -105,7 +105,7 @@ test('1 バッチで送るコマンドはごく少数（webhook を遅くしな�
 
 test('記録開始時刻と最初の開封は HSETNX（後から書き換えない）', async () => {
   const r = fakeRedis();
-  const store = createEngagementSignalStore({ redisCmd: r.cmd });
+  const store = createEngagementSignalStore({ redisCmd: r.cmd, random: () => 0 });
   await store.record({
     events: [{ eventType: 'open', emailHash: hashOf('a@example.com'), eventAtMs: NOW }],
     receivedAtMs: NOW,
@@ -113,13 +113,36 @@ test('記録開始時刻と最初の開封は HSETNX（後から書き換えな�
   const nx = r.calls.filter((c) => c[0] === 'HSETNX').map((c) => c[2]);
   assert.ok(nx.includes(META_FIELD.STARTED_AT));
   assert.ok(nx.includes(META_FIELD.FIRST_OPEN_AT));
-  const set = r.calls.filter((c) => c[0] === 'HSET' && c[1] === SIGNAL_KEY.META).map((c) => c[2]);
+  const set = r.calls.filter((c) => c[0] === 'HSET' && c[1] === SIGNAL_KEY.META).flatMap((c) => c.slice(2));
   assert.ok(set.includes(META_FIELD.LAST_EVENT_AT));
+});
+
+test('開始時刻が記録済みなら HSETNX を出さない（HSET の返り値 0 = 新しい項目なし）', async () => {
+  const calls = [];
+  const store = createEngagementSignalStore({ redisCmd: async (a) => { calls.push(a); return 0; }, random: () => 0 });
+  await store.record({
+    events: [{ eventType: 'open', emailHash: hashOf('a@example.com'), eventAtMs: NOW }], receivedAtMs: NOW,
+  });
+  assert.deepEqual(calls.map((c) => [c[0], c[1]]), [['HSET', SIGNAL_KEY.OPEN], ['HSET', SIGNAL_KEY.META]]);
+});
+
+test('meta は間引くが、反応（open / click）は 1 件も間引かない', async () => {
+  const r = fakeRedis();
+  const store = createEngagementSignalStore({ redisCmd: r.cmd, random: () => 1 / META_SAMPLE });
+  const out = await store.record({
+    events: [
+      { eventType: 'open', emailHash: hashOf('a@example.com'), eventAtMs: NOW },
+      { eventType: 'click', emailHash: hashOf('b@example.com'), eventAtMs: NOW },
+    ],
+    receivedAtMs: NOW,
+  });
+  assert.equal(out.ok, true);
+  assert.deepEqual(r.calls.map((c) => c[1]), [SIGNAL_KEY.OPEN, SIGNAL_KEY.CLICK]);
 });
 
 test('Redis へ生アドレスを渡さない', async () => {
   const r = fakeRedis();
-  const store = createEngagementSignalStore({ redisCmd: r.cmd });
+  const store = createEngagementSignalStore({ redisCmd: r.cmd, random: () => 0 });
   await store.record({
     events: [{ eventType: 'open', emailHash: hashOf('himitsu@example.com'), eventAtMs: NOW }],
     receivedAtMs: NOW,
@@ -142,7 +165,7 @@ test('書き込みが落ちても例外を投げない（webhook を落とさな
 
 test('反応イベントが 1 件も無ければ hash へは書かない', async () => {
   const r = fakeRedis();
-  const store = createEngagementSignalStore({ redisCmd: r.cmd });
+  const store = createEngagementSignalStore({ redisCmd: r.cmd, random: () => 0 });
   await store.record({
     events: [{ eventType: 'delivered', emailHash: hashOf('a@example.com'), eventAtMs: NOW }],
     receivedAtMs: NOW,

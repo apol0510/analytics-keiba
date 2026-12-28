@@ -63,6 +63,7 @@ export const PAYPAL_PLAN_IDS = Object.freeze({
     'premium-nankan': 'P-34226589BA0629739NLIDMPQ',
     'premium-annual': 'P-2H627640LB4938523NLLQSOY', // 年額（2026-10-20 MK が setup --apply で作成・YEAR×1・¥49,800・ACTIVE を read-only で照合）
     'premium-annual-light': 'P-8SC81909AJ476194TNLLQSPA', // 年額 Light 会員特典（同上・YEAR×1・¥44,820）
+    'light': 'P-337274263H745320LNMV6XPI', // Light 月額（2026-12-24 Paddle 閉鎖に伴い作成・MKD-0204・MONTH×1・¥4,980・無期限）
   }),
 });
 
@@ -81,15 +82,26 @@ export const ANNUAL_SUBSCRIPTION_PLANS = Object.freeze([
   }),
 ]);
 
-/** 定期課金で売る全商品（月額 3 本は stripePlans が正本・年額 2 本）。買い切りは含めない（銀行振込だけ） */
+/**
+ * Light 月額（2026-12-23 MK 決定 MKD-0198「AK4980円はクレジット決済にしたい」）。2026-12-24 から受付は PayPal（Paddle 閉鎖・MKD-0204）。
+ * 会員に付けるプランは Light（tier: 'Light'）。ほかの商品は Premium。
+ */
+export const LIGHT_SUBSCRIPTION_PLAN = Object.freeze({
+  id: 'light', label: 'Light（自動更新）', tier: 'Light', amountYen: 4980, interval: 'MONTH', months: 1, planType: 'Monthly',
+  venues: Object.freeze(['jra', 'nankan']), bankProductName: 'Light',
+});
+
+/** 定期課金で売る全商品（Premium 月額 3 本は stripePlans が正本・年額 2 本・Light 月額）。買い切りは含めない（銀行振込だけ） */
 export const SUBSCRIPTION_PLANS = Object.freeze([
   ...STRIPE_PLANS.map((p) => Object.freeze({ ...p, interval: 'MONTH', months: 1, planType: 'Monthly' })),
   ...ANNUAL_SUBSCRIPTION_PLANS,
+  LIGHT_SUBSCRIPTION_PLAN,
 ]);
 export function subscriptionPlanById(id) {
   return SUBSCRIPTION_PLANS.find((p) => p.id === String(id || '')) || null;
 }
 export const isAnnualPlan = (plan) => plan?.planType === 'Annual';
+export const isLightPlan = (plan) => plan?.tier === 'Light';
 /** 買い切りは銀行振込だけ（2026-10-20 MK 決定）。定期課金・カードの申込では必ずこの理由で断る */
 export const LIFETIME_BANK_ONLY = 'lifetime_bank_transfer_only';
 
@@ -113,6 +125,34 @@ const ENDED_STATUSES = new Set(['CANCELLED', 'EXPIRED']);
 export const CANCELLABLE_STATUSES = Object.freeze(['APPROVED', 'ACTIVE', 'SUSPENDED']);
 
 export const memberKey = (recordId) => `ak:paypal:sub:member:${recordId}`;
+
+/**
+ * 二重課金の防止（MKD-0212・MKD-0213「承認待ちの古い申込みについて、2時間経過後やプラン変更時にも重複課金が発生しない」）。
+ * 1 人の会員が請求されうる購読（APPROVED / ACTIVE / SUSPENDED。承認待ち APPROVAL_PENDING も承認されればこれになる）は最大 1 件。
+ *   - supersededKey: 新しい申込に置き換えた古い購読の印（値は recordId）。新しい購読を作る前に書く。
+ *     この印の購読が承認・請求されたら、Webhook / 戻り先が権限に触れずに即時解約し、請求済みなら返金する。
+ *   - replacesKey: 承認済みで最初の請求前の購読（請求を後ろへずらした申込）を別の商品へ替えるとき、新しい購読 → 古い購読。
+ *     新しい購読が承認された時点で古い購読を解約する（承認されないまま放置されても、元の自動更新は残る）。
+ */
+export const supersededKey = (subscriptionId) => `ak:paypal:sub:superseded:${subscriptionId}`;
+export const replacesKey = (subscriptionId) => `ak:paypal:sub:replaces:${subscriptionId}`;
+/** 二重の購読の返金を 1 回だけにする印（売上 ID ごと）*/
+export const duplicateRefundKey = (saleId) => `ak:paypal:sub:dup-refund:${saleId}`;
+/** 二重の購読を解約したときの status_change_note（退会の印とは別・退会扱いにしない）*/
+export const DUPLICATE_CANCEL_NOTE = 'ak_duplicate_subscription';
+/** 請求されうる購読の状態（承認済み以降。LIVE_STATUSES と同じ）*/
+export const CHARGEABLE_STATUSES = LIVE_STATUSES;
+
+/**
+ * 二重の購読の返金対象の売上（純粋）。購読の取引一覧から、完了した売上だけを返す（一部返金済み・返金済みは除く）。
+ * @param {Array<object>} transactions GET /v1/billing/subscriptions/{id}/transactions の transactions
+ * @returns {string[]} 売上 ID
+ */
+export function refundableSaleIds(transactions = []) {
+  return (Array.isArray(transactions) ? transactions : [])
+    .filter((t) => String(t?.status || '') === 'COMPLETED' && /^[A-Z0-9]{6,40}$/.test(String(t?.id || '')))
+    .map((t) => String(t.id));
+}
 
 /**
  * PayPal に出す Plan の名前・説明（2026-10-15 MK 確定の許可リストだけ。Stripe の productName には依存しない）。
@@ -155,7 +195,7 @@ export function planFromPaypalPlanId(paypalPlanId, mode, ids = PAYPAL_PLAN_IDS) 
 }
 
 /** custom_id の商品コード（決済会社へ会場名・商品 ID を渡さない）*/
-export const PAYPAL_PLAN_CODES = Object.freeze({ 'premium': 'A', 'premium-jra': 'J', 'premium-nankan': 'N', 'premium-annual': 'Y', 'premium-annual-light': 'L' });
+export const PAYPAL_PLAN_CODES = Object.freeze({ 'premium': 'A', 'premium-jra': 'J', 'premium-nankan': 'N', 'premium-annual': 'Y', 'premium-annual-light': 'L', 'light': 'S' });
 const PLAN_BY_CODE = Object.freeze(Object.fromEntries(Object.entries(PAYPAL_PLAN_CODES).map(([id, c]) => [c, id])));
 /** custom_id の後ろ半分 → 内部の商品 ID。旧形式（商品 ID そのまま・2026-10-15 以前の購読）も読む。それ以外は null */
 export function planIdFromCustomCode(code) {
@@ -170,14 +210,19 @@ export const customIdOf = (recordId, planId) => {
 };
 
 /** 購読の作成本文（POST /v1/billing/subscriptions） */
-export function buildSubscriptionBody({ planId, recordId, origin, mode, ids = PAYPAL_PLAN_IDS }) {
+export function buildSubscriptionBody({ planId, recordId, origin, mode, ids = PAYPAL_PLAN_IDS, startTime = null }) {
   const plan = subscriptionPlanById(planId);
   if (!plan) throw Object.assign(new Error('invalid_plan'), { code: 'invalid_plan' });
   if (!RECORD_RE.test(String(recordId || ''))) throw Object.assign(new Error('invalid_record'), { code: 'invalid_record' });
   const paypalPlanId = paypalPlanIdFor(plan.id, mode, ids);
   if (!paypalPlanId) throw Object.assign(new Error('plan_not_configured'), { code: 'plan_not_configured' });
+  if (startTime !== null && !(typeof startTime === 'string' && ISO_UTC_RE.test(startTime))) {
+    throw Object.assign(new Error('invalid_start_time'), { code: 'invalid_start_time' });
+  }
   return {
     plan_id: paypalPlanId,
+    // 支払い済みの期間が残る会員は、その期間が終わってから最初の請求（deferredStartFor・MKD-0212）
+    ...(startTime ? { start_time: startTime } : {}),
     custom_id: customIdOf(recordId, plan.id),
     application_context: {
       brand_name: PAYMENT_BASE_NAME,
@@ -211,6 +256,8 @@ export function snapshotPaypalSubscription(s) {
       ? { currency: String(lp.amount?.currency_code || ''), amount: Number(lp.amount?.value), time: at }
       : null,
     memberWithdrawal: String(o.status_change_note || '') === MEMBER_WITHDRAWAL_NOTE,
+    startTime: (() => { const t = o.start_time ? new Date(o.start_time) : null; return t && !Number.isNaN(t.getTime()) ? t : null; })(),
+    createTime: (() => { const t = o.create_time ? new Date(o.create_time) : null; return t && !Number.isNaN(t.getTime()) ? t : null; })(),
   };
 }
 
@@ -312,6 +359,12 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
         return { action: 'conflict', reason: 'not_eligible', plan };
       }
     }
+    // Light（Paddle と同じ基準・2026-12-24）: 有効な有料 Premium を Light へ下げない・期限のない Light を月額に変えない
+    if (isLightPlan(plan)) {
+      if (hasValidPaidPremium(f, now)) return { action: 'conflict', reason: 'existing_paid_membership', plan };
+      if (tier === 'light' && String(f.Status || '').trim().toLowerCase() === 'active'
+        && isPermanentMembership({ planType: f.PlanType, expiration: f['有効期限'] })) return { action: 'conflict', reason: 'existing_lifetime', plan };
+    }
     const planType = String(f.PlanType || '').trim().toLowerCase();
     const status = String(f.Status || '').trim().toLowerCase();
     if (isPremiumTier && planType === 'lifetime' && status === 'active') return { action: 'conflict', reason: 'existing_lifetime', plan };
@@ -323,7 +376,7 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
   }
 
   const out = {
-    'プラン': 'Premium',
+    'プラン': plan.tier || 'Premium',
     PlanType: plan.planType || 'Monthly',
     Status: 'active',
     '有効期限': expiration,
@@ -331,20 +384,24 @@ export function decidePaypalSubscriptionSync({ fields = {}, sub, mode, ownedSubI
     PaymentMethod: PAYMENT_METHOD,
   };
   if (!owned) {
+    // 銀行振込・Paddle でお支払い済みの Light の日数が残っていれば縮めない（Paddle と同じ）
+    const current = String(f['有効期限'] || '').trim();
+    if (isLightPlan(plan) && normalizePlan(String(f['プラン'] || '')) === 'light' && !isTruthy(f.WithdrawalRequested)
+      && /^\d{4}-\d{2}-\d{2}$/.test(current) && current > expiration) out['有効期限'] = current;
     out.PaidAt = now.toISOString();
     out.CancelledAt = null;
     out.WithdrawalRequested = false;
     out.WithdrawalDate = null;
     out.WithdrawalReason = null;
   }
-  return { action: 'write', reason: owned ? 'renewed' : 'attached', fields: out, plan, newlyAttached: !owned, expiration };
+  return { action: 'write', reason: owned ? 'renewed' : 'attached', fields: out, plan, newlyAttached: !owned, expiration: out['有効期限'] };
 }
 
 /**
  * 申込を作ってよいか（作成前の判定。反映時の decidePaypalSubscriptionSync と同じ基準で先に止める）
  * @returns {{ ok: true, plan } | { ok: false, code }}
  */
-export function decidePaypalSubscriptionPurchase({ planId, fields = {}, ownedSubLive = false, now = new Date() }) {
+export function decidePaypalSubscriptionPurchase({ planId, fields = {}, ownedSubLive = false, now = new Date(), startAt = null }) {
   if (String(planId || '') === 'premium-lifetime') return { ok: false, code: LIFETIME_BANK_ONLY };
   const plan = subscriptionPlanById(planId);
   if (!plan) return { ok: false, code: 'invalid_plan' };
@@ -357,13 +414,76 @@ export function decidePaypalSubscriptionPurchase({ planId, fields = {}, ownedSub
   }
   const probe = decidePaypalSubscriptionSync({
     fields,
-    sub: { id: 'I-PROBE00000000', status: 'ACTIVE', paypalPlanId: 'P-PROBE', recordId: null, planId: plan.id, lastPayment: { currency: 'JPY', amount: plan.amountYen, time: now } },
+    // 請求を後ろへずらす申込（deferredStartFor）は、最初の請求の時点で反映できるかを確かめる（その時点では今の期間は終わっている）
+    sub: { id: 'I-PROBE00000000', status: 'ACTIVE', paypalPlanId: 'P-PROBE', recordId: null, planId: plan.id, lastPayment: { currency: 'JPY', amount: plan.amountYen, time: startAt || now } },
     mode: 'probe',
-    now,
+    now: startAt || now,
     ids: { probe: { [plan.id]: 'P-PROBE' } },
   });
   if (probe.action === 'conflict') return { ok: false, code: 'already_premium' };
   return { ok: true, plan };
+}
+
+/**
+ * 請求を後ろへずらす申込の鍵（作成した購読 ID と作成時刻）。承認前・最初の請求前の二重申込みを止めるのに使う（MKD-0212）。
+ * 値は `I-…|作成時刻ms|商品ID`。memberKey（最初の請求の反映時に書く）とは別。
+ */
+export const pendingKey = (recordId) => `ak:paypal:sub:pending:${recordId}`;
+/** 承認待ち（APPROVAL_PENDING）の申込を同じ承認リンクで出し直してよい時間（PayPal の承認リンクの有効時間より短く）*/
+export const PENDING_REUSE_MS = 2 * 60 * 60 * 1000;
+export const pendingValue = (subscriptionId, atMs, planId) => `${subscriptionId}|${atMs}|${planId}`;
+export const parsePendingValue = (v) => {
+  const [id, ms, planId = ''] = String(v || '').split('|');
+  const at = Number(ms);
+  return isSubscriptionId(id) && Number.isFinite(at) ? { id, at, planId } : null;
+};
+
+const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const MONTHLY_DEFERRABLE = Object.freeze(['premium', 'premium-jra', 'premium-nankan', 'light']);
+/** `有効期限` に猶予 2 日を含めて書く決済（paddleSubscriptionCore・decidePaypalSubscriptionSync・Stripe 月額）*/
+const CARD_GRACE_METHODS = Object.freeze(['paddle', 'paypal', 'stripe']);
+
+/**
+ * 支払い済みの期間が残る会員の最初の請求日時（MKD-0212「現在の有効期限満了後からPayPalの課金が始まるように」）。
+ *
+ * 対象: 月額の商品（Premium 月額 3 本・Light 月額）を、同じ種類（Premium→Premium / Light→Light）の有効な有料会員が申し込むとき。
+ *   - Status=active・退会の申出なし・PlanType が月額／年額（買い切りは対象外＝申込自体を断る既存の判定のまま）
+ *   - `有効期限`（YYYY-MM-DD・JST の暦日・その日の終わりまで利用可）が今日以降
+ * 最初の請求:
+ *   - カードの定期課金（Paddle・PayPal・Stripe）の会員: `有効期限` の日の 0:00 JST。カードの `有効期限` は支払い済み期間の終わり + 猶予 2 日
+ *     なので、その日はもう支払い済みの期間ではない（重ならない）。反映（Webhook）が `有効期限` の日のうちに届くので途切れない。
+ *   - それ以外（銀行振込など・`有効期限` が支払い済みの最終日）: `有効期限` の翌日 0:00 JST（重ならない）。
+ * Light → Premium のような上位への切替・無料会員・期限切れの方は今すぐ請求（null）。PayPal の start_time は未来の時刻だけ受けるので、
+ * 開始が 1 時間以内に迫っていれば今すぐ請求に倒す（どちらでも重ならない）。
+ * @returns {{ startTime: string, startYmd: string } | null}
+ */
+export function deferredStartFor({ planId, fields = {}, now = new Date() } = {}) {
+  if (!MONTHLY_DEFERRABLE.includes(String(planId || ''))) return null;
+  const plan = subscriptionPlanById(planId);
+  if (!plan) return null;
+  const f = fields || {};
+  if (isTruthy(f.WithdrawalRequested)) return null;
+  if (String(f.Status || '').trim().toLowerCase() !== 'active') return null;
+  if (!['monthly', 'annual'].includes(String(f.PlanType || '').trim().toLowerCase())) return null;
+  const tier = normalizePlan(String(f['プラン'] || ''));
+  const sameKind = isLightPlan(plan) ? tier === 'light' : PREMIUM_TIERS.includes(tier);
+  if (!sameKind) return null;
+  const ymd = String(f['有効期限'] || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const end = endOfJstDayMs(ymd);
+  if (end === null || end < now.getTime()) return null;
+  const cardGrace = CARD_GRACE_METHODS.includes(String(f.PaymentMethod || '').trim().toLowerCase());
+  const startYmd = cardGrace ? ymd : plusDays(ymd, 1);
+  const startMs = new Date(`${startYmd}T00:00:00+09:00`).getTime();
+  if (startMs <= now.getTime() + 60 * 60 * 1000) return null;
+  const startTime = new Date(startMs).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return { startTime, startYmd };
+}
+
+/** 戻り先の表示: 承認済みで最初の請求がまだ先の購読（請求を後ろへずらした申込）か */
+export function isScheduledSubscription(sub, now = new Date()) {
+  return Boolean(sub && ['APPROVED', 'ACTIVE'].includes(sub.status) && !sub.lastPayment
+    && sub.startTime && sub.startTime.getTime() > now.getTime() + 60 * 60 * 1000);
 }
 
 /** 退会してよいか（純粋）*/

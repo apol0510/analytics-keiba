@@ -68,7 +68,7 @@ const makeHandler = (activeProvider = ACTIVE_SUBSCRIPTION_PROVIDER) => async (ev
     // 未ログインの申込: 戻り先でこのブラウザだけが状態を確認できる短命の鍵（購読 ID・会員 ID に署名・HttpOnly）。
     // 鍵を出せなくても申込は止めない（戻り先はログインの案内になるだけ）。会員 ID はお客様へ返さない
     const returnCookie = r.guest && !e2e ? returnCookieFor({ env, subscriptionId: r.subscriptionId, recordId: r.recordId }) : null;
-    console.log(JSON.stringify({ event: 'monthly_checkout_created', provider: r.provider, plan: String(body.plan || ''), guest: r.guest === true, returnKey: Boolean(returnCookie) }));
+    console.log(JSON.stringify({ event: 'monthly_checkout_created', provider: r.provider, plan: String(body.plan || ''), guest: r.guest === true, returnKey: Boolean(returnCookie), deferred: Boolean(r.startYmd), reused: r.reused === true }));
     // price（請求される額・特別価格の有無）も返す: 料金ページの「通常価格になります」の案内と GA4 begin_checkout の金額に使う（2026-11-27）
     return json(200, returnCookie ? { ...headers, 'Set-Cookie': returnCookie } : headers, checkoutResponseBody(r));
   } catch (e) {

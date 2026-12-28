@@ -100,6 +100,14 @@ export function isSelectionExitDisabled(env = process.env) {
   return String((env && env[EXIT_DISABLE_ENV]) || '').trim().toLowerCase() === 'true';
 }
 
+/** 選別の最終配信の時刻（env）。**これを過ぎたら選別 list には何も送らない** */
+export const SELECTION_ENDS_AT_ENV = 'SENDGRID_SELECTION_ENDS_AT';
+/** 選別が終わったか。時刻が読めなければ**終わっていない扱い**（外す処理を続ける） */
+export function isSelectionFinished(env = process.env, nowMs = Date.now()) {
+  const ms = Date.parse(String((env && env[SELECTION_ENDS_AT_ENV]) || ''));
+  return Number.isFinite(ms) && nowMs > ms;
+}
+
 const normalize = (v) => String(v || '').trim().toLowerCase();
 
 /**

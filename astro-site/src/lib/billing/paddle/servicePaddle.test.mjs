@@ -441,7 +441,7 @@ test('webhook: AK の event（ak_* の印・印なしで照会しても AK）は
 
 test('決済ページ /pay/: svc=kl|hibi は /r/<svc>/complete・閉じたら /r/<svc>/cancel・`_redirects` で各サービスへ・画面の文言は増やさない', () => {
   const TOKEN = 'live_0123456789abcdef0123456789a';
-  const h = renderPayPage({ paddleClientToken: TOKEN });
+  const h = renderPayPage({ paddleClientToken: TOKEN, subscriptions: true }); // AK の受付状態に依らず委譲の表示を確かめる
   assert.match(h, /"kl":\{"complete":"\/r\/kl\/complete","cancel":"\/r\/kl\/cancel"\}/);
   assert.match(h, /"hibi":\{"complete":"\/r\/hibi\/complete","cancel":"\/r\/hibi\/cancel"\}/);
   assert.match(h, /Object\.prototype\.hasOwnProperty\.call\(routes, sv\)/);
@@ -449,7 +449,7 @@ test('決済ページ /pay/: svc=kl|hibi は /r/<svc>/complete・閉じたら /r
   assert.match(h, /checkout\.closed' && !completed\) location\.href = svc\.cancel/);
   assert.doesNotMatch(h, /keiba-live|keibanahibi/, 'サービスのドメインはページに出さない（302 は _redirects）');
   const strip = (x) => x.replace(/<script>[\s\S]*<\/script>/, '');
-  assert.equal(strip(h), strip(renderPayPage({ paddleClientToken: TOKEN, services: false })), '本文は同じ（文言を増やさない）');
+  assert.equal(strip(h), strip(renderPayPage({ paddleClientToken: TOKEN, subscriptions: true, services: false })), '本文は同じ（文言を増やさない）');
   const redirects = buildFiles({ paddleClientToken: TOKEN })._redirects;
   for (const r of SERVICE_ROUTES) assert.ok(redirects.includes(`${r.from}  ${r.to}  ${r.status}\n`), r.from);
 });
