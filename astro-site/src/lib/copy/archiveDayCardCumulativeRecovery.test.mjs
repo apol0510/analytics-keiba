@@ -160,13 +160,17 @@ function withAddedDay(archive, date, venue) {
 }
 
 test('新しい開催結果を足しても、それより前の開催日の値は変わらない・新しい日の値が上部の月間回収率になる・他の月は変わらない', () => {
-  for (const [name, archive, calc, venue] of MARKETS()) {
-    const latest = archive.map((e) => e.date).sort().at(-1);
-    const [y, m] = latest.split('-');
+  for (const [name, fullArchive, calc, venue] of MARKETS()) {
+    const latest = fullArchive.map((e) => e.date).sort().at(-1);
+    const [y, m, d] = latest.split('-');
+    // 足す日は「最新の開催日の翌日」。最新日が月末なら、その日を外して同じ日付で足す（固定の日付だと、その日の実結果が入った時点で落ちる）
+    const isMonthEnd = Number(d) === new Date(Date.UTC(Number(y), Number(m), 0)).getUTCDate();
+    const archive = isMonthEnd ? fullArchive.filter((e) => e.date !== latest) : fullArchive;
+    const addedDate = isMonthEnd ? latest : `${y}-${m}-${String(Number(d) + 1).padStart(2, '0')}`;
     const prevYm = monthsOf(archive).filter((ym) => ym < `${y}-${m}`).at(-1);
     const before = calc(archive, y, m);
     const prevBefore = calc(archive, ...prevYm.split('-'));
-    const added = withAddedDay(archive, `${y}-${m}-28`, venue);
+    const added = withAddedDay(archive, addedDate, venue);
     const after = calc(added, y, m);
     assert.equal(after.keys.length, before.keys.length + 1, `${name}: 追加した日`);
     assert.deepEqual(after.cumulative.slice(0, -1).map(after.fmt), before.cumulative.map(before.fmt), `${name}: 前の開催日の値が変わった`);
