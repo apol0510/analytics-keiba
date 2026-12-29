@@ -46,7 +46,8 @@ const MARKETS = {
   },
   jra: {
     archive: 'archiveResultsJra.json',
-    tickRoots: [join(VAN, 'market-ticks', 'warm'), join(VAN, 'market-ticks', 'hot')],
+    // 開催後は hot → warm → archive/<年> と圧縮して移る。archive を読まないと過去の開催が黙って欠ける
+    tickRoots: [join(VAN, 'market-ticks', 'archive'), join(VAN, 'market-ticks', 'warm'), join(VAN, 'market-ticks', 'hot')],
     venue: { '01': '札幌', '02': '函館', '03': '福島', '04': '新潟', '05': '東京', '06': '中山', '07': '中京', '08': '京都', '09': '阪神', 10: '小倉' },
   },
 };
@@ -149,40 +150,54 @@ function tickFile(dir, spec) {
   return null;
 }
 
+/** 開催日ごとの tick ディレクトリ。日付は置き場所の直下か <年>/ の下にある。同じレースが複数にあれば後の置き場所を使う */
+export function tickDateDirs(roots) {
+  const byDate = new Map();
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    const years = readdirSync(root).filter((n) => /^\d{4}$/.test(n)).map((n) => join(root, n));
+    for (const base of [root, ...years]) {
+      for (const date of readdirSync(base)) if (/^\d{4}-\d{2}-\d{2}$/.test(date)) byDate.set(date, [...(byDate.get(date) || []), join(base, date)]);
+    }
+  }
+  return [...byDate].sort(([a], [b]) => a.localeCompare(b));
+}
+
 /** 判定時刻のオッズを読む。判定時刻より前の観測が無い／古いレースは対象外にする */
 function loadMarket(market) {
   const out = new Map();
   const stats = { tickRaces: 0, noDecisionSnapshot: 0, staleSnapshot: 0 };
-  for (const root of MARKETS[market].tickRoots) {
-    if (!existsSync(root)) continue;
-    for (const date of readdirSync(root).sort()) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-      for (const raceId of readdirSync(join(root, date))) {
-        const dir = join(root, date, raceId);
-        const exactaFile = tickFile(dir, '0B34');
-        const winFile = tickFile(dir, '0B31');
-        if (!exactaFile || !winFile) continue;
-        stats.tickRaces += 1;
-        const raw = readTicks(exactaFile);
-        const start = Date.parse(raw.find((t) => t.race_start_at)?.race_start_at);
-        if (!Number.isFinite(start)) { stats.noDecisionSnapshot += 1; continue; }
-        const decisionMs = start - DECISION_LEAD_MIN * 60000;
-        const shape = (rows, betType, norm) => rows.filter((t) => t.bet_type === betType).map((t) => ({
-          selection: norm(t.selection),
-          odds: Number(t.odds),
-          ok: t.odds_status === 'ok',
-          observedAt: Date.parse(t.observed_at),
-        }));
-        const exactaRows = shape(raw, 'exacta', (s) => s.split('>').map(Number).join('>'));
-        const before = exactaRows.filter((t) => t.observedAt <= decisionMs);
-        if (!before.length) { stats.noDecisionSnapshot += 1; continue; }
-        if (decisionMs - Math.max(...before.map((t) => t.observedAt)) > MAX_ODDS_AGE_MIN * 60000) { stats.staleSnapshot += 1; continue; }
-        const exacta = asOfOdds(exactaRows, decisionMs);
-        const win = asOfOdds(shape(readTicks(winFile), 'win', (s) => String(Number(s))), decisionMs);
-        const venue = MARKETS[market].venue[raceId.split('-')[3]];
-        const number = Number(raceId.split('-')[4]);
-        if (venue) out.set(raceKey(date, venue, number), { decisionMs, exacta, win });
+  for (const [date, dateDirs] of tickDateDirs(MARKETS[market].tickRoots)) {
+    const raceDirs = new Map();
+    for (const base of dateDirs) {
+      for (const raceId of readdirSync(base)) {
+        const dir = join(base, raceId);
+        if (tickFile(dir, '0B34') && tickFile(dir, '0B31')) raceDirs.set(raceId, dir);
       }
+    }
+    for (const [raceId, dir] of raceDirs) {
+      const exactaFile = tickFile(dir, '0B34');
+      const winFile = tickFile(dir, '0B31');
+      stats.tickRaces += 1;
+      const raw = readTicks(exactaFile);
+      const start = Date.parse(raw.find((t) => t.race_start_at)?.race_start_at);
+      if (!Number.isFinite(start)) { stats.noDecisionSnapshot += 1; continue; }
+      const decisionMs = start - DECISION_LEAD_MIN * 60000;
+      const shape = (rows, betType, norm) => rows.filter((t) => t.bet_type === betType).map((t) => ({
+        selection: norm(t.selection),
+        odds: Number(t.odds),
+        ok: t.odds_status === 'ok',
+        observedAt: Date.parse(t.observed_at),
+      }));
+      const exactaRows = shape(raw, 'exacta', (s) => s.split('>').map(Number).join('>'));
+      const before = exactaRows.filter((t) => t.observedAt <= decisionMs);
+      if (!before.length) { stats.noDecisionSnapshot += 1; continue; }
+      if (decisionMs - Math.max(...before.map((t) => t.observedAt)) > MAX_ODDS_AGE_MIN * 60000) { stats.staleSnapshot += 1; continue; }
+      const exacta = asOfOdds(exactaRows, decisionMs);
+      const win = asOfOdds(shape(readTicks(winFile), 'win', (s) => String(Number(s))), decisionMs);
+      const venue = MARKETS[market].venue[raceId.split('-')[3]];
+      const number = Number(raceId.split('-')[4]);
+      if (venue) out.set(raceKey(date, venue, number), { decisionMs, exacta, win });
     }
   }
   return { byRace: out, stats };

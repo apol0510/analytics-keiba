@@ -53,4 +53,4 @@ node scripts/verify-ev-filter.mjs --market jra --out /tmp/ev-jra.json
 node scripts/verify-ev-filter.mjs --prereg docs/prereg/ak-ev-filter-jra-v1.json --ledger /path/ledger.jsonl
 ```
 
-前提は `keiba-data-shared` の checkout（`--shared`）と `~/keiba-van-export` の market tick。ledger とオッズは git に入れない。
+前提は `keiba-data-shared` の checkout（`--shared`）と `~/keiba-van-export` の market tick。tick は開催後に hot → warm → `archive/<年>` へ移るので、3 か所とも読む。ledger とオッズは git に入れない。

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   asOfOdds, exactaProbs, fitConditionalLogit, fitLambda, forwardVerdict, selectTickets,
   settleTickets, summarize, ticketEvs, winProbs, zscore,
 } from './evFilter.js';
-import { buildSpecs, chooseOnDev, MIN_DEV_RACES } from '../../../scripts/verify-ev-filter.mjs';
+import { buildSpecs, chooseOnDev, MIN_DEV_RACES, tickDateDirs } from '../../../scripts/verify-ev-filter.mjs';
 
 const tick = (selection, odds, observedAt, ok = true) => ({ selection, odds, observedAt, ok });
 
@@ -97,4 +99,17 @@ test('事前登録の規則は検証した格子の 1 つで、顧客表示は�
   assert.equal(prereg.customerDisplay, false);
   assert.ok(buildSpecs().some((s) => JSON.stringify(s) === JSON.stringify(prereg.rule)));
   assert.equal(buildSpecs().length, 36);
+});
+
+test('開催後に archive/<年> へ移った tick も、warm・hot と合わせて日付順に読む', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ev-ticks-'));
+  try {
+    const dirs = ['archive/2026/2026-11-07', 'archive/2026/2026-12-26', 'hot/2026-12-27', 'hot/2026-12-26', 'hot/state'];
+    for (const d of dirs) mkdirSync(join(root, d), { recursive: true });
+    const found = tickDateDirs(['archive', 'warm', 'hot'].map((d) => join(root, d)));
+    assert.deepEqual(found.map(([date]) => date), ['2026-11-07', '2026-12-26', '2026-12-27']);
+    assert.deepEqual(found[1][1], [join(root, 'archive/2026/2026-12-26'), join(root, 'hot/2026-12-26')]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
