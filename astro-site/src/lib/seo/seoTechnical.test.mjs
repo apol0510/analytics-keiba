@@ -2,7 +2,7 @@
  * seoTechnical.test.mjs — 2026-09-28 の技術 SEO 監査で直したものが戻らないよう固定する
  *   node --test src/lib/seo/*.test.mjs
  *
- * MK 2026-12-07: 7/31 版へ回帰。トップの title は 7/31 版（「AI競馬予想で投資効率を最大化」）、南関無料予想から
+ * MK 2026-12-07: 7/31 版へ回帰。トップの title は 2026-12-30 に検索語の入った形へ（見出しは 7/31 版）、南関無料予想から
  * 過去予想一覧へのリンクは 7/31 版の /free-prediction/archive/（ページ自身の 301 で開催日別一覧へ）を期待する形にした。
  * コース攻略ページの canonical（末尾スラッシュ）は URL の正しさの検査なので変えていない。
  */
@@ -96,11 +96,11 @@ test('旧 南関無料予想アーカイブは後継の開催日別一覧へ 301
   assert.match(read('src/pages/free-prediction/nankan/archive.astro'), /export const prerender = true;/);
 });
 
-test('トップの title・説明は 7/31 版（「AI競馬予想で投資効率を最大化」・説明に中央競馬・地方競馬・AI）', () => {
-  // 7/31 版の title に戻す（2026-09-28 の検索語寄せの title は 7/31 版に無い）。説明文には検索語を残す
+test('トップの title に中央・南関の検索語、説明に中央競馬・地方競馬・AI・的中率（7/31 版の実績の句はそのまま）', () => {
+  // 「南関東競馬予想」が 8 位だった 2026-09-30〜11-05 と同じ title（docs/measurements/SEARCH_DROP_2026_12.md）
   const m = read('src/pages/index.astro').match(/<BaseLayout title="([^"]+)" description=\{`([^`]+)`\}/);
   assert.ok(m);
-  assert.equal(m[1], 'AI競馬予想で投資効率を最大化');
+  assert.equal(m[1], '中央競馬・南関競馬のAI予想｜無料予想・的中実績');
   for (const w of ['中央競馬', '地方競馬', 'AI', '的中率']) assert.ok(m[2].includes(w), w);
   // MK 2026-12-07 完全回帰: 7/31 版の説明は「的中率87%、回収率156%を実現」。的中率はアーカイブから数える。
   //   回収率は表示方式（lib/results/recoveryMode.js・MK の回答待ち）の句で、既定（出さない）では入らない
