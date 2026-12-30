@@ -5,8 +5,8 @@
  * - 入口は SSR ＋ setPublicCdnCache（Function を増やさない）・重賞は prerender
  * - 事実（日付・距離・競馬場）がリポジトリのデータと一致する
  *
- * MK 2026-12-07: 7/31 版へ回帰。入口ページ（/free/nankan/<venue>/）と重賞ページ（/jushou/<slug>/）は 7/31 版に無いので、
- * 7/31 版の無料予想（/free-prediction/nankan/・/free-prediction/）への 301 と、301 先へ内部リンクを張らないことを確かめる形にした。
+ * MK 2026-12-07: 画面は 7/31 版。重賞ページ（/jushou/<slug>/）は 7/31 版の無料予想（/free-prediction/）へ 301。
+ * 2026-12-30: 競馬場の入口ページ（/free/nankan/<venue>/）は検索から来る人の入口として復活。7/31 版の画面からはリンクしない。
  * 的中だけを出す規則・データの事実（日付・距離・前年の的中）の検査は変えていない。
  */
 import { test } from 'node:test';
@@ -92,17 +92,22 @@ test('本番データ: 会場別の見どころは /free/nankan/ と同じ組み
   assert.equal(buildNankanVenueViewpoints('../x', dates[0], ROOT), null);
 });
 
-test('入口ページ: 7/31 版に無いので /free-prediction/nankan/ へ 301（クエリを引き継ぐ・Cookie / 会員判定なし）', () => {
+test('入口ページ: SSR ＋ CDN キャッシュ・Cookie / 会員判定なし・301 が残っていない・リンク先は 7/31 版のページ', () => {
+  const toml = read('netlify.toml');
   for (const h of VENUE_HUBS) {
     const s = read(`src/pages/free/nankan/${h.id}.astro`);
     assert.match(s, /export const prerender = false;/);
-    assert.match(s, /return Astro\.redirect\('\/free-prediction\/nankan\/' \+ Astro\.url\.search, 301\);/);
+    assert.match(s, /setPublicCdnCache\(Astro\)/);
+    assert.equal(toml.includes(`from = "/free/nankan/${h.id}`), false, `${h.id}: netlify.toml の 301 がページより先に効く`);
     for (const w of ['Astro.cookies', 'gatePaidPage', 'verifyPlanAccess']) assert.equal(s.includes(w), false, `${h.id}: ${w}`);
   }
   const body = read('src/components/seo/VenueHubPage.astro');
   for (const w of ['Astro.cookies', 'gatePaidPage', 'verifyPlanAccess', 'AccessControl', "credentials: 'include'", 'searchParams']) {
     assert.equal(body.includes(w), false, w);
   }
+  // 301 になっているページ・終了したキャンペーンへ案内しない
+  for (const w of ['"/free/"', "'/free/'", '/free/nankan/"', '/free/jra/', '/course/compare/', 'PremiumCampaignCard']) assert.equal(body.includes(w), false, w);
+  for (const w of ['/free-prediction/nankan/', '/free-prediction/jra/', '/pricing/']) assert.ok(body.includes(w), w);
 });
 
 test('入口・重賞ページに分母・外れの表示を書かない（共通 A-2）', () => {
@@ -166,7 +171,7 @@ test('重賞: 的中でなければ出さない・開催後は入口に出さな
   assert.match(jushou, /return Astro\.redirect\('\/free-prediction\/' \+ Astro\.url\.search, 301\);/);
 });
 
-test('内部リンク: 7/31 版では入口・重賞ページ（301）へ内部リンクを張らない（トップ・フッター・コース記事）', () => {
+test('内部リンク: 7/31 版の画面から入口・重賞ページへ内部リンクを張らない（トップ・フッター・コース記事）', () => {
   const files = ['src/layouts/BaseLayout.astro', 'src/pages/index.astro',
     ...readdirSync(join(ROOT, 'src/pages/blog/course')).map((f) => `src/pages/blog/course/${f}`)];
   assert.ok(files.length > 20);
@@ -175,6 +180,6 @@ test('内部リンク: 7/31 版では入口・重賞ページ（301）へ内部�
     for (const h of VENUE_HUBS) assert.equal(s.includes(`href="${h.path}"`), false, `${f}: ${h.path}`);
     assert.equal(s.includes('href="/jushou/'), false, `${f}: /jushou/`);
   }
-  // 南関の無料予想（301 先）へはトップから辿れる
+  // 南関の無料予想へはトップから辿れる
   assert.ok(read('src/pages/index.astro').includes('href="/free-prediction/nankan/"'));
 });
