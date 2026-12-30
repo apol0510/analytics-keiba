@@ -160,7 +160,9 @@ function withAddedDay(archive, date, venue) {
 }
 
 test('新しい開催結果を足しても、それより前の開催日の値は変わらない・新しい日の値が上部の月間回収率になる・他の月は変わらない', () => {
-  for (const [name, archive, calc, venue] of MARKETS()) {
+  for (const [name, all, calc, venue] of MARKETS()) {
+    // 足す日（28 日）より前の開催日だけを土台にする。28 日以降の実データが入る月末に、足した日が重なって落ちないように
+    const archive = all.filter((e) => Number(e.date.slice(8, 10)) < 28);
     const latest = archive.map((e) => e.date).sort().at(-1);
     const [y, m] = latest.split('-');
     const prevYm = monthsOf(archive).filter((ym) => ym < `${y}-${m}`).at(-1);
