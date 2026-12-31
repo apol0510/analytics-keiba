@@ -287,6 +287,8 @@ async function handleNewFreeRegistration(base, email, jsonHeaders, authLib) {
 
   // 付随処理はベストエフォート（本体を壊さない）
   try {
+    // step-enroll は SDK ではなく fetch で書くので、fetch を包んで回数の計測と D1 の写しに乗せる（失敗しても登録は止めない）
+    await import('../../src/lib/ops/airtableCallMeter.js').then((m) => m.installAirtableCallMeter({ source: 'auth-user' })).catch(() => false);
     const { enrollSignupOnboarding } = await import('../../src/lib/newsletter/step-enroll.js');
     await enrollSignupOnboarding({
       apiKey: process.env.AIRTABLE_API_KEY,

@@ -41,6 +41,9 @@ exports.handler = async (event, context) => {
       throw new Error('Airtable credentials not configured');
     }
 
+    // fetch を包み、書き込みを回数の計測と D1 の写しに乗せる（失敗しても本処理は止めない）
+    await import('../../src/lib/ops/airtableCallMeter.js').then((m) => m.installAirtableCallMeter({ source: 'migrate-customers-plantype' })).catch(() => false);
+
     console.log('🔄 マイグレーション開始...');
 
     // Airtable APIでCustomersテーブルの全レコードを取得

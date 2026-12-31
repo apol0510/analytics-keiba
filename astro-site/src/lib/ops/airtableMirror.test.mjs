@@ -120,3 +120,43 @@ test('guard: SDK で Airtable へ書く Function は写しを入れている', (
   }
   assert.deepEqual(missing, []);
 });
+
+test('guard: fetch で Airtable へ書く Function は、書く前に fetch を包んでいる（包まないと無料登録の StepEnrollments などが写しに入らない）', () => {
+  const dir = new URL('../../../netlify/functions/', import.meta.url); const missing = []; let checked = 0;
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+    const s = readFileSync(new URL(f, dir), 'utf8');
+    const direct = /api\.airtable\.com/.test(s) && /method:\s*['"](POST|PATCH|PUT|DELETE)/.test(s);
+    const use = direct ? s.search(/\bfetch\(/) : s.search(/newsletter\/step-enroll\.js/);
+    if (use < 0) continue;
+    checked += 1;
+    const wrap = s.indexOf('installAirtableCallMeter({');
+    // ESM は module の先頭の実行で包む。CommonJS は handler の中なので、使う前に呼んでいることまで見る
+    if (wrap < 0 || (/^exports\.handler/m.test(s) && wrap > use)) missing.push(f);
+  }
+  assert.ok(checked > 3, '検査の対象が見つからない');
+  assert.deepEqual(missing, []);
+});
+
+test('無料登録の enroll: fetch を包んだ後に呼ぶと、作った StepEnrollments が写しへ送られる', async () => {
+  const { enrollSignupOnboarding } = await import('../newsletter/step-enroll.js');
+  const installed = Symbol.for('ak.airtableCallMeter.installed');
+  const saved = { fetch: globalThis.fetch, orig: globalThis.__akOriginalFetch, flag: globalThis[installed] };
+  const sent = []; const json = (b) => new Response(JSON.stringify(b), { status: 200 });
+  resetMirrorState(); delete globalThis[installed];
+  globalThis.fetch = async (u, i = {}) => {
+    const url = String(u);
+    if (url.includes('/mirror/')) { sent.push({ table: url.split('/').pop(), ...JSON.parse(i.body) }); return json({ ok: true }); }
+    if (url.startsWith('https://api.airtable.com/')) return json(i.method === 'POST' ? rec(R1, JSON.parse(i.body).fields) : { records: [] });
+    return json({ result: 2 });
+  };
+  try {
+    assert.equal(installAirtableCallMeter({ source: 'auth-user', env: { ...env, UPSTASH_REDIS_REST_URL: 'https://redis.example.test', UPSTASH_REDIS_REST_TOKEN: 't' } }), true);
+    const r = await enrollSignupOnboarding({ apiKey: 'k', baseId: BASE, email: 'new@example.test' });
+    assert.equal(r.created, true);
+    assert.deepEqual(sent.map((s) => [s.table, s.records.length, s.records[0].id]), [['StepEnrollments', 1, R1]]);
+  } finally {
+    globalThis.fetch = saved.fetch; globalThis.__akOriginalFetch = saved.orig;
+    if (saved.flag) globalThis[installed] = saved.flag; else delete globalThis[installed];
+    resetMirrorState();
+  }
+});
