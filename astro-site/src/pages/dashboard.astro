@@ -39,6 +39,7 @@ import { summarizeUsage } from '../lib/acquisition/usageStats.js';
 import { MYPAGE_KEIBA_LIVE_URL } from '../lib/ailab/aiLabRedirect.js';
 import KeibaOwnerCard from '../components/KeibaOwnerCard.astro';
 import PointsCard from '../components/points/PointsCard.astro';
+import { paddleContinuationPlanId } from '../lib/billing/paddleContinuation.js';
 
 // 判定が落ちても画面は出す（従来の localStorage 経路へフォールバックする）。
 let viewer = { state: VIEWER_STATE.UNKNOWN, reason: 'not_resolved', entitlements: null, profile: null, isMember: false };
@@ -70,6 +71,10 @@ const serverAuth = {
     // PayPal の月額（定期課金・2026-10-15〜）で契約中（退会ボタンを出す）
     paypalBilling: viewer.isMember && viewer.profile?.billing === 'paypal',
     paddleBilling: viewer.isMember && viewer.profile?.billing === 'paddle',
+    // Paddle の閉鎖（2026-12-23・MKD-0204）: 今と同じ商品で PayPal の自動更新へ続けるための商品 ID（本人だけ）
+    paddleContinuePlan: viewer.isMember && viewer.profile?.billing === 'paddle'
+        ? paddleContinuationPlanId({ plan: viewer.profile?.plan, planType: viewer.profile?.planType, venue: _view?.premiumVenue || null })
+        : null,
 };
 // 会員ごとに中身が変わる。共有キャッシュに載せない（別人へ配られるのを防ぐ）。
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -491,12 +496,14 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                             <h3>⚙️ 登録変更</h3>
                         </div>
                         <div class="race-info">
-                            <div class="race-title race-title-sm">自動更新プラン（Paddle）</div>
-                            <div class="confidence">月額は毎月、年額は 12 か月ごとに自動で更新されます。お支払い方法の変更は Paddle から届くお支払い確認メールのリンクから行えます。</div>
+                            <div class="race-title race-title-sm">自動更新プラン</div>
+                            <div class="confidence">お支払いの取り扱い先が変わりました。今のご契約は有効期限までそのままご利用いただけます。引き続き自動更新でご利用いただく場合は、下のボタンから同じプラン・同じ料金でお手続きください（PayPal・クレジットカードがご利用いただけます）。お手続きはいつでもでき、お支払いは今のご契約の期間が終わってから始まります。</div>
                         </div>
                         <div class="sanrenpuku-view-buttons">
+                            <button type="button" id="paddle-continue-btn" class="view-btn" style="display: none;">自動更新を続ける</button>
                             <button type="button" class="view-btn ak-withdraw-open" onclick="akOpenWithdraw()">退会する</button>
                         </div>
+                        <div id="paddle-continue-msg" class="confidence" role="status" hidden></div>
                     </div>
 
                     <!-- 退会の確認画面（「退会する」だけでは確定しない。ここで「退会を確定する」を押して初めて確定） -->
@@ -2005,6 +2012,34 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
             // Paddle の定期課金の会員（2026-11-02〜）→ 退会（登録変更）
             if (_serverAuth && _serverAuth.paddleBilling === true) {
                 document.getElementById('paddle-billing-card').style.display = 'block';
+                // 同じ商品で PayPal の自動更新へ（共通入口・ログイン中の本人だけ）
+                const _pcPlan = _serverAuth.paddleContinuePlan;
+                const _pcBtn = document.getElementById('paddle-continue-btn');
+                if (_pcPlan && _pcBtn) {
+                    _pcBtn.style.display = '';
+                    _pcBtn.addEventListener('click', async function () {
+                        const _msg = document.getElementById('paddle-continue-msg');
+                        _pcBtn.disabled = true;
+                        try {
+                            const res = await fetch('/.netlify/functions/monthly-create-checkout', {
+                                method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: _pcPlan }),
+                            });
+                            const data = await res.json().catch(function () { return {}; });
+                            if (res.ok && data.url) { location.href = data.url; return; }
+                            // 自動更新のお手続きが済んでいる（最初のお支払いは今の期間が終わってから・MKD-0212）→ もう一度の手続きは不要
+                            if (res.status === 409 && data.error === 'already_subscribed') {
+                                _msg.textContent = '自動更新のお手続きは完了しています。今のご契約は有効期限までそのままご利用いただけ、お支払いは今のご契約の期間が終わってから始まります。';
+                                _msg.hidden = false;
+                                return;
+                            }
+                            _msg.textContent = 'お手続きを開始できませんでした。時間をおいて再度お試しいただくか、お問い合わせください。';
+                        } catch (_) {
+                            _msg.textContent = 'お手続きを開始できませんでした。時間をおいて再度お試しください。';
+                        }
+                        _msg.hidden = false;
+                        _pcBtn.disabled = false;
+                    });
+                }
             }
             // PayPal 購入直後の自動遷移（/dashboard/#premium-predictions・postPurchaseLanding.js）: 表示された Premium 枠まで送って強調する。
             // 枠が出ていない（権限が無い）ときは何もしない＝通常のマイページ
@@ -2014,6 +2049,11 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
                     _pp.classList.add('post-purchase-focus');
                     setTimeout(function () { _pp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
                 }
+            }
+            // Light（カード）購入直後: Light 予想の枠まで送る
+            if (window.location.hash === '#standard-predictions') {
+                const _lp = document.getElementById('standard-predictions');
+                if (_lp && _lp.style.display === 'block') setTimeout(function () { _lp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
             }
             // Premium 期限切れ → 契約期間終了カード（予想リンクは出さない・再契約導線のみ）。馬単ページは canViewPremium で別途拒否。
             if (_view.showPremiumExpiredCard) {
@@ -5764,6 +5804,11 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
             </div>
 
             <div class="form-group">
+              <label for="transferName" class="form-label">お振込みの名義（カタカナ） <span class="required">*</span></label>
+              <input type="text" id="transferName" name="transferName" class="form-input" required maxlength="60" placeholder="ヤマダ タロウ">
+            </div>
+
+            <div class="form-group">
               <label for="email" class="form-label">メールアドレス <span class="required">*</span></label>
               <input type="email" id="email" name="email" class="form-input" required placeholder="example@email.com">
             </div>
@@ -6016,7 +6061,7 @@ const serverAuthJson = JSON.stringify(serverAuth).replace(/</g, '\\u003c');
               transferDate: document.getElementById('transferDate').value,
               transferTime: "00:00",  // デフォルト値
               transferAmount: document.getElementById('transferAmount').value,
-              transferName: document.getElementById('fullName').value,  // お名前と同じ
+              transferName: document.getElementById('transferName').value,
               remarks: document.getElementById('remarks').value,
               productName: `${currentPlan} (¥${currentAmount.toLocaleString()}${periodText})`,
               paymentCompletedConfirm: document.getElementById('paymentCompletedConfirm').checked,

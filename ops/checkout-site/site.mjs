@@ -54,6 +54,7 @@ const SUB_SCOPE = Object.freeze({
   'premium-jra': 'Report section J only.',
   'premium-nankan': 'Report section N only.',
   'premium-annual': 'All report sections, billed once a year.',
+  'light': 'The main report of each covered event day.',
 });
 export const SUBSCRIPTION_SITE_PLANS = Object.freeze(SUBSCRIPTION_PLANS.filter((p) => !p.memberOnly).map((p) => Object.freeze({
   id: p.id,
@@ -69,7 +70,7 @@ export const SUBSCRIPTION_MEMBER_PLAN = Object.freeze({
 
 export const LAST_UPDATED = 'October 13, 2026';
 /** 定期課金の版の規約・返金の最終更新日 */
-export const SUBSCRIPTION_LAST_UPDATED = 'November 2, 2026';
+export const SUBSCRIPTION_LAST_UPDATED = 'December 23, 2026';
 
 const yen = (n) => `¥${Number(n).toLocaleString('en-US')}`;
 
