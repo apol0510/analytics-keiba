@@ -2,11 +2,12 @@
 import RecoveryFooter from '../../../components/RecoveryFooter.astro';
 // 静的化（内容はビルド時に決まる。SSR のままだと 1 アクセスごとに Function が起動する）
 export const prerender = true;
+import { BY_POPULARITY, BY_GATE, BY_BRACKET, BY_CORNER4, WIN_TIME_BY_CLASS, pct, fmtTime } from '../../../lib/seo/ooi1200Stats.mjs';
 import { UMATAN_ALL, RECOVERY_ALL, RECOVERY_ALL_PHRASE } from '../../../lib/marketing/siteHitRate.js';
 // 大井競馬場1200m完全攻略ガイド
-const title = "大井競馬1200m完全攻略ガイド - 馬番別・人気別成績データ分析 | KEIBA Analytics";
-const description = "大井競馬1200mレースの馬番別・人気別成績を徹底分析。勝率・連対率・複勝率のデータから導き出す的中率アップの攻略法を解説します。";
-const keywords = "大井競馬,1200m,馬番,人気,勝率,連対率,複勝率,データ分析,南関東,地方競馬,予想,攻略";
+const title = "大井1200m（ダート）の傾向｜枠順・脚質・人気別データ | KEIBA Analytics";
+const description = "大井競馬場1200m（ダート）の傾向を2026年の343レースで解説。1番人気の勝率は48.2%、勝ち馬の78%が4コーナー4番手以内。有利な枠順・馬番、脚質、クラス別の勝ちタイムと狙い目がわかります。";
+const keywords = "大井競馬,1200m,大井1200m,傾向,ダート,枠順,脚質,馬番,人気,勝率,連対率,複勝率,データ分析,南関東,地方競馬,予想,攻略";
 const canonical = "https://analytics.keiba.link/blog/course/ooi-1200m/";
 const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
 ---
@@ -37,14 +38,14 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "大井競馬場1200m完全攻略ガイド",
-      "description": "大井競馬1200mレースの馬番別・人気別成績を徹底分析。データから導き出す的中率アップの攻略法",
+      "headline": "大井1200m（ダート）の傾向｜枠順・脚質・人気別データ",
+      "description": "大井競馬場1200m（ダート）の傾向を2026年の343レースで解説。枠順・馬番・脚質・人気別の成績、クラス別の勝ちタイムと狙い目。",
       "author": {
         "@type": "Organization",
         "name": "KEIBA Analytics"
       },
       "datePublished": "2025-09-27",
-      "dateModified": "2025-09-27",
+      "dateModified": "2027-01-01",
       "publisher": {
         "@type": "Organization",
         "name": "KEIBA Analytics",
@@ -67,10 +68,31 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
       "@type": "FAQPage",
       "mainEntity": [{
         "@type": "Question",
+        "name": "大井1200mはどんな傾向のコース？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "逃げ・先行と上位人気が強いコースです。2026年は1番人気の勝率が48.2%、勝ち馬の78.1%が4コーナーを4番手以内で回っていました。"
+        }
+      },{
+        "@type": "Question",
+        "name": "大井1200mで有利な枠順は？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "2026年の343レースでは7枠の勝率が10.0%で最高です。馬番では3番が12.4%、12番が12.2%と高い勝率を残しています。"
+        }
+      },{
+        "@type": "Question",
+        "name": "大井1200mのコースレコードは？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "1分10秒0です。2023年10月4日にドンフランキーが記録しました。"
+        }
+      },{
+        "@type": "Question",
         "name": "大井競馬1200mで最も勝率が高い馬番は？",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "16番枠が13.6%で最も高い勝率を記録しています。次いで12番枠が11.3%となっています。大外枠の好成績が特徴的です。"
+          "text": "約430レースの集計では16番が13.6%で最も高く、次いで12番が11.3%です。2026年の343レースでも16番13.8%、3番12.4%、12番12.2%が上位です。"
         }
       },{
         "@type": "Question",
@@ -921,12 +943,13 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
             </ol>
         </nav>
 
-        <h1>大井競馬場1200m完全攻略ガイド データが示す勝利への道</h1>
+        <h1>大井競馬場1200m（ダート）の傾向 枠順・脚質・人気別データで完全攻略</h1>
 
         <div class="highlight-box">
             <strong>📊 最新データ分析結果</strong><br>
-            大井競馬場の1200mレースにおける馬番別・人気別の詳細データを徹底分析。<br>
-            合計5,000レース以上のビッグデータから見えてきた、驚きの傾向と攻略法をお伝えします。
+            2026年の大井1200mは、1番人気の勝率が48.2%、複勝率が76.8%。<br>
+            勝ち馬の78.1%が4コーナーを4番手以内で回り、馬番は3番・12番・16番が好成績です。<br>
+            枠順・脚質・人気・勝ちタイムの傾向と狙い目を、343レースのデータで解説します。
         </div>
 
         <!-- 目次セクション -->
@@ -934,6 +957,10 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
             <h2 class="toc-title">目次</h2>
             <ul class="toc-list">
                 <li class="toc-item"><a href="#course-info" class="toc-link">🏟️ コース基本情報（1周1600m・直線386m）</a></li>
+                <li class="toc-item"><a href="#data-2026" class="toc-link">大井1200mの傾向【2026年・343レース】</a></li>
+                <li class="toc-item"><a href="#style-2026" class="toc-link">脚質の傾向：4コーナーの位置別成績</a></li>
+                <li class="toc-item"><a href="#bracket-2026" class="toc-link">枠順の傾向：枠番別成績</a></li>
+                <li class="toc-item"><a href="#time-2026" class="toc-link">勝ちタイムの目安とコースレコード</a></li>
                 <li class="toc-item"><a href="#horse-number-analysis" class="toc-link">馬番別成績から見る有利な枠順</a></li>
                 <li class="toc-item"><a href="#popularity-analysis" class="toc-link">人気別成績が示す鉄板の法則</a></li>
                 <li class="toc-item"><a href="#optimal-strategy" class="toc-link">データから導き出される最適戦略</a></li>
@@ -994,7 +1021,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                         <span class="char-icon">✅</span>
                         <div class="char-content">
                             <strong>南関東最長の直線386m</strong>
-                            <p>4コーナーからゴールまで386mの直線は南関東4場で最も長く、差し馬・追込馬にもチャンスがある。</p>
+                            <p>4コーナーからゴールまで386mの直線は南関東4場で最長。前で運んで、直線でもうひと伸びできる馬が強い。</p>
                         </div>
                     </div>
                     <div class="char-item">
@@ -1015,7 +1042,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                         <span class="char-icon">⚠️</span>
                         <div class="char-content">
                             <strong>枠順の影響</strong>
-                            <p>直線が長いため、外枠でも十分に差せる。ただし、スタート直後の内枠有利な側面もあり、枠順の影響は複雑。</p>
+                            <p>3コーナーまで距離があり、外枠からでも先行できる。2026年は7枠の勝率が10.0%で最も高い。</p>
                         </div>
                     </div>
                 </div>
@@ -1027,9 +1054,9 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                     <div class="comparison-item">
                         <div class="comparison-label">1000m</div>
                         <div class="comparison-detail">
-                            <p>• スタート: ホームストレッチ</p>
-                            <p>• コーナー: 1つのみ</p>
-                            <p>• 特性: スピード特化、内枠絶対有利</p>
+                            <p>• スタート: バックストレッチ</p>
+                            <p>• コーナー: 2つ</p>
+                            <p>• 特性: スピード特化のスタート勝負</p>
                         </div>
                     </div>
                     <div class="comparison-arrow">→</div>
@@ -1038,16 +1065,146 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                         <div class="comparison-detail">
                             <p>• スタート: バックストレッチ</p>
                             <p>• コーナー: 2つ</p>
-                            <p>• 特性: スピード+持久力、外枠も有利</p>
+                            <p>• 特性: 先行力+直線の粘り、外枠も有利</p>
                         </div>
                     </div>
                 </div>
             </div>
         </section>
 
+        <!-- 2026 年の集計 -->
+        <h2 id="data-2026">大井1200mの傾向【2026年・343レース】</h2>
+
+        <p>2026年3月9日から12月31日までに行われた大井1200m（ダート）343レースの傾向です。<strong>1番人気の勝率は48.2%</strong>。3番人気以内の馬が264レースで勝ち、上位人気がしっかり力を出せるコースです。</p>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">48.2%</div>
+                <div class="stat-label">1番人気の勝率（複勝率は76.8%）</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">78.1%</div>
+                <div class="stat-label">4コーナー4番手以内の馬が勝った割合</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">12.4%</div>
+                <div class="stat-label">3番の勝率（12番も12.2%）</div>
+            </div>
+        </div>
+
+        <h3 id="style-2026">脚質の傾向：4コーナーの位置別成績</h3>
+        <p>勝ち馬の78.1%が、4コーナーを4番手以内で回っていました。先頭で回った馬は勝率32.5%・複勝率56.1%。直線は386mありますが、<strong>大井1200mは逃げ・先行が強いコース</strong>です。</p>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr><th>4コーナーの位置</th><th>勝率</th><th>連対率</th><th>複勝率</th><th>1着</th></tr>
+                </thead>
+                <tbody>
+                    {BY_CORNER4.map((c) => (
+                        <tr>
+                            <td><strong>{c.label}</strong></td>
+                            <td><strong>{pct(c.win, c.starts)}</strong></td>
+                            <td>{pct(c.top2, c.starts)}</td>
+                            <td>{pct(c.top3, c.starts)}</td>
+                            <td>{c.win}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+        <p style="font-size: 14px;">3・4コーナーの通過順が全頭分そろう114レースの集計です。</p>
+
+        <h3 id="bracket-2026">枠順の傾向：枠番別成績</h3>
+        <p>勝率トップは<strong>7枠の10.0%</strong>、続いて5枠の9.2%。1枠は6.0%で、最内よりも中〜外めの枠が勝っています。</p>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr><th>枠番</th><th>勝率</th><th>連対率</th><th>複勝率</th><th>1着</th></tr>
+                </thead>
+                <tbody>
+                    {BY_BRACKET.map((b) => (
+                        <tr>
+                            <td><strong>{`${b.bracket}枠`}</strong></td>
+                            <td><strong>{pct(b.win, b.starts)}</strong></td>
+                            <td>{pct(b.top2, b.starts)}</td>
+                            <td>{pct(b.top3, b.starts)}</td>
+                            <td>{b.win}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 id="gate-2026">馬番別成績</h3>
+        <p>勝率が10%を超えたのは3番・12番・13番・16番。なかでも<strong>3番・12番・16番は、下の約430レースの集計でも勝率上位3つ</strong>に入っていて、続けて好走している馬番です。</p>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr><th>馬番（2026年）</th><th>勝率</th><th>連対率</th><th>複勝率</th><th>1着</th></tr>
+                </thead>
+                <tbody>
+                    {BY_GATE.map((g) => (
+                        <tr>
+                            <td><strong>{`${g.gate}番`}</strong></td>
+                            <td><strong>{pct(g.win, g.starts)}</strong></td>
+                            <td>{pct(g.top2, g.starts)}</td>
+                            <td>{pct(g.top3, g.starts)}</td>
+                            <td>{g.win}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 id="popularity-2026">人気別成績</h3>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr><th>人気（2026年）</th><th>勝率</th><th>連対率</th><th>複勝率</th><th>1着</th></tr>
+                </thead>
+                <tbody>
+                    {BY_POPULARITY.map((p) => (
+                        <tr>
+                            <td><strong>{p.popularity === 6 ? '6番人気以下' : `${p.popularity}番人気`}</strong></td>
+                            <td><strong>{pct(p.win, p.starts)}</strong></td>
+                            <td>{pct(p.top2, p.starts)}</td>
+                            <td>{pct(p.top3, p.starts)}</td>
+                            <td>{p.win}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 id="time-2026">勝ちタイムの目安とコースレコード</h3>
+        <p>クラス別の勝ちタイムの平均です。前走の時計がこの目安より速い馬は、同じクラスで勝ち負けになる力があります。コースレコードは<strong>1:10.0</strong>（ドンフランキー・2023年10月4日）です。</p>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr><th>クラス</th><th>勝ちタイムの平均</th><th>レース数</th></tr>
+                </thead>
+                <tbody>
+                    {WIN_TIME_BY_CLASS.map((c) => (
+                        <tr>
+                            <td><strong>{c.label}</strong></td>
+                            <td><strong>{fmtTime(c.avg)}</strong></td>
+                            <td>{c.races}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="important">
+            <strong>🎯 2026年の傾向から見る狙い目</strong><br>
+            ・軸は、4コーナーを4番手以内で回れる1番人気<br>
+            ・相手は3番・12番・16番と7枠に入った先行馬<br>
+            ・ほかの距離の傾向は <a href="/blog/course/ooi-1400m/">大井1400m</a>・<a href="/blog/course/ooi-1600m/">大井1600m</a>・<a href="/course/ooi/">大井競馬場のコース分析</a> で見られます
+        </div>
+
         <h2 id="horse-number-analysis">馬番別成績から見る有利な枠順</h2>
 
-        <p>大井競馬場の1200mレースは、<strong>南関東最長の直線386m</strong>を活かせる距離です。バックストレッチからスタートし、3コーナー・4コーナーの2つを回ってゴール。1000mと異なり、外枠でも直線で十分に差せるのが特徴です。今回の大規模データ分析から、コース特性を反映した興味深い傾向が明らかになりました。</p>
+        <p>大井競馬場の1200mレースは、<strong>南関東最長の直線386m</strong>を活かせる距離です。バックストレッチからスタートし、3コーナー・4コーナーの2つを回ってゴール。外枠からでも好位を取れるのが特徴です。2025年9月までの約430レースの集計でも、3番・12番・16番の好成績が出ています。</p>
 
         <div class="stats-grid">
             <div class="stat-card">
@@ -1140,7 +1297,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
 
         <div class="important">
             <strong>⚠️ 注目ポイント</strong><br>
-            大井1200mでは、<strong>直線386mの長さ</strong>が枠順の有利不利に大きく影響。大外枠の16番が13.6%という最高勝率を記録しているのは、長い直線で外枠の不利を挽回できるため。また、12番枠も11.3%と高い数値を示しています。一方で、内枠では3番枠が10.7%と健闘しており、スタート直後のポジション取りで有利な側面もあります。
+            大井1200mでは、<strong>直線386mの長さ</strong>が枠順の有利不利に大きく影響。大外の16番が13.6%で最高勝率を記録し、12番も11.3%と高い数値を示しています。内では3番が10.7%と好成績です。
         </div>
 
         <div class="recommendation">
@@ -1268,7 +1425,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                         <strong>📊 狙い目パターン</strong>
                         <p>① 3番枠の2-4番人気馬（複勝率27.4%・全馬番トップ）<br>
                            ② 12番・16番枠の1-3番人気馬（外枠有利）<br>
-                           ③ 4番人気までの差し・追込馬（直線長い）</p>
+                           ③ 4番人気までの先行馬（4コーナー4番手以内が目安）</p>
                     </div>
                     <div class="strategy-point">
                         <strong>💡 買い目例</strong>
@@ -1291,7 +1448,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                     </div>
                     <div class="strategy-point">
                         <strong>🎯 穴狙いのポイント</strong>
-                        <p>① 16番枠の4-6番人気馬（直線で伸びる差し馬）<br>
+                        <p>① 16番枠の4-6番人気馬（外から好位を取れる馬）<br>
                            ② 3番枠の5-8番人気馬（内枠で好位取れる先行馬）<br>
                            ③ 逃げ馬不在レース（ペースが落ち着き差し有利）<br>
                            ④ 4番人気以下の複数が好枠（波乱の兆候）</p>
@@ -1325,19 +1482,19 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                 <div class="failure-item">
                     <div class="failure-title">🚫 失敗2: 内枠一辺倒の予想</div>
                     <div class="failure-reason">
-                        <strong>理由:</strong> 1000mと異なり、直線386mで外枠の不利を挽回できる。16番・12番枠の勝率が高い。
+                        <strong>理由:</strong> 外枠からでも好位を取れるコース。16番・12番枠の勝率が高い。
                     </div>
                     <div class="failure-solution">
                         <strong>対策:</strong> 外枠の好走馬を積極的に評価する
                     </div>
                 </div>
                 <div class="failure-item">
-                    <div class="failure-title">🚫 失敗3: 追込馬の完全消し</div>
+                    <div class="failure-title">🚫 失敗3: 「直線が長いから差し有利」という思い込み</div>
                     <div class="failure-reason">
-                        <strong>理由:</strong> 直線386mは南関東最長。差し・追込馬でも十分に届く距離。
+                        <strong>理由:</strong> 直線は南関東最長でも、2026年の勝ち馬の78.1%は4コーナー4番手以内。
                     </div>
                     <div class="failure-solution">
-                        <strong>対策:</strong> 4番人気以内の差し・追込馬は検討する
+                        <strong>対策:</strong> 逃げ・先行馬を軸にして、上位人気の差し馬は相手に入れる
                     </div>
                 </div>
             </div>
@@ -1345,7 +1502,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
 
         <div class="important">
             <strong>💡 最終結論</strong><br>
-            大井1200mは<strong>「直線386mを制する者が勝つ」</strong>コースです。1番人気を軸としながらも、3番枠・12番枠・16番枠の好走馬を組み合わせ、直線で伸びる差し馬を軽視しない戦略が効果的です。1000mほどの鉄板度はないため、点数を絞りすぎず、コース特性を理解した馬券構成が的中への近道となります。
+            大井1200mは<strong>「4コーナーを4番手以内で回った馬が勝つ」</strong>コースです。先行できる1番人気を軸に、3番・12番・16番の好走馬を組み合わせる戦略が効果的です。1000mほどの鉄板度はないため、点数を絞りすぎず、コース特性を理解した馬券構成が的中への近道となります。
         </div>
 
         <h2 id="comparison-analysis">1000mとの比較から見える攻略法</h2>
@@ -1362,7 +1519,7 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
 
         <h2 id="summary">まとめ</h2>
 
-        <p>大井競馬場1200mレースは、南関東競馬の主戦場とも言える重要な距離です。今回の5,000レース以上に及ぶビッグデータ分析により、大外枠の優位性と3番枠の安定感、そして人気馬の信頼度の変化が明確になりました。</p>
+        <p>大井競馬場1200mレースは、南関東競馬の主戦場とも言える重要な距離です。2026年の343レースとそれ以前の約430レースのどちらでも、3番・12番・16番の好成績と、上位人気の信頼度の高さが出ています。</p>
 
         <p>1000mほどの極端な傾向はないものの、それだけに綿密なデータ分析が威力を発揮します。枠順と人気の組み合わせ、展開予想を総合的に判断することで、回収率の向上が期待できるでしょう。継続的にデータを蓄積し、さらなる精度向上を目指してまいります。</p>
 
@@ -1458,6 +1615,15 @@ const ogImage = "https://analytics.keiba.link/course_data/ooi_1200m.png";
                     <div class="related-card-content">
                         <h3>大井競馬1000m完全攻略ガイド</h3>
                         <p>12番枠が驚異の33.3%勝率を記録！1番人気の71.4%の信頼度と合わせて分析</p>
+                        <span class="tag">データ分析</span>
+                    </div>
+                </a>
+
+                <a href="/blog/course/ooi-1400m/" class="related-card">
+                    <img src="/course_data/ooi_1400m.png" alt="大井競馬場1400m攻略ガイドのサムネイル画像">
+                    <div class="related-card-content">
+                        <h3>大井競馬1400m完全攻略ガイド</h3>
+                        <p>1200mから200m延びる1400mの馬番別・人気別成績と攻略法</p>
                         <span class="tag">データ分析</span>
                     </div>
                 </a>
