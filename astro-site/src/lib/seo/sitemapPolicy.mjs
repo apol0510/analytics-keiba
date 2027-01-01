@@ -31,9 +31,22 @@ export const SITEMAP_EXCLUDE_EXACT = Object.freeze([
   '/today/',
   '/free-prediction/archive/', // 2026-09-28 から /archive/nankan/ へ 301
   '/spring-campaign/', // 2026-03-18 終了。2026-11-25 から /pricing/ へ 301
+  // 7/31 版に無いページ（2026-12-07 の復元で後継へ 301）
+  '/archive/simulation-method/',
+  '/course/compare/',
+  '/free-prediction/all/',
+  '/free-prediction/sample/',
+  '/free/',
+  '/free/jra/',
+  '/free/nankan/',
+  '/free/nankan/funabashi/',
+  '/free/nankan/kawasaki/',
+  '/free/nankan/ooi/',
+  '/free/nankan/urawa/',
   '/free-prediction/view/', // Premium 詳細のプレビュー（?key= 必須・noindex。キー無しは 404）
   // noindex / 個人向け（検索者に意味が無い）
   '/offer/',
+  '/points/start/',
   '/login/',
   '/dashboard/',
   '/welcome/',

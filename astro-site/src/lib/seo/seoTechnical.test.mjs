@@ -37,9 +37,32 @@ test('サイトマップ: 301/302・noindex・会員限定・個人向けは載�
   ]) assert.equal(isSitemapExcluded(`https://analytics.keiba.link${u}`), true, u);
 });
 
+test('サイトマップ: 必ず別の URL へ 301 するだけのページ（src/pages）は載せない', () => {
+  const walk = (dir) => readdirSync(`${ROOT}${dir}`, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.astro') ? [`${dir}/${e.name}`] : []));
+  // frontmatter の行頭（条件分岐の外）で return Astro.redirect するページ = 常に転送
+  // 旧 URL（ハイフン・複数形）は astro.config の LEGACY_EXCLUDES が落とす
+  const legacy = /^src\/pages\/(premium-predictions|free-prediction-|prediction-jra)/;
+  const always = walk('src/pages').filter((p) => !p.includes('[') && !legacy.test(p) && /^return Astro\.redirect\(/m.test(read(p)));
+  assert.ok(always.length >= 11, `対象 ${always.length} 件`);
+  for (const p of always) {
+    const url = p.replace(/^src\/pages/, '').replace(/(\/index)?\.astro$/, '/');
+    assert.equal(isSitemapExcluded(`https://analytics.keiba.link${url}`), true, url);
+  }
+});
+
+test('コース記事: 参照する /course_data/ の画像がすべて存在する', () => {
+  const dir = 'src/pages/blog/course/';
+  for (const f of readdirSync(`${ROOT}${dir}`).filter((x) => x.endsWith('.astro'))) {
+    for (const [, img] of read(`${dir}${f}`).matchAll(/src="\/course_data\/([^"]+)"/g)) {
+      assert.ok(readdirSync(`${ROOT}public/course_data`).includes(img), `${f}: ${img} が無い`);
+    }
+  }
+});
+
 test('サイトマップ: 正規の公開ページは消さない（前方一致の巻き込み防止）', () => {
   for (const u of [
-    '/', '/free/', '/free/nankan/', '/free/jra/', '/free-prediction/nankan/', '/free-prediction/jra/',
+    '/', '/free-prediction/', '/free-prediction/nankan/', '/free-prediction/jra/',
     '/free-prediction/jra/2026-09-20/', '/free-prediction/jra/archive/', '/results-showcase/nankan/',
     '/archive/', '/archive/nankan/', '/archive/jra/', '/pricing/', '/blog/course/ooi-1650m/', '/course/',
   ]) assert.equal(isSitemapExcluded(`https://analytics.keiba.link${u}`), false, u);
