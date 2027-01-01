@@ -19,6 +19,17 @@
 | 変えていない | 価格・商品・権利・料金ページ（カードは Light だけ）。Paddle の Webhook・反映コード（既存の Paddle 会員 3 人の権利は期限まで維持） |
 | 残り | 本番で Light の申込 → PayPal の承認画面まで確認済み（2026-12-24・試験用の宛先・承認しない）→ 最初の実購入を Webhook と台帳で確認（KAO）→ 既存の Paddle 会員へのお知らせ（MKD-0212 の PR の後・MK の全文承認後） |
 
+# 🔁 会員 base（Airtable）の書き込みを Cloudflare D1 の写しへも送る（2026-12-21・MKD-0145 / **PR 作成・merge 待ち**）
+
+| 項目 | 状態 |
+|---|---|
+| 正本 | keiba-agent-orchestrator `docs/airtable-exit.md` §4（移行の手順と戻し方）・互換 API は `apol0510/airtable-d1`（README「会員の base」） |
+| 実施 | `src/lib/ops/airtableMirror.js`。Airtable が書き込みに成功して返した応答を、そのまま写しへ送る。fetch 経由は `airtableCallMeter` の包みから、airtable SDK 経由は `mirrorSdkBase`（ログイン 3 本・交換申請・期限通知 2 本・ポイント）から。CommonJS で fetch を使う Function（無料登録 `auth-user` の StepEnrollments・PlanType の管理用 3 本）は、書く前に `installAirtableCallMeter` を呼ぶ（2026-12-31 追加・抜けは test が検出） |
+| 変えていない | 正本は Airtable のまま。画面・文言・ログイン・決済・配信の動きは同じ。写しが落ちても本体は止めない（最大 1.5 秒・続けて 3 回失敗したら 1 分送らない） |
+| 確認 | 控え 28,029 件と D1 相当の hash 差 0・本番の問い合わせ 73 種を Airtable と互換 API に投げて差 0（2026-12-21） |
+| 止め方 | `airtableMirror.js` の `MIRROR_ENABLED` を false にする |
+| 残り | merge（D1 への投入は 13 表 28,029 件・全件照合の差 0 で 2026-12-23 に完了）→ 毎日の全件照合を 2 週間・差 0 → KEIBA AI で切り替えを試す → AK の切り替え |
+
 # 💴 Upstash のコマンド数の削減（2026-12-21 MK 承認・MKD-0144 / **PR 作成・merge 待ち**）
 
 | 項目 | 状態 |

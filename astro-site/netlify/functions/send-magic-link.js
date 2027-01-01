@@ -106,6 +106,11 @@ function meterAirtable(n = 1) {
     .then((m) => m.countAirtableCalls('send-magic-link', n)).catch(() => false);
 }
 
+// 書き込みを Cloudflare D1 の写しへも送る（src/lib/ops/airtableMirror.js）。読み込めなくてもログインは止めない。
+function withMirror(base) {
+  return import('../../src/lib/ops/airtableMirror.js').then((m) => m.mirrorSdkBase(base)).catch(() => base);
+}
+
 exports.handler = async (event) => {
   // 1 回の呼び出しで Customers 検索・トークン作成/更新など約 3 回 Airtable を呼ぶ（概算で数える）
   if (event && event.httpMethod === 'POST') await meterAirtable(3);
@@ -129,7 +134,7 @@ exports.handler = async (event) => {
     }
     const email = String(rawEmail).trim().toLowerCase();
 
-    const base = new Airtable({ apiKey: AIRTABLE_API_KEY }).base(AIRTABLE_BASE_ID);
+    const base = await withMirror(new Airtable({ apiKey: AIRTABLE_API_KEY }).base(AIRTABLE_BASE_ID));
     const customersTable = base('Customers');
     const authTokensTable = base('AuthTokens');
 

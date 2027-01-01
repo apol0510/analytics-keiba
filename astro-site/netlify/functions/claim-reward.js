@@ -1,6 +1,7 @@
 // 特典申請処理Function
 import { adminDenialResult } from '../../src/lib/ops/adminFunctionGuard.js';
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
+import { mirrorSdkBase } from '../../src/lib/ops/airtableMirror.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'claim-reward' });
 import Airtable from 'airtable';
@@ -59,9 +60,9 @@ export const handler = async (event, context) => {
     }
     
     // Airtable接続
-    const base = new Airtable({
+    const base = mirrorSdkBase(new Airtable({
       apiKey: process.env.AIRTABLE_API_KEY
-    }).base(process.env.AIRTABLE_BASE_ID);
+    }).base(process.env.AIRTABLE_BASE_ID));
     
     // 顧客情報を検索
     const records = await base('Customers').select({

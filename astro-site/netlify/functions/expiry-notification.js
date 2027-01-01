@@ -7,6 +7,7 @@ const sgMail = require('@sendgrid/mail');
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
+import { mirrorSdkBase } from '../../src/lib/ops/airtableMirror.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'expiry-notification' });
 import { SUPPORT_EMAIL, ADMIN_EMAIL, FROM_EMAIL } from './config/email-config.js';
@@ -37,8 +38,8 @@ exports.handler = async (event, context) => {
 
   try {
     // Airtable設定
-    const base = new Airtable({ apiKey: process.env.AIRTABLE_API_KEY })
-      .base(process.env.AIRTABLE_BASE_ID);
+    const base = mirrorSdkBase(new Airtable({ apiKey: process.env.AIRTABLE_API_KEY })
+      .base(process.env.AIRTABLE_BASE_ID));
 
     // 今日の日付取得
     const today = new Date();

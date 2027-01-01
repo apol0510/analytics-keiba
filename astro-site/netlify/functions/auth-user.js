@@ -45,6 +45,11 @@ function meterAirtable(n = 1) {
     .then((m) => m.countAirtableCalls('auth-user', n)).catch(() => false);
 }
 
+// 書き込みを Cloudflare D1 の写しへも送る（src/lib/ops/airtableMirror.js）。読み込めなくてもログインは止めない。
+function withMirror(base) {
+  return import('../../src/lib/ops/airtableMirror.js').then((m) => m.mirrorSdkBase(base)).catch(() => base);
+}
+
 exports.handler = async (event) => {
   const request = { method: event.httpMethod };
   const headers = {
@@ -72,7 +77,7 @@ exports.handler = async (event) => {
       return { statusCode: 500, headers: jsonHeaders, body: JSON.stringify({ error: 'Airtable env not configured' }) };
     }
 
-    const base = new Airtable({ apiKey: process.env.AIRTABLE_API_KEY }).base(process.env.AIRTABLE_BASE_ID);
+    const base = await withMirror(new Airtable({ apiKey: process.env.AIRTABLE_API_KEY }).base(process.env.AIRTABLE_BASE_ID));
 
     const authLib = await loadAuthLib();
     const {
@@ -282,6 +287,8 @@ async function handleNewFreeRegistration(base, email, jsonHeaders, authLib) {
 
   // 付随処理はベストエフォート（本体を壊さない）
   try {
+    // step-enroll は SDK ではなく fetch で書くので、fetch を包んで回数の計測と D1 の写しに乗せる（失敗しても登録は止めない）
+    await import('../../src/lib/ops/airtableCallMeter.js').then((m) => m.installAirtableCallMeter({ source: 'auth-user' })).catch(() => false);
     const { enrollSignupOnboarding } = await import('../../src/lib/newsletter/step-enroll.js');
     await enrollSignupOnboarding({
       apiKey: process.env.AIRTABLE_API_KEY,

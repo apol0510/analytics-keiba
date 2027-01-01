@@ -3,6 +3,7 @@
  * 🔴 ログに会員の情報（メール・recordId）・鍵・トークンを出さない。
  */
 import { upstashCmdFromEnv } from './pointsLedger.js';
+import { mirrorSdkBase } from '../ops/airtableMirror.js';
 
 export const SITE_BASE = 'https://analytics.keiba.link';
 const ALLOWED_ORIGINS = ['https://analytics.keiba.link', 'https://analytics-keiba.netlify.app'];
@@ -27,7 +28,7 @@ export function redisCmdOrNull(env = process.env) {
 export async function airtableBase(env = process.env) {
   if (!env.AIRTABLE_API_KEY || !env.AIRTABLE_BASE_ID) return null;
   const { default: Airtable } = await import('airtable');
-  return new Airtable({ apiKey: env.AIRTABLE_API_KEY }).base(env.AIRTABLE_BASE_ID);
+  return mirrorSdkBase(new Airtable({ apiKey: env.AIRTABLE_API_KEY }).base(env.AIRTABLE_BASE_ID));
 }
 
 export async function findCustomersByEmail(base, email) {
