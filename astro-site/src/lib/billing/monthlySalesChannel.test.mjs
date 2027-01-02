@@ -70,8 +70,8 @@ test('PayPal が閉じていて Stripe 月払いが開いていれば、従来�
   assert.equal((await resolveMonthlySalesChannel(env, { ...opts, fetchImpl: ng })).open, false);
 });
 
-test('両方の cron が同じ経路判定を使い、Stripe だけのゲートに戻らない（受信者の判定・送信の流れは変えない）', () => {
-  for (const [f, runner] of [['cron-premium-renewal-reminder.js', 'runPremiumRenewal'], ['cron-light-renewal-reminder.js', 'runLightRenewal']]) {
+test('月額を案内する Premium の cron が経路判定を使い、Stripe だけのゲートに戻らない（受信者の判定・送信の流れは変えない）', () => {
+  for (const [f, runner] of [['cron-premium-renewal-reminder.js', 'runPremiumRenewal']]) {
     const code = stripComments(read(`../../../netlify/functions/${f}`));
     assert.match(code, /const sales = await resolveMonthlySalesChannel\(process\.env\);/, f);
     assert.match(code, /const mode = gateModeOnStripeSales\(resolveMode\(process\.env\), sales\);/, f);
