@@ -6,13 +6,14 @@
  * 中身は毎開催日入れ替わる（今日の無料予想 → 最近の的中 → コースの特徴 → FAQ）。
  *
  * - 無料予想は /free/nankan/ と同じ単一源（buildNankanVenue・公開範囲は freePublicView.js）。買い目・pt・AI総合指数は出さない
+ * - 2026-12-07 に 7/31 版へ戻したとき 301 にしたが、検索で伸びていたため 2026-12-30 に復活（docs/measurements/SEARCH_DROP_2026_12.md）。
+ *   7/31 版の画面からはリンクしない（検索から来た人だけが見る入口）。リンク先は 7/31 版のページだけ
  * - 的中だけを出す（外れ・分母・的中率は出さない。全件は /archive/nankan/ にだけ置く・共通 A-2）
  * - 開催の無い日は「次の開催の予想が出る時」と最近の的中・今日ほかの場で開催があればそこへの案内を出す
  * - ページ側（src/pages/free/nankan/<venue>.astro）は SSR ＋ setPublicCdnCache。ここは Cookie・会員判定を使わない
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import RaceViewpointsBoard from '../RaceViewpointsBoard.astro';
-import PremiumCampaignCard from '../PremiumCampaignCard.astro';
 import '../../styles/acquisitionGlass.css';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,8 +64,8 @@ const others = VENUE_HUBS.filter((h) => h.id !== hub.id);
 const faq = venueFaq(hub);
 const crumbs = [
   { name: 'ホーム', path: '/' },
-  { name: '無料予想', path: '/free/' },
-  { name: '南関競馬', path: '/free/nankan/' },
+  { name: '無料予想', path: '/free-prediction/' },
+  { name: '南関競馬', path: '/free-prediction/nankan/' },
   { name: `${hub.name}競馬予想`, path: hub.path },
 ];
 
@@ -112,7 +113,7 @@ const description = [
       )}
       <div class="vh-actions">
         {view && <a class="ag-cta" href="#races">{hub.name}の全レースを見る ↓</a>}
-        <a class="vh-link" href="/free/nankan/">南関の無料予想トップへ →</a>
+        <a class="vh-link" href="/free-prediction/nankan/">南関の無料予想トップへ →</a>
       </div>
     </header>
 
@@ -192,7 +193,6 @@ const description = [
       </ul>
       <p class="vh-more">
         <a href={hub.courseGuide}>{hub.name}競馬場のコース攻略ガイド →</a>
-        <a href="/course/compare/">南関4場のコースを比べる →</a>
       </p>
     </section>
 
@@ -201,7 +201,7 @@ const description = [
       <ul class="vh-otherlist">
         {others.map((h) => <li><a href={h.path}>{h.name}競馬予想 →</a></li>)}
       </ul>
-      <p class="vh-more"><a href="/free/jra/">中央競馬（JRA）の無料予想 →</a></p>
+      <p class="vh-more"><a href="/free-prediction/jra/">中央競馬（JRA）の無料予想 →</a></p>
     </section>
 
     <section class="ag-glass ag-tint-blue vh-faq" aria-labelledby="vh-faq-title">
@@ -215,7 +215,6 @@ const description = [
     </section>
   </div>
 
-  <PremiumCampaignCard venue="nankan" />
 </BaseLayout>
 
 <style>
