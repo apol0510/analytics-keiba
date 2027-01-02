@@ -24,6 +24,9 @@ dist
 .env
 .env.*
 
+# Claude Code の手元設定（許可したコマンドの控えに鍵が混ざるためコミットしない）
+.claude/settings.local*.json
+
 # Newsletter backfill CSV/JSON output (Email/PII を含むため repo にコミットしない)
 # 出力先は backfill-customers.mjs を node 起動した cwd / tmp/newsletter-backfill/
 tmp/newsletter-backfill/
