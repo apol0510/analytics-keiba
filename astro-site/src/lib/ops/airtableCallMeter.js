@@ -75,14 +75,44 @@ export async function countAirtableCalls(source, n = 1, opts = {}) {
     // （2026-10-05〜06 の全会員ログイン不能。airtableAbortSignalBundle.guard.test.mjs で固定）。
     signal: globalThis.AbortSignal?.timeout ? globalThis.AbortSignal.timeout(800) : undefined,
   });
+  const src = String(source || 'unknown');
   try {
-    const res = await send(['HINCRBY', key, String(source || 'unknown'), String(n)]);
-    if (!res.ok) return false;
+    const res = await send(['HINCRBY', key, src, String(n)]);
+    if (!res.ok) {
+      logMeterDrop({ source: src, n, reason: `http_${res.status}`, log: opts.log });
+      return false;
+    }
     const body = await res.json().catch(() => null);
     if (body && Number(body.result) === n) await send(['EXPIRE', key, String(METER_TTL_SEC)]).catch(() => null);
     return true;
-  } catch {
+  } catch (err) {
+    logMeterDrop({ source: src, n, reason: dropReason(err), log: opts.log });
     return false;
+  }
+}
+
+/**
+ * 数え落とし（HINCRBY が打ち切り・失敗で Redis に届かなかった回数）を Function log に 1 行出す（2026-12-26）。
+ *
+ * Redis の合計（= 数えられた回数）と、この行の n の合計（= 落ちた回数）を並べると、計測の欠けの割合が分かる。
+ *   [airtable-meter] drop source=<Function 名> n=<回数> reason=<timeout|abort|http_<status>|error>
+ * URL・token・本文・レコード ID は出さない。timeout は打ち切りなので、Redis 側では足されている場合がある（上限側の見積もり）。
+ */
+export function dropReason(err) {
+  const name = String(err?.name || '');
+  if (name === 'TimeoutError') return 'timeout';
+  if (name === 'AbortError') return 'abort';
+  return 'error';
+}
+
+export function logMeterDrop({ source, n, reason, log } = {}) {
+  try {
+    const safeSource = String(source || 'unknown').replace(/[^a-z0-9_.-]/gi, '_').slice(0, 60);
+    const safeReason = String(reason || 'error').replace(/[^a-z0-9_]/gi, '_').slice(0, 20);
+    const line = `[airtable-meter] drop source=${safeSource} n=${Number(n) || 0} reason=${safeReason}`;
+    (typeof log === 'function' ? log : console.warn)(line);
+  } catch {
+    // 計測の記録で本体を止めない
   }
 }
 
