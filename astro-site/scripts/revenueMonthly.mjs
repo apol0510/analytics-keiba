@@ -41,6 +41,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildSubscriptionMetrics } from './subscriptionMetrics.mjs';
+import { closedPaddleMonth, isPaddleClosed } from './paddleClosedAccount.mjs';
 
 export const SCHEMA = 'kao.revenue-month/v1';
 export const TARGET_JPY = 1_000_000;
@@ -411,6 +412,7 @@ export function buildDoc({ month, summary, channels = {}, period, previous = new
       byChannel[name] = { gross_jpy: c.gross, refunds_jpy: c.refunds, net_jpy: c.gross - c.refunds, payments: c.payments };
       gross += c.gross;
       refunds += c.refunds;
+      if (c.note) quality.push(c.note);
     }
   }
   const partial = Boolean(period?.partial);
@@ -460,6 +462,8 @@ export async function buildRevenueMonth({ month, env, fetchImpl = fetch, previou
     paypal: await optionalChannel(Boolean(ppId && ppSecret), () => fetchPaypalMonth({ clientId: ppId, clientSecret: ppSecret, period, fetchImpl })),
     paddle: await optionalChannel(Boolean(paddleKey), () => fetchPaddleMonth({ key: paddleKey, period, fetchImpl })),
   };
+  // Paddle は 2026-12-23 に閉鎖（API は 404）。読めないときは閉鎖までの確定記録で計上する
+  if ((!channels.paddle || channels.paddle.unavailable) && isPaddleClosed(nowMs)) channels.paddle = closedPaddleMonth(period);
   const doc = buildDoc({ month, summary, channels, period, previous, nowMs });
   // 月額継続課金の 4 指標（docs/decisions.md 2026-11-24）。売上の判定・data_quality には影響させない（失敗しても売上は書く）
   try {
