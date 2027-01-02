@@ -27,6 +27,7 @@
  * 判定ロジックの単一源: src/lib/payments/bankPaymentFlow.js
  */
 
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../../src/lib/mail/transactionalSettings.js';
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'confirm-bank-payment' });
@@ -100,6 +101,7 @@ async function sendMail({ apiKey, to, subject, html }) {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
       personalizations: [{ to: [{ email: to }] }],
       from: { email: sender.email, name: sender.name },
       reply_to: { email: SUPPORT_EMAIL },

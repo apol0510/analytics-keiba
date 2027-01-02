@@ -4,6 +4,7 @@
  * 送信元は決済メールと同じ単一源（`senderIdentity.js` = support@keiba.link）。
  * 未設定・不一致なら**送らない**（noreply へ落とさない）。
  */
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../mail/transactionalSettings.js';
 import { resolveVerifiedSender } from '../payments/senderIdentity.js';
 import { SUPPORT_EMAIL } from '../../../netlify/functions/config/email-config.js';
 
@@ -38,6 +39,7 @@ export async function sendPlusMail({ to, subject, text, html, customArgs = {} },
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
         personalizations: [{ to: [{ email: to }] }],
         from: { email: sender.email, name: sender.name },
         reply_to: { email: SUPPORT_EMAIL },

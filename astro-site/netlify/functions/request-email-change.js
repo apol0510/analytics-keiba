@@ -17,6 +17,7 @@
  * （文言の単一源は src/lib/auth/emailChange.js）。
  */
 
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../../src/lib/mail/transactionalSettings.js';
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'request-email-change' });
@@ -63,6 +64,7 @@ async function sendMail({ to, subject, html, text }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
       personalizations: [{ to: [{ email: to }], subject }],
       from: { email: SUPPORT_EMAIL, name: 'KEIBA Analytics サポート' },
       reply_to: { email: SUPPORT_EMAIL },

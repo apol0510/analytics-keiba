@@ -8,6 +8,7 @@
 
 // 決済メール経路の送信元は senderIdentity.js が単一源。email-config.js の FROM_EMAIL
 // （noreply@keiba.link・ニュースレター等の別経路用）は **この経路では import しない**。
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../mail/transactionalSettings.js';
 import { SUPPORT_EMAIL } from '../../../netlify/functions/config/email-config.js';
 import { resolveVerifiedSender, hasVerifiedSender } from './senderIdentity.js';
 import { buildPaymentConfirmationEmail } from './paymentConfirmationEmail.js';
@@ -153,6 +154,7 @@ async function sendMail({ to, recordId, idempotencyKey, fullName, plan, planType
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
         personalizations: [{ to: [{ email: to }] }],
         from: { email: sender.email, name: sender.name },
         reply_to: { email: SUPPORT_EMAIL },
