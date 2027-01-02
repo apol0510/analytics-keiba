@@ -168,7 +168,7 @@ beforeEach(() => {
   realEnv = { ...process.env };
   process.env.AIRTABLE_API_KEY = 'stub';
   process.env.AIRTABLE_BASE_ID = 'stub';
-  process.env.SENDGRID_API_KEY = 'stub';
+  process.env.SENDGRID_API_KEY = 'stub'; process.env.SENDGRID_FROM_EMAIL = 'support@keiba.link';
   process.env.PREMIUM_PLUS_FIELDS_READY = '1';
   process.env.PREMIUM_PLUS_REOPEN_COUPON_READY = '1';
   process.env.PREMIUM_PLUS_SALE_PAUSE_READY = '1';

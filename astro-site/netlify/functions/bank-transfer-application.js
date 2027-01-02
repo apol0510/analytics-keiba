@@ -22,6 +22,7 @@ import { derivePlanFromProductName, hasOwnSpecialPrice } from '../../src/lib/pay
 import { customerProductName } from '../../src/lib/payments/planDisplayName.js';
 import { campaignControlStore } from '../../src/lib/promotions/campaignControlStore.js';
 import { resolveCampaignAllowed } from '../../src/lib/promotions/campaignControl.js';
+import { sendWithRetry } from '../../src/lib/billing/adminNotifySend.js';
 import { fromAirtableFields, resolveEntitlements } from '../../src/lib/entitlements/resolveEntitlements.js';
 import { resolveDuplicatePurchase } from '../../src/lib/payments/duplicatePurchase.js';
 // クーポンの「利用予約」。**振込完了報告が正常受理された時点でだけ**作る
@@ -1126,6 +1127,8 @@ exports.handler = async (event, context) => {
               outcome = 'store_failed';
             }
           }
+          // 確定リンクを送れていない申込は反映されない → 下の catch で運営へ知らせる
+          if (outcome !== 'owner_confirmation_sent') throw new Error(`owner_confirmation_${outcome}`);
           // ⚠️ 識別子（メール・recordId）を載せない
           console.log('🔐 [bank-transfer] 未ログインの申込（既存のお客様）: レコードは更新せず本人の確定待ち', { outcome });
         };
@@ -1391,7 +1394,15 @@ exports.handler = async (event, context) => {
         }
       } catch (airtableError) {
         console.error('❌ Airtable registration error:', airtableError);
-        // Airtableエラーでも処理は続行（メール送信は成功しているため）
+        // お客様の報告メールは届いているので受付は続ける。ただし反映できていないことを運営へ必ず知らせる。
+        // 知らせも届かなければ「受け付けました」と返さない（500 → お客様がもう一度送れる）
+        const told = await sendWithRetry(sendMail, simpleMail({
+          to: ADMIN_EMAIL,
+          subject: '【要手動対応】入金完了報告を Airtable に登録できませんでした',
+          html: `<p>直前に届いている「入金完了報告」のお申し込みが、Airtable の申込内容（Requested*）に反映されていません。入金を確認し、手動で登録してください。</p>
+<ul><li>メール: ${escapeHtml(email)}</li><li>商品: ${escapeHtml(orderProductName)}</li><li>理由: ${escapeHtml(String(airtableError && airtableError.message).slice(0, 120))}</li></ul>`,
+        }), 'bank-transfer', 'registration_failed');
+        if (!told) throw new Error('registration_failed_and_not_notified');
       }
     } else {
       console.log('ℹ️ Premium Plus - Airtable registration skipped');
@@ -1691,18 +1702,14 @@ async function handleOwnerAction({ action, token, headers, event }) {
 
     // 管理者へ「本人確認済み・入金確認できる状態」を知らせる（失敗しても確定は戻さない）
     if (process.env.SENDGRID_API_KEY) {
-      try {
-        await sendMail(simpleMail({
-          to: ADMIN_EMAIL,
-          subject: `【本人確認済み】入金完了報告 ${p.email} - ${p.productName}`,
-          html: `<p>未ログインで届いた入金完了報告を、お客様がメールのリンクから確定しました。Airtable の申込内容（Requested*）へ反映済みです。入金を確認のうえ PaymentConfirmed を押してください。</p>
+      await sendWithRetry(sendMail, simpleMail({
+        to: ADMIN_EMAIL,
+        subject: `【本人確認済み】入金完了報告 ${p.email} - ${p.productName}`,
+        html: `<p>未ログインで届いた入金完了報告を、お客様がメールのリンクから確定しました。Airtable の申込内容（Requested*）へ反映済みです。入金を確認のうえ PaymentConfirmed を押してください。</p>
 <ul><li>メール: ${escapeHtml(p.email)}</li><li>お名前: ${escapeHtml(p.fullName)}</li><li>商品: ${escapeHtml(p.productName)}</li>
 <li>振込完了日: ${escapeHtml(p.transferDate)}</li><li>振込金額: ${escapeHtml(p.transferAmount)}</li><li>振込名義人: ${escapeHtml(p.transferName)}</li>
 <li>申込金額（サーバー確定）: ${Number.isFinite(p.amount) ? p.amount : '-'}</li></ul>`,
-        }));
-      } catch (e) {
-        console.warn('⚠️ [bank-transfer confirm] 管理者通知に失敗:', String(e && e.message).slice(0, 60));
-      }
+      }), 'bank-transfer', 'owner_confirmed');
     }
     return respond(200, {
       success: true,

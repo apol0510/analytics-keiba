@@ -12,7 +12,7 @@ import { normalizeContactInput, escapeHtml } from '../../src/lib/contact/contact
 // 送信回数の上限（IP ごと・宛先メールごと・2026-11-19・KAO 5cd50962）
 import { checkContactRateLimit, createBlobsRateStore, clientIp, rateLimitedResponse } from '../../src/lib/contact/contactRateLimit.js';
 // 問い合わせの控えを AI SALES ENGINE へ（ASE-029・失敗してもお客様の送信は止めない）
-import { sendAseInquiryCopy } from '../../src/lib/contact/aseInquiryCopy.js';
+import { copyToAseOrAlert } from '../../src/lib/contact/aseInquiryCopy.js';
 import { isBlockedSender } from '../../src/lib/contact/blockedSenders.js';
 
 export const handler = async (event, context) => {
@@ -162,7 +162,7 @@ export const handler = async (event, context) => {
         });
 
         // 控えを ASE の受け口へ 1 通（運営への通知の後・約 3 秒で打ち切り・例外は投げない）
-        await sendAseInquiryCopy({
+        await copyToAseOrAlert({
             apiKey: process.env.SENDGRID_API_KEY,
             from: SUPPORT_EMAIL,  // この Function の送信元と同じ（keiba.link の DKIM）
             email: v.email,
@@ -170,7 +170,7 @@ export const handler = async (event, context) => {
             topic: v.topicLabel,
             message: v.message,
             form: 'contact',
-        });
+        }, (m) => sendEmailViaSendGrid({ to: ADMIN_EMAIL, subject: m.subject, html: `<p>${escapeHtml(m.text)}</p>` }));
 
         // 件数を後から数えられるように残す（個人情報は出さない・種類だけ）
         console.log('[contact-form] accepted', { topic: v.topic });
