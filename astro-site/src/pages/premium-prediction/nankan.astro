@@ -25,6 +25,7 @@ import { getDisplayRecentRacesForNankan } from '../../lib/getDisplayRecentRacesF
 import { generateRaceUmatanLines, countPointsFromUmatanLine } from '../../utils/mainRaceBetting.js';
 // 馬単の買い目は本線の行＋「抑え」の行で出す（実績の的中は本線＋抑え・MK 2026-12-08）。保存文字列は加工しない
 import { umatanDisplayRows } from '../../lib/results/umatanOsaeDisplay.js';
+import { betTextChunks } from '../../lib/results/betTextWrap.js';
 import { generateMinorHorseComment } from '../../lib/horseEnrichment.js';
 import { buildRaceSanrenpuku, formatSanrenpukuLine } from '../../utils/sanrenpukuBetting.js';
 import { loadFeatureScores, getHorseFeatures, venueCodeFromName } from '../../lib/loadFeatureScores.js';
@@ -999,12 +1000,12 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                             {umatanBets.map((bet) => bet.type === 'osae' ? (
                                                 <div class="bet-item bet-item-osae">
                                                     <span class="bet-type">抑え</span>
-                                                    <span class="bet-horses">{bet.numbers.join('.')}</span>
+                                                    <span class="bet-horses">{betTextChunks(bet.numbers.join('.')).map((c) => <>{c}<wbr /></>)}</span>
                                                 </div>
                                             ) : (
                                                 <div class="bet-item">
                                                     <span class="bet-type">馬単</span>
-                                                    <span class="bet-horses">{bet.text}</span>
+                                                    <span class="bet-horses">{betTextChunks(bet.text).map((c) => <>{c}<wbr /></>)}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -1034,7 +1035,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                                 <div class="srp-panel-title">絞り込み買い目</div>
                                                 <div class="bet-item">
                                                     <span class="bet-type">三連複</span>
-                                                    <span class="bet-horses">{sanrenpukuView.narrow.line}</span>
+                                                    <span class="bet-horses">{betTextChunks(sanrenpukuView.narrow.line).map((c) => <>{c}<wbr /></>)}</span>
                                                     <span class="bet-points">{sanrenpukuView.narrow.points}点</span>
                                                 </div>
                                                 <p class="unified-bet-note">本命を軸に対抗・単穴・連下上位の3頭ボックス</p>
@@ -1051,7 +1052,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                                     <div class="srp-panel-title">本命軸</div>
                                                     <div class="bet-item">
                                                         <span class="bet-type">三連複</span>
-                                                        <span class="bet-horses">{sanrenpukuView.normalHonmeiAxis.line}</span>
+                                                        <span class="bet-horses">{betTextChunks(sanrenpukuView.normalHonmeiAxis.line).map((c) => <>{c}<wbr /></>)}</span>
                                                     </div>
                                                 </div>
                                             )}
@@ -1060,7 +1061,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
                                                     <div class="srp-panel-title">対抗軸</div>
                                                     <div class="bet-item">
                                                         <span class="bet-type">三連複</span>
-                                                        <span class="bet-horses">{sanrenpukuView.normalTaikouAxis.line}</span>
+                                                        <span class="bet-horses">{betTextChunks(sanrenpukuView.normalTaikouAxis.line).map((c) => <>{c}<wbr /></>)}</span>
                                                     </div>
                                                 </div>
                                             )}
@@ -3168,6 +3169,7 @@ const sanrenpukuLatestResult = getLatestSanrenpukuDayData();
         color: #e2e8f0;
         font-weight: 600;
         flex: 1;
+        min-width: 0;
         text-align: center;
     }
 
