@@ -65,9 +65,20 @@ export async function applyCardGrant({ redis, at, provider, paymentId, recordId,
   if (!redis) return { result: 'redis_missing', retry: true };
   if (!RECORD_RE.test(String(recordId || ''))) return { result: 'invalid_record' };
   const out = await withMemberLock(redis, recordId, async () => {
+    // 権限を変えなかった決済: 先に「未通知」で残し、知らせが届いたら外す（届かないまま通知済みにしない）
+    const tellConflict = async (c) => {
+      await writeApplied(redis, provider, paymentId, { ...c, notified: false });
+      if ((await notify('conflict', { provider, paymentId, recordId, productId, reason: c.reason })) !== false) {
+        await writeApplied(redis, provider, paymentId, { ...c, notified: true });
+      }
+    };
     const applied = await readJson(redis, appliedKey(provider, paymentId));
     if (applied?.state === 'done') return { result: 'already_applied' };
-    if (applied?.state === 'conflict') return { result: `conflict_${applied.reason}` };
+    if (applied?.state === 'conflict') {
+      // 前回、管理者への知らせが届いていなければ、もう一度知らせる
+      if (applied.notified === false) await tellConflict(applied);
+      return { result: `conflict_${applied.reason}` };
+    }
     let rec;
     try { rec = await at.get(recordId); } catch { return { result: 'record_lookup_failed', retry: true }; }
     const fields = rec?.fields || {};
@@ -83,16 +94,14 @@ export async function applyCardGrant({ redis, at, provider, paymentId, recordId,
       const recent = await readJson(redis, recentGrantKey(recordId));
       if (recent && !(recent.provider === provider && recent.paymentId === paymentId) && now() - Number(recent.at) < DUPLICATE_WINDOW_MS) {
         const reason = 'possible_duplicate_purchase';
-        await writeApplied(redis, provider, paymentId, { state: 'conflict', recordId, productId, reason, other: `${recent.provider}:${recent.paymentId}` });
-        await notify('conflict', { provider, paymentId, recordId, productId, reason });
+        await tellConflict({ state: 'conflict', recordId, productId, reason, other: `${recent.provider}:${recent.paymentId}` });
         return { result: `conflict_${reason}` };
       }
     }
 
     const g = decideCardGrant({ productId, fields, paidAt, provider });
     if (g.action === 'conflict') {
-      await writeApplied(redis, provider, paymentId, { state: 'conflict', recordId, productId, reason: g.reason });
-      await notify('conflict', { provider, paymentId, recordId, productId, reason: g.reason });
+      await tellConflict({ state: 'conflict', recordId, productId, reason: g.reason });
       return { result: `conflict_${g.reason}` };
     }
     if (g.action !== 'grant') return { result: `invalid_${g.reason}` };
