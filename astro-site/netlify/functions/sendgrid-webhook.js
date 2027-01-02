@@ -19,7 +19,7 @@
  */
 
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
-import { toBlacklistBounceType } from '../../src/lib/webhooks/blacklistBounceType.js';
+import { isOtherGroupUnsubscribeDrop, toBlacklistBounceType } from '../../src/lib/webhooks/blacklistBounceType.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'sendgrid-webhook' });
 import { config } from 'dotenv';
@@ -120,6 +120,8 @@ export default async (req) => {
     for (const event of events) {
       if (!event || typeof event !== 'object') continue;
       if (!shouldProcessEvent(event)) continue;
+      // 別ブランドの配信グループだけを止めた人を、AK の送信停止の台帳に入れない
+      if (isOtherGroupUnsubscribeDrop(event)) continue;
       if (typeof event.email !== 'string' || event.email.trim() === '') continue;
 
       try {
