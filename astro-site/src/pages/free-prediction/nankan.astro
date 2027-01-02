@@ -79,7 +79,7 @@ const { raceInfo } = firstVenue;
 const analysis = firstVenue.mainRace.analysis;
 ---
 
-<BaseLayout title={`AI予想分析 | ${raceInfo.title}`} description={`AI技術による${raceInfo.track}競馬${raceInfo.raceName}の詳細分析。機械学習モデルによる高精度予想を無料で提供中。`}>
+<BaseLayout title={`南関競馬の無料AI予想 | ${raceInfo.title}`} description={`AI技術による${String(raceInfo.track).replace(/競馬$/, '')}競馬 ${raceInfo.raceName}の詳細分析。南関東競馬（大井・船橋・川崎・浦和）の機械学習モデルによる高精度予想を無料で提供中。`}>
     <div class="container">
         <!-- ヘッダーセクション -->
         <div class="header-section">

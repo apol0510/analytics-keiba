@@ -147,14 +147,14 @@ test('トップページから会場ごとの無料予想へ到達できる', ()
   assert.match(home, /<a href="\/free-prediction\/nankan\/" class="free-cta-button"/);
 });
 
-test('2 ページの title は 7/31 版のまま（中央は「無料予想」・南関は「AI予想分析」）', () => {
+test('2 ページの title（中央は 7/31 版の「無料予想」・南関は「南関競馬の無料AI予想」＋当日のレース名）', () => {
   const titleOf = (src) => {
     const m = src.match(/title=(?:"([^"]*)"|\{`([^`]*)`\})/);
     return m ? (m[1] || m[2] || '') : null;
   };
   const byName = Object.fromEntries(PAGES.map(({ name, src }) => [name, titleOf(src)]));
   assert.equal(byName.jra, '中央競馬 無料予想 - KEIBA Analytics');
-  assert.equal(byName.nankan, 'AI予想分析 | ${raceInfo.title}');
+  assert.equal(byName.nankan, '南関競馬の無料AI予想 | ${raceInfo.title}');
 });
 
 test('2 ページの description は無料で見られる範囲を書く（7/31 版の文言・使っていないモデル名は出さない）', () => {
