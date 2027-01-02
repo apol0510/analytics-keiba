@@ -28,6 +28,7 @@ import {
   deferredStartFor, pendingKey, pendingValue, parsePendingValue, PENDING_REUSE_MS, isScheduledSubscription,
   supersededKey, replacesKey, duplicateRefundKey, DUPLICATE_CANCEL_NOTE, CHARGEABLE_STATUSES, refundableSaleIds,
 } from './paypalSubscriptionCore.js';
+import { shouldSendDunning, notifyPaypalPaymentFailedOnce } from './paypalDunningMail.js';
 
 /** このサイト・この鍵で月額を受け付けるか（本番は SUBSCRIPTION_SALES_OPEN.paypal のときだけ）*/
 export function resolvePaypalSubscriptionMode({ env = {}, origin, salesOpen = SUBSCRIPTION_SALES_OPEN[PROVIDER] === true } = {}) {
@@ -249,14 +250,16 @@ export async function cancelDuplicateSubscription({ api, redis, sub, notify = as
 
 /**
  * 購読 1 件を PayPal で照会し、Customers へ反映する（戻り先・Webhook 共通・冪等）。
- * @returns {{ ok: boolean, action: 'write'|'skip'|'conflict'|'busy', reason: string, recordId?: string }}
+ * paymentFailedAt（支払い失敗の通知の日時）があれば、反映のあと排他の外で本人へお支払い方法の更新を 1 通案内する（paypalDunningMail）。
+ * @returns {{ ok: boolean, action: 'write'|'skip'|'conflict'|'busy', reason: string, recordId?: string, dunning?: string }}
  */
-export async function applyPaypalSubscription({ env, origin, subscriptionId, redis, notify = async () => {}, fetchImpl, now = new Date(), ids = PAYPAL_PLAN_IDS }) {
+export async function applyPaypalSubscription({ env, origin, subscriptionId, redis, notify = async () => {}, fetchImpl, now = new Date(), ids = PAYPAL_PLAN_IDS, paymentFailedAt = null, sendDunning }) {
   const mode = resolvePaypalSubscriptionSettleMode({ env, origin });
   if (!mode.ok) return { ok: true, action: 'skip', reason: `ignored_${mode.reason}` };
   if (!isSubscriptionId(subscriptionId)) return { ok: false, action: 'skip', reason: 'invalid_subscription' };
   if (!redis) return { ok: false, action: 'busy', reason: 'redis_missing' };
-  return withSubscriptionLock(redis, subscriptionId, async () => {
+  let dunning = null;
+  const result = await withSubscriptionLock(redis, subscriptionId, async () => {
     const api = apiFor(env, mode, fetchImpl);
     let raw;
     try { raw = await api.getSubscription(subscriptionId); } catch (e) {
@@ -309,6 +312,7 @@ export async function applyPaypalSubscription({ env, origin, subscriptionId, red
       }
     }
     const decision = decidePaypalSubscriptionSync({ fields, sub, mode: mode.mode, ownedSubId, otherSubscriptionLive, now, ids });
+    if (paymentFailedAt && shouldSendDunning({ fields, sub, owned: ownedSubId === sub.id, failedAt: paymentFailedAt })) dunning = { sub, email: fields.Email };
     if (decision.action === 'skip') return { ok: true, action: 'skip', reason: decision.reason, recordId: sub.recordId };
     if (decision.action === 'conflict') {
       await notify('subscription_conflict', { provider: PROVIDER, reason: decision.reason, paymentId: sub.id, recordId: sub.recordId, productId: decision.plan?.id });
@@ -328,10 +332,12 @@ export async function applyPaypalSubscription({ env, origin, subscriptionId, red
     }
     return { ok: true, action: 'write', reason: decision.reason, recordId: sub.recordId };
   });
+  if (dunning) result.dunning = await notifyPaypalPaymentFailedOnce({ env, redis, ...dunning, send: sendDunning, notify });
+  return result;
 }
 
 /** Webhook（検証済み）の 1 件。購読・月額の売上のイベントでなければ null（一回払いの処理へ回す）*/
-export async function handlePaypalSubscriptionEvent({ env, origin, event, redis, notify = async () => {}, fetchImpl, now, ids }) {
+export async function handlePaypalSubscriptionEvent({ env, origin, event, redis, notify = async () => {}, fetchImpl, now, ids, sendDunning }) {
   const p = parseSubscriptionWebhook(event);
   if (!p) return null;
   if (p.ignored) return { status: 200, result: 'ignored_event' };
@@ -349,8 +355,9 @@ export async function handlePaypalSubscriptionEvent({ env, origin, event, redis,
     await notify('subscription_refunded', { provider: PROVIDER, paymentId: subId, reason: p.eventType });
     return { status: 200, result: 'refund_notified' };
   }
-  const r = await applyPaypalSubscription({ env, origin, subscriptionId: subId, redis, notify, fetchImpl, now, ids });
-  return { status: r.action === 'busy' ? 500 : 200, result: `${r.action}_${r.reason}` };
+  const paymentFailedAt = p.eventType === 'BILLING.SUBSCRIPTION.PAYMENT.FAILED' ? event.create_time : null;
+  const r = await applyPaypalSubscription({ env, origin, subscriptionId: subId, redis, notify, fetchImpl, now, ids, paymentFailedAt, sendDunning });
+  return { status: r.action === 'busy' ? 500 : 200, result: `${r.action}_${r.reason}`, ...(r.dunning ? { dunning: r.dunning } : {}) };
 }
 
 /** 戻り先: 本人の購読か確かめてから反映し、状態を返す（表示用）*/

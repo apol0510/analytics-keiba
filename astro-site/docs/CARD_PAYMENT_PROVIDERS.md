@@ -69,7 +69,7 @@ Sandbox 実測（2026-10-13・PR #794 の Deploy Preview 経由 `sandbox.checkou
 - **二重購入の疑い**: 同じ会員に別決済の付与が 30 分以内にあれば、権限を変えず管理者へ（返金判断）。一度疑いにした決済は再送でも付与しない。返金で戻した決済は対象外（返金→再購入は通る）。
 - **期限**: 年払いは Premium の残りの翌日から 1 年（縮めない）。買い切りは 2099-12-31。
 - **返金**: 全額返金・取消・チャージバックだけ付与前へ戻す。一部返金は戻さず管理者へ。付与後に別の変更があれば戻さず管理者へ（誤失効を作らない）。
-- **通知**: AK から顧客へは送らない（決済会社の完了メールと完了画面）。管理者通知だけ。
+- **通知**: 購入の完了は AK から顧客へ送らない（決済会社の完了メールと完了画面）。管理者通知だけ。自動更新の支払い失敗だけは本人へ 1 通案内する（§3.5）。
 
 ## 2. Paddle（Billing・一回払い）
 
@@ -170,6 +170,7 @@ env（Deploy Preview の Sandbox 用だけ）: `PAYPAL_CLIENT_ID`・`PAYPAL_CLIE
 | 書かないケース | 二重契約（別の PayPal 購読・Stripe 月額が生きている）・買い切り・期間の長い銀行振込 Premium・登録外の Plan・金額不一致 | 申込前に 409（`already_subscribed` / `already_premium`）。成立してしまったら権限は書かず管理者へ（`subscription_conflict`）|
 | 退会 | 即時（2026-10-07 の月額退会と同じ）。マイページ「登録変更」（2026-11-02 に「アカウント管理」から改名）→ 確認 → 確定 | `paypal-withdraw` → `withdrawPaypalSubscriber`: 購読を `reason=ak_member_withdrawal` で cancel → 退会状態（期限を昨日・退会フラグ）。書込みが失敗しても CANCELLED 通知が印（status_change_note）で同じ状態へ収束 |
 | 退会以外の終了 | 決済失敗の上限（SUSPENDED は書かない＝期限で止まる）・管理者の解約 | CANCELLED / EXPIRED で、支払い済み最終日の翌日まで（縮めるだけ）|
+| 更新の支払い失敗（2026-12-27）| PayPal は 5 日おきに再試行し、加盟店へ `BILLING.SUBSCRIPTION.PAYMENT.FAILED` を通知する。この通知を受けたら本人へ「お支払い方法のご確認」を 1 通送る（失敗が続く間は 1 通・回復後の次の失敗でまた 1 通・Redis `ak:paypal:dunning:{sub}:{最後の支払い}`・送信失敗は印を戻して次の通知で再送）。対象は会員の今の購読と、今の期間の終わりから請求が始まる購読の初回。退会済み・ほかの支払い方法へ移った会員・すぐ請求の新規申込には送らない。リンクは PayPal の「自動支払い」。管理者へ `subscription_payment_failed`。期限は延ばさない（回復の支払いで延びる）| `paypal/paypalDunningMail.js`・`applyPaypalSubscription`（dunning）|
 | 返金 | 月額は返金しない方針（例外は管理者が手で）| `PAYMENT.SALE.REFUNDED / REVERSED` は権限を自動で戻さず管理者へ通知 |
 | 更新リマインド | 自動更新なので送らない | `premiumRenewalPolicy`（PaymentMethod=PayPal を除外）|
 | メールだけの退会 | 購読を操作せずマイページへ案内 | `process-withdrawal`（`isPaypalSubscriber`）|
