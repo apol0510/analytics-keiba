@@ -101,3 +101,17 @@ test('競馬場ページ・コース記事に書いた直線の長さは比較�
     }
   }
 });
+
+test('/course/ の各競馬場カードに書いた直線の長さは比較表の直線と一致する（括弧書きも対象）', () => {
+  const page = read('src/pages/course.astro');
+  const re = /直線[（(：:\s]{0,2}([0-9]{3})m/g;
+  for (const v of VENUES) {
+    const start = page.indexOf(`<div class="track-card ${v.id}">`);
+    assert.ok(start >= 0, `/course/ に ${v.name} のカードが無い`);
+    const next = page.indexOf('<div class="track-card ', start + 1);
+    const card = page.slice(start, next < 0 ? undefined : next);
+    for (const m of card.matchAll(re)) {
+      assert.equal(Number(m[1]), v.straight, `/course/ ${v.name}: 「${m[0]}」は直線 ${v.straight}m と食い違う`);
+    }
+  }
+});
