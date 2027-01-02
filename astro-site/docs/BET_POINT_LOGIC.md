@@ -27,6 +27,7 @@
   - Premium 南関 `/premium-prediction/nankan/`・Premium 中央 `/premium-prediction/jra/`: 全レースの買い目。本線の行（`8↔1.2.4.5.12`・`2↔1.4.5.8.12`）のあとに `抑え 3.6.7.10`
   - Light `/light-predictions/`・`-jra/`・`-funabashi/`・`-urawa/`: メインレースの買い目（`本命 → 相手`）の下に「抑え」と馬番
   - 全行の抑えが同じ（今の買い目はすべてこの形）なら 1 行。行ごとに違えば、その行の直後に出す
+- 買い目の改行は馬番の区切り「.」の後だけ（`src/lib/results/betTextWrap.js`・2027-01-02）。スマホで馬番が途中で分かれたり、カードの外へはみ出したりしない
 - 単一源 `src/lib/results/umatanOsaeDisplay.js`（`umatanDisplayRows`）。保存 `bettingLines.umatan` は書き換えない
 - 公開範囲は変えない: 抑えは有料の権利をサーバーで確かめたページの本文だけ。無料・ゲスト・権限のないプランの HTML には入らない。無料公開の `/results-showcase/`・トップ・無料予想は従来どおり抑えを伏せる（2026-11-06 MK）
 - テスト `src/lib/results/umatanOsaeDisplay.test.mjs`（`test:result-judgment`・`check:safety`）: 実績の全レース（南関・中央）で、会員ページの買い目の組＝本線＋抑えの組。的中のレースは当たった組が画面の買い目にある。抑えの行は「抑え」と馬番だけ。抑えの表示を使うのは会員ページだけ

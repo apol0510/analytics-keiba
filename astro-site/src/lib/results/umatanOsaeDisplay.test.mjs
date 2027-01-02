@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { umatanDisplayRows, umatanOsaeNumbers, stripUmatanOsae, ticketsFromDisplayRows } from './umatanOsaeDisplay.js';
+import { betTextChunks } from './betTextWrap.js';
 import { umatanTickets } from './umatanHit.js';
 import { stripOsae } from '../resultsShowcase.js';
 
@@ -112,6 +113,21 @@ test('Premium（南関・中央）の買い目に「抑え」の行がある（�
     assert.match(s, /import \{ umatanDisplayRows \} from '\.\.\/\.\.\/lib\/results\/umatanOsaeDisplay\.js'/, p);
     assert.ok(!/stripOsaeForDisplay/.test(s), `${p} が抑えを消して表示している`);
     assert.match(s, /<div class="bet-item bet-item-osae">\s*<span class="bet-type">抑え<\/span>/, p);
+  }
+});
+
+test('買い目は馬番の区切りでだけ改行する（スマホで「18」が「1」「8」に分かれない・カードからはみ出さない）', () => {
+  assert.deepEqual(betTextChunks('11↔2.6.18'), ['11↔2.', '6.', '18']);
+  for (const t of ['8.9.10.11.12.13.14', '3→4.6.8', '5-7', '10']) assert.equal(betTextChunks(t).join(''), t);
+  assert.deepEqual(betTextChunks(''), []);
+  for (const [p, cls] of [['pages/premium-prediction/nankan.astro', 'bet-horses'], ['pages/premium-prediction/jra.astro', 'bet-numbers'],
+    ['components/acquisition/AcquiredPredictionBody.astro', 'acq-srp-line']]) {
+    const s = read(p);
+    const spans = s.match(new RegExp(`<span class="${cls}">.*?</span>`, 'g')) || [];
+    assert.ok(spans.length >= 2, p);
+    for (const x of spans) assert.match(x, /betTextChunks\(.+<wbr \/>/, `${p}: ${x}`);
+    const css = s.match(new RegExp(`\\.${cls} \\{[^}]*\\}`, 'g')) || [];
+    assert.ok(css.length > 0 && css.every((c) => !/break-all/.test(c)), `${p} の馬番が途中で改行される`);
   }
 });
 
