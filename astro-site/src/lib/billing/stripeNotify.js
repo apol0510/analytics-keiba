@@ -6,6 +6,7 @@
  */
 
 import sgMail from '@sendgrid/mail';
+import { logNotifyFailure, sendWithRetry } from './adminNotifySend.js';
 import { planById } from './stripePlans.js';
 
 const ADMIN_EMAIL = 'support@keiba.link';
@@ -23,11 +24,15 @@ const CONFLICT_TEXT = {
   withdrawal_record_write_failed: '退会で Stripe の購読は解約しましたが、Customers への書込みに失敗しました。終了イベント（customer.subscription.deleted）で退会状態へ収束するはずです。Airtable の WithdrawalRequested / 有効期限 を確認してください。',
 };
 
-export function makeStripeNotifier(env, { mode = 'test', send } = {}) {
+/**
+ * @param {boolean} [o.strict] 要確認（conflict）の通知が届かないとき例外にする。webhook だけが使う（500 を返し Stripe に再送させる。conflict は何も書かないので再実行しても安全）
+ */
+export function makeStripeNotifier(env, { mode = 'test', send, strict = false } = {}) {
   const key = env.SENDGRID_API_KEY;
   const doSend = send || (key ? (msg) => { sgMail.setApiKey(key); return sgMail.send(msg); } : null);
   return async function notify(kind, detail = {}) {
-    if (!doSend) return;
+    const fail = () => { if (strict && kind === 'conflict') throw new Error('admin_notify_failed'); return false; };
+    if (!doSend) { logNotifyFailure('stripe', kind, 'not_configured'); return fail(); }
     const prefix = mode === 'live' ? '' : '[テスト] ';
     const plan = detail.planId ? planById(detail.planId) : null;
     const lines = [];
@@ -52,10 +57,6 @@ export function makeStripeNotifier(env, { mode = 'test', send } = {}) {
       const base = mode === 'live' ? 'https://dashboard.stripe.com' : 'https://dashboard.stripe.com/test';
       lines.push(`Stripe: ${base}/subscriptions/${detail.subscriptionId}`);
     }
-    try {
-      await doSend({ to: ADMIN_EMAIL, from: FROM_EMAIL, subject, text: lines.join('\n') });
-    } catch {
-      // 通知の失敗で反映を止めない
-    }
+    return (await sendWithRetry(doSend, { to: ADMIN_EMAIL, from: FROM_EMAIL, subject, text: lines.join('\n') }, 'stripe', kind)) || fail();
   };
 }

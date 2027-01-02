@@ -4,6 +4,7 @@
  * テスト環境では件名に [テスト] を付ける。カード情報・メールアドレスは載せない（recordId と決済 ID だけ）。
  */
 import sgMail from '@sendgrid/mail';
+import { logNotifyFailure, sendWithRetry } from './adminNotifySend.js';
 
 const ADMIN_EMAIL = 'support@keiba.link';
 const FROM_EMAIL = 'noreply@keiba.link';
@@ -30,7 +31,7 @@ export function makeCardNotifier(env, { mode = 'test', provider, send } = {}) {
   const key = env.SENDGRID_API_KEY;
   const doSend = send || (key ? (msg) => { sgMail.setApiKey(key); return sgMail.send(msg); } : null);
   return async function notify(kind, d = {}) {
-    if (!doSend) return;
+    if (!doSend) { logNotifyFailure('card', kind, 'not_configured'); return false; }
     const p = LABEL[d.provider || provider] || String(d.provider || provider || '');
     const prefix = mode === 'live' ? '' : '[テスト] ';
     const lines = [`[${p}] ${TEXT[kind] || `要確認: ${kind}`}`, ''];
@@ -39,8 +40,7 @@ export function makeCardNotifier(env, { mode = 'test', provider, send } = {}) {
     if (d.expiration) lines.push(`有効期限: ${d.expiration}`);
     if (d.paymentId || d.orderId) lines.push(`決済: ${d.paymentId || d.orderId}`);
     if (d.recordId) lines.push(`Airtable: https://airtable.com/apptmQUPAlgZMmBC9/tblKnZyqaZiwILaWQ/${d.recordId}`);
-    try {
-      await doSend({ to: ADMIN_EMAIL, from: FROM_EMAIL, subject: `${prefix}【Analytics】カード決済（${p}）: ${kind}`, text: lines.join('\n') });
-    } catch { /* 通知の失敗で反映を止めない */ }
+    // 通知の失敗で反映を止めない。届いたかどうかは呼び出し側へ返す
+    return sendWithRetry(doSend, { to: ADMIN_EMAIL, from: FROM_EMAIL, subject: `${prefix}【Analytics】カード決済（${p}）: ${kind}`, text: lines.join('\n') }, 'card', kind);
   };
 }
