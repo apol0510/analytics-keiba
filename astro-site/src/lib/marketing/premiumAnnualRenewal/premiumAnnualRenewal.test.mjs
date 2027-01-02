@@ -17,7 +17,7 @@ import {
   PREMIUM_ANNUAL_RENEWAL_CAMPAIGN_TYPE, PREMIUM_ANNUAL_YEN,
 } from './premiumAnnualRenewalPolicy.js';
 import { renderPremiumAnnualRenewalEmail, PREMIUM_ANNUAL_RENEWAL_CTA_URL } from './premiumAnnualRenewalEmail.js';
-import { runPremiumAnnualRenewal, resolveMode, MODE } from './premiumAnnualRenewalRunner.js';
+import { runPremiumAnnualRenewal, resolveMode, MODE, CUSTOMER_FIELDS } from './premiumAnnualRenewalRunner.js';
 import {
   deliveryKeyFor as monthlyKeyFor, claimKeyFor as monthlyClaimFor, PREMIUM_RENEWAL_CAMPAIGN_TYPE,
   isPaidPremiumMonthly, PRE_WINDOW,
@@ -50,6 +50,16 @@ test('対象: 銀行振込で実際に支払った Premium 年払いだけ（Pay
   assert.equal(isPaidPremiumAnnualBankTransfer(PAID({ 'プラン': 'Light' })).reason, SKIP.NOT_PREMIUM);
   assert.equal(isPaidPremiumAnnualBankTransfer(PAID({ 'プラン': '' })).reason, SKIP.NOT_PREMIUM);
   assert.equal(isPaidPremiumAnnualBankTransfer(PAID({ 'プラン': 'Premium Sanrenpuku' })).reason, SKIP.NOT_PREMIUM);
+});
+
+test('会場別の年払い（中央のみ・南関のみ・MKD-0001）へ両会場 ¥49,800 の案内を送らない（未知の値も送らない・空と両会場は送る）', () => {
+  for (const v of ['jra', 'nankan', ' JRA ', 'unknown']) {
+    assert.equal(isPaidPremiumAnnualBankTransfer(PAID({ VenueAccess: v })).reason, SKIP.VENUE_ONLY, v);
+  }
+  for (const v of ['', undefined, null, 'all']) assert.equal(isPaidPremiumAnnualBankTransfer(PAID({ VenueAccess: v })).ok, true, String(v));
+  // 送信直前の読み直しでも止まる・Airtable から VenueAccess を読んでいる（読まないと空 = 両会場と誤る）
+  assert.equal(stillSendable({ cycle: '2026-10-05', stage: STAGE.PRE }, PAID({ VenueAccess: 'jra' }), NOW).reason, SKIP.VENUE_ONLY);
+  assert.ok(CUSTOMER_FIELDS.includes('VenueAccess'));
 });
 
 test('対象外: test・pending・停止・強制ログアウト・退会申請・配信停止・メール不正', () => {
