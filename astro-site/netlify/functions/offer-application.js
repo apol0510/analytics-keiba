@@ -30,6 +30,7 @@
  * gate: COMEBACK_OFFER_TABLE_READY='1' と PROMO_OFFER_SECRET が無ければ 503。
  */
 
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../../src/lib/mail/transactionalSettings.js';
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'offer-application' });
@@ -76,6 +77,7 @@ async function sendMail({ apiKey, to, bcc, subject, html }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
       personalizations: [personalization],
       from: { email: FROM_EMAIL, name: 'KEIBA Analytics' },
       content: [{ type: 'text/html', value: html }],

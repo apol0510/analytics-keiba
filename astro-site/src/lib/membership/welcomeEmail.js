@@ -6,6 +6,7 @@
 //   今は auth-user がこの関数を直接呼ぶ（HTTP を通らない）。公開 Function は送信しない。
 //   文面・送信元・追跡設定は移動前と同じ。
 
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../mail/transactionalSettings.js';
 const SAFE_DOMAIN = 'https://analytics.keiba.link';
 const EMAIL_RE = /^[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[^\s@<>"'(),;:]+$/;
 
@@ -112,9 +113,7 @@ export function buildWelcomeEmail({ email, env = process.env, now = new Date() }
 
   // 🔒 復活防止：mail_settingsも追加でセキュリティ強化
   emailData.mail_settings = {
-    bypass_list_management: {
-      enable: false  // リスト管理をバイパスしない
-    },
+    ...TRANSACTIONAL_MAIL_SETTINGS,
     footer: {
       enable: false  // フッター追加しない
     },

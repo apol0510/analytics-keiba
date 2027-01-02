@@ -2,6 +2,7 @@
  * pointsFunctionSupport.js — ポイントの Netlify Function が共通で使う器（env・Airtable・SendGrid・HTTP）。
  * 🔴 ログに会員の情報（メール・recordId）・鍵・トークンを出さない。
  */
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../mail/transactionalSettings.js';
 import { upstashCmdFromEnv } from './pointsLedger.js';
 
 export const SITE_BASE = 'https://analytics.keiba.link';
@@ -67,6 +68,7 @@ export async function sendTransactional(env, { to, subject, text, html }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.SENDGRID_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
       personalizations: [{ to: [{ email: to }] }],
       from: { email: env.SENDGRID_FROM_EMAIL || 'noreply@analytics.keiba.link', name: 'KEIBA Analytics' },
       subject,

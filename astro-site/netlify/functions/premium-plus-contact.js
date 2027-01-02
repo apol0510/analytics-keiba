@@ -3,6 +3,7 @@
  * Premium Plus専用のお問い合わせを受け付け、確認メールを送信
  */
 
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../../src/lib/mail/transactionalSettings.js';
 import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js';
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'premium-plus-contact' });
@@ -194,6 +195,7 @@ exports.handler = async (event, context) => {
 
     // お問い合わせ者向けメール内容
     const userEmailData = {
+      mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
       personalizations: [{
         to: [{ email: email }],
         subject: '【お問い合わせ受付】KEIBA Analytics'

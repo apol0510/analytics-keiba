@@ -2,6 +2,7 @@
  * withdrawalMail.js — 退会完了のお知らせ（本人宛）と管理者への通知。どちらも best effort（失敗しても退会は戻さない）。
  * マイページの退会（memberWithdrawServer.js）で共通。メールアドレスはログに出さない。
  */
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../mail/transactionalSettings.js';
 import sgMail from '@sendgrid/mail';
 import { SUPPORT_EMAIL, ADMIN_EMAIL } from '../../../netlify/functions/config/email-config.js';
 import { buildUnsubscribeUrl } from '../unsubscribe/listUnsubscribeHeaders.js';
@@ -41,6 +42,7 @@ ${items}
     sgMail.setApiKey(env.SENDGRID_API_KEY);
     await sgMail.send({
       to: email,
+      mailSettings: TRANSACTIONAL_MAIL_SETTINGS,
       from: { email: SUPPORT_EMAIL, name: 'KEIBA Analytics サポート' },
       replyTo: SUPPORT_EMAIL,
       subject: '【退会完了】KEIBA Analytics',

@@ -10,6 +10,7 @@
  * 環境変数: AIRTABLE_API_KEY / AIRTABLE_BASE_ID / SENDGRID_API_KEY / SENDGRID_FROM_EMAIL / MAGIC_LINK_BASE_URL
  */
 
+import { TRANSACTIONAL_MAIL_SETTINGS } from '../../src/lib/mail/transactionalSettings.js';
 const { v4: uuidv4 } = require('uuid');
 const Airtable = require('airtable');
 const sgMail = require('@sendgrid/mail');
@@ -207,6 +208,7 @@ exports.handler = async (event) => {
         //   2. トークンが第三者のリダイレクタを経由する
         //   3. 併記しているコピー用 URL が別ドメインになり偽装リンクに見える
         // 配信基盤のアカウント設定を後から ON にされても、この per-message 指定が優先される。
+        mailSettings: TRANSACTIONAL_MAIL_SETTINGS,
         trackingSettings: {
           clickTracking: { enable: false, enableText: false },
           openTracking: { enable: false },
