@@ -58,17 +58,39 @@ export async function sendAseInquiryCopy({ apiKey, from, fetchImpl = globalThis.
   try {
     if (!apiKey) { console.error('[ase-copy] skipped no-key'); return false; }
     if (!/@keiba\.link$/i.test(str(from))) { console.error('[ase-copy] skipped from-domain'); return false; }
-    const res = await fetchImpl(SENDGRID_SEND_URL, {
+    const post = () => fetchImpl(SENDGRID_SEND_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(buildAseInquiryMail({ from, ...rest })),
       // 素の AbortSignal は esbuild 同梱で airtable SDK を壊す（airtableAbortSignalBundle.guard）→ globalThis 経由
       signal: globalThis.AbortSignal.timeout(timeoutMs),
     });
+    let res = await post();
+    // 受け付けられなかったと分かる応答（429・5xx）だけ 1 回やり直す。結果が不明な打ち切り・通信エラーではやり直さない
+    if (res && (res.status === 429 || res.status >= 500)) res = await post();
     if (!res || !res.ok) { console.error('[ase-copy] failed', res ? res.status : 'no-response'); return false; }
     return true;
   } catch (error) {
     console.error('[ase-copy] failed', (error && error.name) || 'Error');
     return false;
   }
+}
+
+/**
+ * 控えを送り、届けられなければ運営へ 1 通知らせる（ASE の受付に載らないお問い合わせを作らない）。
+ * お客様の送信は止めない。知らせの本文に、お客様のアドレス・お問い合わせ本文は載せない。
+ * @param {object} args sendAseInquiryCopy と同じ
+ * @param {(msg: { subject: string, text: string }) => Promise<unknown>} alertAdmin
+ */
+export async function copyToAseOrAlert(args, alertAdmin) {
+  if (await sendAseInquiryCopy(args)) return true;
+  try {
+    await alertAdmin({
+      subject: '【要手動対応】お問い合わせの控えを ASE へ渡せませんでした',
+      text: `お問い合わせ（種類: ${str(args.topic)}・フォーム: ${str(args.form)}）の控えが ASE に届いていません。直前に届いている「お問い合わせ」のメールを見て対応してください。`,
+    });
+  } catch (error) {
+    console.error('[ase-copy] alert failed', (error && error.name) || 'Error');
+  }
+  return false;
 }

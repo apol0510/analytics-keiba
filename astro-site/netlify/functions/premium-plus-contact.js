@@ -15,7 +15,7 @@ import { formatJst } from '../../src/lib/datetime/jstTimestamp.js';
 import { normalizePremiumContactInput, escapeHtml } from '../../src/lib/contact/contactForm.js';
 import { checkContactRateLimit, createBlobsRateStore, clientIp, rateLimitedResponse } from '../../src/lib/contact/contactRateLimit.js';
 // 問い合わせの控えを AI SALES ENGINE へ（ASE-029・失敗してもお客様の送信は止めない）
-import { sendAseInquiryCopy } from '../../src/lib/contact/aseInquiryCopy.js';
+import { copyToAseOrAlert } from '../../src/lib/contact/aseInquiryCopy.js';
 import { isBlockedSender } from '../../src/lib/contact/blockedSenders.js';
 
 /**
@@ -314,7 +314,7 @@ exports.handler = async (event, context) => {
     }
 
     // 控えを ASE の受け口へ 1 通（運営への通知の後・約 3 秒で打ち切り・例外は投げない）
-    await sendAseInquiryCopy({
+    await copyToAseOrAlert({
       apiKey: SENDGRID_API_KEY,
       from: FROM_EMAIL,  // この Function の送信元と同じ（keiba.link の DKIM）
       email,
@@ -322,6 +322,18 @@ exports.handler = async (event, context) => {
       topic: subject,
       message,
       form: 'premium',
+    }, async (m) => {
+      const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${SENDGRID_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mail_settings: TRANSACTIONAL_MAIL_SETTINGS,
+          personalizations: [{ to: [{ email: ADMIN_EMAIL }], subject: m.subject }],
+          from: { email: FROM_EMAIL, name: 'KEIBA Analytics サポート' },
+          content: [{ type: 'text/plain', value: m.text }]
+        })
+      });
+      if (!res.ok) throw new Error(`alert_${res.status}`);
     });
 
     // 件数を後から数えられるように残す（個人情報は出さない・フォームの種類だけ）

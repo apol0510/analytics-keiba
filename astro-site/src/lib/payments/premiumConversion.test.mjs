@@ -105,7 +105,7 @@ async function confirm() {
 beforeEach(() => {
   customers = { ...MEMBER }; patches = []; failConversionPatch = false;
   realFetch = globalThis.fetch; realEnv = { ...process.env };
-  process.env.AIRTABLE_API_KEY = 'stub'; process.env.AIRTABLE_BASE_ID = 'stub'; process.env.SENDGRID_API_KEY = 'stub';
+  process.env.AIRTABLE_API_KEY = 'stub'; process.env.AIRTABLE_BASE_ID = 'stub'; process.env.SENDGRID_API_KEY = 'stub'; process.env.SENDGRID_FROM_EMAIL = 'support@keiba.link';
   delete process.env.PAYMENT_CONFIRM_SECRET;
   stub();
 });

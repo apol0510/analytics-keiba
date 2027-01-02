@@ -32,6 +32,7 @@ import { installAirtableCallMeter } from '../../src/lib/ops/airtableCallMeter.js
 // Airtable API の呼び出し回数を Function 別に数える（月 100,000 回の上限管理 / docs/AIRTABLE_CAPACITY.md）
 installAirtableCallMeter({ source: 'confirm-bank-payment' });
 import { SUPPORT_EMAIL, ADMIN_EMAIL } from './config/email-config.js';
+import { logNotifyFailure, sendWithRetry } from '../../src/lib/billing/adminNotifySend.js';
 import { resolveVerifiedSender } from '../../src/lib/payments/senderIdentity.js';
 import { customerPlanName, customerPlanTypeLabel } from '../../src/lib/payments/planDisplayName.js';
 import { buildConfirmationFields, confirmationEmailView, isLowerThanActivePlan } from '../../src/lib/payments/bankPaymentFlow.js';
@@ -111,7 +112,31 @@ async function sendMail({ apiKey, to, subject, html }) {
   });
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`SendGrid failed: ${response.status} - ${errorText}`);
+    // rejected = 受け付けられなかったと分かっている（通信エラーなど結果が不明なものには付けない）
+    throw Object.assign(new Error(`SendGrid failed: ${response.status} - ${errorText}`), {
+      rejected: true, retryable: response.status === 429 || response.status >= 500,
+    });
+  }
+}
+
+/** 運営への知らせ。届いたら true（1 回だけやり直す）。鍵が無い・届かないときは記録して false */
+async function alertAdmin({ apiKey, kind, subject, html }) {
+  if (!apiKey) { logNotifyFailure('confirm-bank-payment', kind, 'not_configured'); return false; }
+  return sendWithRetry(sendMail, { apiKey, to: ADMIN_EMAIL, subject, html }, 'confirm-bank-payment', kind);
+}
+
+/**
+ * お客様への入金確認メール。'sent' / 'rejected'（届いていないと分かっている）/ 'unknown'（結果が不明）。
+ * やり直すのは 429・5xx のときだけ。結果が不明なときは二重に届くおそれがあるので送り直さない
+ */
+async function sendCustomerMail(msg) {
+  for (let i = 0; ; i += 1) {
+    try { await sendMail(msg); return 'sent'; } catch (e) {
+      console.error('❌ 入金確認メール送信失敗（昇格は完了済み）:', String(e && e.message).slice(0, 60));
+      if (e && e.retryable && i === 0) continue;
+      // sender_unverified は SendGrid へ渡す前に止めているので、届いていないと分かっている
+      return e && (e.rejected || /^sender_unverified/.test(e.message)) ? 'rejected' : 'unknown';
+    }
   }
 }
 
@@ -261,20 +286,18 @@ exports.handler = async (event) => {
         : 'RequestedPlan が空（申込フォーム未経由、または既に処理済み）';
       console.warn(`⏸️ [confirm-bank-payment] 昇格スキップ: ${email} / ${reason}`);
 
-      if (SENDGRID_API_KEY) {
-        await sendMail({
-          apiKey: SENDGRID_API_KEY,
-          to: ADMIN_EMAIL,
-          subject: `【要手動対応】入金確認の自動昇格をスキップしました - ${email}`,
-          html: `<p>${email}（recordId: ${recordId}）の PaymentConfirmed が押されましたが、自動昇格をスキップしました。</p>
+      const told = await alertAdmin({
+        apiKey: SENDGRID_API_KEY,
+        kind: 'promotion_skipped',
+        subject: `【要手動対応】入金確認の自動昇格をスキップしました - ${email}`,
+        html: `<p>${email}（recordId: ${recordId}）の PaymentConfirmed が押されましたが、自動昇格をスキップしました。</p>
                  <p>理由: ${reason}</p>
                  ${downgrade
                    ? '<p>上位プラン・買い切りはそのままです。お申し込みの内容（返金・別商品への振替など）をご確認ください。</p>'
                    : '<p>Airtable でプラン・PlanType・有効期限・Status を手動で設定してください。</p>'}`
-        }).catch((e) => console.error('管理者通知メール失敗:', e.message));
-      }
-
-      return jsonResponse(200, { skipped: true, reason, recordId });
+      });
+      // 知らせが届いていないのに 200 を返さない（Automation の失敗として見えるように）
+      return jsonResponse(told ? 200 : 502, { skipped: true, reason, recordId, adminNotified: told });
     }
 
     // ── Step 4: 昇格（1 回の PATCH で確定）────────────────
@@ -394,12 +417,13 @@ exports.handler = async (event) => {
       env: process.env, origin: PRODUCTION_ORIGIN, recordId, before: fields, after: confirmation.fields, redis: makeRedisCmd(process.env),
     });
     if (lightStop.result !== 'not_applicable') console.log(`[light-subscription-stop] ${JSON.stringify(lightStop)}`);
-    if (lightStop.result === 'failed' && SENDGRID_API_KEY) {
-      await sendMail({
-        apiKey: SENDGRID_API_KEY, to: ADMIN_EMAIL,
+    let adminNotified = true;
+    if (lightStop.result === 'failed') {
+      adminNotified = await alertAdmin({
+        apiKey: SENDGRID_API_KEY, kind: 'light_stop_failed',
         subject: '【要手動対応】Light の自動更新を止められませんでした',
         html: `<p>recordId: ${recordId} は銀行振込で Premium になりましたが、Light（カード月額）の自動更新が残っています。Paddle で購読を解約してください。</p><p>理由: ${lightStop.code}</p>`,
-      }).catch((e) => console.error('管理者通知メール失敗:', e.message));
+      });
     }
 
     // ── Step 4.5: Premium Plus 販売資格の初期化（三連複購入時のみ・best effort）──
@@ -522,10 +546,11 @@ exports.handler = async (event) => {
     // ── Step 5: 入金確認メール ────────────────────────────
     // v2 では confirm は送信しない。pending を作り、送信 worker に委譲する
     // （PaymentEmailStatus='pending' は Step 4 の PATCH で既に書かれている）。
+    let confirmationEmail = 'queued';
     if (useV2) {
       console.log('📮 [confirm-bank-payment] v2: pending 生成。送信は worker が担当', { recordId });
     } else if (SENDGRID_API_KEY && email) {
-      await sendMail({
+      confirmationEmail = await sendCustomerMail({
         apiKey: SENDGRID_API_KEY,
         to: email,
         subject: '【KEIBA Analytics】ご入金を確認いたしました',
@@ -534,16 +559,43 @@ exports.handler = async (event) => {
           fullName,
           ...confirmationEmailView(confirmation),
         })
-      }).catch((e) => {
-        // メール失敗で昇格を巻き戻さない。PaymentEmailSent は既に true なので手動再送が必要
-        console.error('❌ 入金確認メール送信失敗（昇格は完了済み）:', e.message);
       });
     } else {
+      confirmationEmail = 'rejected';
       console.warn('⚠️ SENDGRID_API_KEY 未設定 or email 空。メール送信をスキップ');
     }
 
-    return jsonResponse(200, {
-      success: true,
+    // メールの失敗で昇格は巻き戻さない。届いていないことを記録し、運営へ知らせる
+    if (confirmationEmail === 'rejected' || confirmationEmail === 'unknown') {
+      let flag = 'kept';
+      // 届いていないと分かっているときだけ PaymentEmailSent を外す（送っていないのに「送信済み」を残さない）
+      if (confirmationEmail === 'rejected' && confirmation.fields['PaymentEmailSent'] === true) {
+        const res = await fetch(
+          `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${CUSTOMERS_TABLE}/${recordId}`,
+          {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields: { PaymentEmailSent: false } }),
+          },
+        ).catch(() => null);
+        flag = res && res.ok ? 'cleared' : 'clear_failed';
+      }
+      const told = await alertAdmin({
+        apiKey: SENDGRID_API_KEY,
+        kind: 'confirmation_email_failed',
+        subject: '【要手動対応】入金確認メールをお客様へ送れませんでした',
+        html: `<p>recordId: ${recordId} の入金確認（有料プランへの変更）は完了していますが、お客様への確認メールが${
+          confirmationEmail === 'rejected' ? '送れていません。お客様へご連絡ください。' : '届いたか分かりません。SendGrid の送信履歴で確かめ、届いていなければご連絡ください。'}</p><p>PaymentEmailSent: ${flag}</p>`,
+      });
+      adminNotified = adminNotified && told;
+    }
+
+    // 昇格は完了している。運営への知らせが必要なのに届かなかったときだけ 502（Automation の失敗として見えるように。
+    // もう一度動いても Requested* は空なので、二重の昇格・二重のメールにはならない）
+    return jsonResponse(adminNotified ? 200 : 502, {
+      success: adminNotified,
+      promoted: true,
+      confirmationEmail,
       recordId,
       plan: confirmation.fields['プラン'],
       planType: confirmation.fields['PlanType'],

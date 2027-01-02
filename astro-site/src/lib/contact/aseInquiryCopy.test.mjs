@@ -101,12 +101,12 @@ test('API キーが無い・From が keiba.link でなければ送らない', as
 
 test('両 Function が運営への通知の後に控えを送り、From は各 Function の keiba.link 送信元', () => {
   const contact = read('../../../netlify/functions/contact-form.js');
-  assert.match(contact, /import \{ sendAseInquiryCopy \} from '\.\.\/\.\.\/src\/lib\/contact\/aseInquiryCopy\.js'/);
-  assert.match(contact, /await sendAseInquiryCopy\(\{[\s\S]*?from: SUPPORT_EMAIL,[\s\S]*?topic: v\.topicLabel,[\s\S]*?form: 'contact',/);
-  assert.ok(contact.indexOf('to: ADMIN_EMAIL') < contact.indexOf('await sendAseInquiryCopy('), '管理者通知の後');
+  assert.match(contact, /import \{ copyToAseOrAlert \} from '\.\.\/\.\.\/src\/lib\/contact\/aseInquiryCopy\.js'/);
+  assert.match(contact, /await copyToAseOrAlert\(\{[\s\S]*?from: SUPPORT_EMAIL,[\s\S]*?topic: v\.topicLabel,[\s\S]*?form: 'contact',/);
+  assert.ok(contact.indexOf('to: ADMIN_EMAIL') < contact.indexOf('await copyToAseOrAlert('), '管理者通知の後');
 
   const premium = read('../../../netlify/functions/premium-plus-contact.js');
-  assert.match(premium, /import \{ sendAseInquiryCopy \} from '\.\.\/\.\.\/src\/lib\/contact\/aseInquiryCopy\.js'/);
-  assert.match(premium, /await sendAseInquiryCopy\(\{[\s\S]*?from: FROM_EMAIL,[\s\S]*?topic: subject,[\s\S]*?form: 'premium',/);
-  assert.ok(premium.indexOf('JSON.stringify(adminEmailData)') < premium.indexOf('await sendAseInquiryCopy('), '管理者通知の後');
+  assert.match(premium, /import \{ copyToAseOrAlert \} from '\.\.\/\.\.\/src\/lib\/contact\/aseInquiryCopy\.js'/);
+  assert.match(premium, /await copyToAseOrAlert\(\{[\s\S]*?from: FROM_EMAIL,[\s\S]*?topic: subject,[\s\S]*?form: 'premium',/);
+  assert.ok(premium.indexOf('JSON.stringify(adminEmailData)') < premium.indexOf('await copyToAseOrAlert('), '管理者通知の後');
 });

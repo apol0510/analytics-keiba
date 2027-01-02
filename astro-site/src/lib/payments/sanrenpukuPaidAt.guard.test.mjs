@@ -205,7 +205,7 @@ test('ログの中身は outcome / sanrenpukuPaidAtRecorded / promotion の 3 �
 test('個別の追跡は応答で行う（recordId は応答にだけ載る）', () => {
   const code = strip(CONFIRM_FN);
   // 応答には recordId がある（Automation が対象を特定できる）
-  assert.match(code, /return jsonResponse\(200, \{[\s\S]{0,200}recordId,/);
+  assert.match(code, /return jsonResponse\(adminNotified \? 200 : 502, \{[\s\S]{0,200}recordId,/);
   // ただしログには無い（上のテストで固定済み）
   assert.match(code, /sanrenpukuPlusInit: plusInitOutcome/);
 });
